@@ -652,6 +652,40 @@
       "evidence_url": "https://www.brissonneau.net/catalogue/183108-livres-anciens-et-modernes-tableaux-anciens-et-modernes",
       "evidence": "Brissonneau places its November 27 sale in Salle 16 at Hôtel Drouot, 9 rue Drouot, 75009 Paris, France.",
       "verified_at": "2026-11-27"
+    },
+    {
+      "auction_house": "Hoch LTD.",
+      "source": "Invaluable",
+      "date": "2026-12-13",
+      "country_code": "US",
+      "sale_urls": [
+        "https://www.invaluable.com/catalog/H1GT9Q2X29"
+      ],
+      "lots": {
+        "207903259": {
+          "lot_number": "361",
+          "lot_url": "https://www.invaluable.com/auction-lot/peter-max-american-1937-2026-colossus-ii-serigraph-on-arches-paper-361-c-9a28e5b002",
+          "sale_url": ""
+        },
+        "207903260": {
+          "lot_number": "362",
+          "lot_url": "https://www.invaluable.com/auction-lot/peter-max-american-1937-2026-right-now-serigraph-on-arches-paper-362-c-0e41ea8f50",
+          "sale_url": ""
+        },
+        "207903292": {
+          "lot_number": "394",
+          "lot_url": "https://www.invaluable.com/auction-lot/pierre-alechinsky-belgian-b-1927-astres-et-desastres-plate-iv-394-c-1e115f6eae",
+          "sale_url": ""
+        },
+        "207903293": {
+          "lot_number": "395",
+          "lot_url": "https://www.invaluable.com/auction-lot/pierre-alechinsky-belgian-b-1927-astres-et-desastres-plate-iii-395-c-0798d6e0a6",
+          "sale_url": ""
+        }
+      },
+      "evidence_url": "https://www.invaluable.com/catalog/H1GT9Q2X29",
+      "evidence": "Hoch lists its December 13 Fine & Decorative Arts Featuring Royal Worcester sale in West Chester, Pennsylvania. Its sale announcement gives the same date, time and location (https://frontdoor.estatesales.net/PA/West-Chester/19380/5175879).",
+      "verified_at": "2026-11-30"
     }
   ]
 }
