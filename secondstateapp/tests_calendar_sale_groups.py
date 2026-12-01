@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from .calendar_linked_sales import LinkedCatalogs
+from .calendar_linked_sales import LinkedCatalogs, published_invaluable_link
 from .calendar_published_catalogs import published_catalog
 from .calendar_sales import verified_sale
 from .calendar_views import _group_lots, _sale_identity
@@ -40,6 +40,40 @@ class VerifiedTimedSaleGroupingTests(SimpleTestCase):
     def lot(self, identity="first", **changes):
         return AuctionWatchLot(**alyes_values(identity, **changes))
 
+    def test_showplace_missing_link_requires_the_verified_house_day_photo_and_number(self):
+        start = datetime(2027, 2, 16, 16, tzinfo=timezone.utc)
+        url = "https://www.invaluable.com/catalog/D3C9N0HLKP"
+        fields = {
+            "auction_house": "Auctions at Showplace", "event_at": start, "lot_number": "112",
+            "lot_url": "https://www.invaluable.com/auction-lot/georges-braque-le-vent-des-epines-1947-112-c-29ba19219d",
+            "image_url": "https://image.invaluable.com/housePhotos/ShowplaceAntiques/61/823361/H20259-LVOLANXzQeDCMJ.jpg",
+        }
+        blank = self.lot(**fields)
+        linked = self.lot("linked", **fields, sale_url=url)
+        group, = _group_lots([blank, linked], CALENDAR_ZONE, published_invaluable_link)
+        self.assertEqual((group["lot_count"], group["sale_url"], group["sort_at"]), (2, url, start))
+        self.assertEqual(blank.sale_url, "")
+        for change in (
+            {"event_at": start + timedelta(days=1)}, {"source": "Drouot"}, {"is_all_day": True},
+            {"auction_house": "Another house"}, {"lot_number": "12"}, {"image_url": ""}, {"sale_title": "Session II"},
+            {"sale_url": url + "?session=2"}, {"sale_url": url.replace("D3C9N0HLKP", "PC4Z4T60H8")},
+        ):
+            with self.subTest(change=change):
+                self.assertIsNone(published_invaluable_link(self.lot(**{**fields, **change})))
+
+    def test_alyes_catalog_uses_published_opening_without_changing_closings(self):
+        start = datetime(2026, 12, 6, 19, tzinfo=timezone.utc)
+        fields = {
+            "lot_number": "2",
+            "lot_url": "https://www.invaluable.com/auction-lot/jim-dine-irish-1990-hand-signed-etching-2-c-dc21c374fb",
+            "image_url": "https://image.invaluable.com/housePhotos/Alyes/92/823492/H21147-LMT81LamwIm4Xs.jpg",
+        }
+        closings = [start + timedelta(seconds=30), start + timedelta(hours=5)]
+        lots = [self.lot(str(i), event_at=closing, **fields) for i, closing in enumerate(closings)]
+        group, = _group_lots(lots, CALENDAR_ZONE, published_invaluable_link)
+        self.assertEqual((group["sort_at"], group["time_label"], group["lot_count"]), (start, "11:00 AM", 2))
+        self.assertEqual([lot.event_at for lot in lots], closings)
+
     def test_soulis_catalog_requires_matching_session_photo_and_numbered_lot_link(self):
         start = datetime(2026, 12, 6, 17, tzinfo=timezone.utc)
         values = dict(auction_house="Soulis Auctions", event_at=start, lot_number="604",
@@ -53,6 +87,27 @@ class VerifiedTimedSaleGroupingTests(SimpleTestCase):
         ):
             with self.subTest(change=change):
                 self.assertIsNone(published_catalog(self.lot(**{**values, **change})))
+
+    def test_wettmann_fine_art_uses_the_house_start_within_its_catalog_section(self):
+        published = datetime(2026, 12, 10, 16, 30, tzinfo=timezone.utc)
+        fields = {
+            "auction_house": "Wettmann", "lot_number": "2",
+            "lot_url": "https://www.invaluable.com/auction-lot/art-2-c-ab12345678",
+            "image_url": "https://image.invaluable.com/housePhotos/Ruhr/86/822586/H19890-L2.jpg",
+            "sale_url": "https://www.invaluable.com/catalog/DIQJ6FZMFB",
+        }
+        for start in (published - timedelta(minutes=30), published):
+            sale = published_catalog(self.lot(event_at=start, **fields))
+            self.assertEqual((sale["starts_at"], sale["catalog_url"]), (published, "https://drouot.com/en/v/188213"))
+        jewelry = self.lot(event_at=published, **{**fields, "lot_number": "122",
+                          "lot_url": "https://www.invaluable.com/auction-lot/ring-122-c-ab12345678"})
+        self.assertIsNone(published_catalog(jewelry))
+        for qualifier in ("?session=2", "#B"):
+            drouot = self.lot(source="Drouot", auction_house="Wettmann | Auktionshaus an der Ruhr",
+                              source_lot_id="36000002", lot_number="2", lot_url="https://drouot.com/en/l/36000002",
+                              sale_url="https://drouot.com/en/v/188213" + qualifier, event_at=published)
+            self.assertIsNone(published_catalog(drouot))
+            self.assertEqual(_sale_identity(drouot, published_catalog), "sale:" + drouot.sale_url)
 
     def test_combined_mallet_catalog_lists_both_represented_sessions_in_pacific_time(self):
         fields = dict(source="Drouot", sale_url="https://drouot.com/en/v/188574", auction_house="Mallet Auction")
@@ -257,6 +312,24 @@ class TimedSaleCalendarViewTests(TestCase):
 class CrossProviderCatalogViewTests(TestCase):
     start = datetime(2026, 12, 3, 10, tzinfo=timezone.utc)
 
+    def test_roland_calder_lots_share_the_published_catalog_only_with_exact_identities(self):
+        start = datetime(2026, 12, 12, 15, tzinfo=timezone.utc)
+        catalog_url = "https://www.invaluable.com/catalog/ABC4DWZRQP"
+        fields = dict(source="Invaluable", auction_house="Roland Auctions NY", event_at=start)
+        linked = AuctionWatchLot(**fields, sale_url=catalog_url, lot_number="262")
+        for source_id, number, token in (("207750236", "261", "611237e5d8"), ("207750243", "268", "4f9dfecbc1")):
+            with self.subTest(number=number):
+                facts = dict(**fields, source_lot_id=source_id, lot_number=number,
+                             lot_url=f"https://www.invaluable.com/auction-lot/calder-{number}-c-{token}")
+                lot = AuctionWatchLot(**facts)
+                self.assertEqual(_sale_identity(lot, published_catalog), _sale_identity(linked, published_catalog))
+                for change in ({"source_lot_id": "other"}, {"lot_number": "262"},
+                               {"lot_url": lot.lot_url.replace(token, "aaaaaaaaaa")},
+                               {"sale_url": "https://www.invaluable.com/catalog/OTHER00001"},
+                               {"event_at": start + timedelta(minutes=1)}, {"auction_house": "Another house"}):
+                    with self.subTest(change=change):
+                        self.assertIsNone(published_catalog(AuctionWatchLot(**{**facts, **change})))
+
     def setUp(self):
         self.client.force_login(get_user_model().objects.create_user("catalog-staff", is_staff=True))
         clock = patch("secondstateapp.calendar_views.timezone.now", return_value=self.start - timedelta(days=1))
@@ -344,6 +417,27 @@ class CrossProviderCatalogViewTests(TestCase):
                 self.assertIsNone(linked.sale(listed))
         with patch.object(survivor, "sale_url", "https://www.invaluable.com/catalog/OTHERSALE1"):
             self.assertIsNone(LinkedCatalogs([retained]).sale(listed))
+
+    def test_verified_explicit_catalog_keeps_a_lot_without_a_photo_in_the_linked_sale(self):
+        house = "Bernaerts Auctioneers"
+        start = datetime(2026, 12, 2, 13, tzinfo=timezone.utc)
+        url = "https://www.invaluable.com/catalog/8GVTZHVHI8"
+        survivor = self.invaluable(1156, auction_house=house, event_at=start, image_url=(
+            "https://image.invaluable.com/housePhotos/Bernaerts/18/822618/H0233-LaDja1yqHq8sMp.jpg"
+        ))
+        copy = self.drouot(1156, "188222", survivor=survivor, auction_house=house, event_at=start)
+        sibling = self.invaluable(1195, auction_house=house, event_at=start, sale_url=url, image_url="")
+        linked = LinkedCatalogs([copy])
+        self.assertEqual(linked.sale(sibling)["catalog_url"], copy.sale_url)
+        with patch.object(copy, "sale_url", copy.sale_url + "#B"):
+            self.assertIsNone(linked.sale(copy))
+        for changes in (
+            {"auction_house": "Other house"}, {"event_at": start + timedelta(minutes=30)},
+            {"lot_number": "1196"}, {"sale_url": url + "?session=2"}, {"sale_url": ""},
+            {"image_url": "https://image.invaluable.com/housePhotos/Bernaerts/00/820000/H0233-L3.jpg"},
+        ):
+            with self.subTest(changes=changes), patch.multiple(sibling, **changes):
+                self.assertIsNone(linked.sale(sibling))
 
     def test_soulis_lots_with_missing_sale_links_join_their_own_published_session(self):
         day = "2026-12-06"

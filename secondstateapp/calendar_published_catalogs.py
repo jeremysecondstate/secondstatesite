@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import re
 
-from .calendar_linked_sales import _drouot_catalog, _invaluable_catalog
+from .calendar_linked_sales import _drouot_catalog, _invaluable_catalog, published_invaluable_link
 from .calendar_sessions_2026 import drouot_url_matches
 
 
@@ -16,11 +16,25 @@ class PublishedCatalog:
     invaluable_house: str
     photo_prefix: str
     numbers: range
+    starts_at: datetime | None = None
+
+
+# The published fine-art session in Essen starts at 17:30 CET. The provider
+# catalog switches from Emil Orlik to jewelry at lot 122.
+# https://wettmann.com/auktion/moderne-zeitgenoessische-kunst-6/
+# https://www.invaluable.com/catalog/DIQJ6FZMFB
+_WETTMANN_ART = PublishedCatalog(
+    "Moderne & Zeitgenössische Kunst", "Wettmann | Auktionshaus an der Ruhr", "188213",
+    "Wettmann", "/housePhotos/Ruhr/86/822586/H19890", range(1, 122),
+    starts_at=datetime(2026, 12, 10, 16, 30, tzinfo=timezone.utc),
+)
 
 
 # The house catalog and matching numbered listings on both platforms establish
 # each pairing. The three Invaluable source captures did not provide catalog URLs.
 _CATALOGS = {
+    datetime(2026, 12, 10, 16, tzinfo=timezone.utc): _WETTMANN_ART,
+    _WETTMANN_ART.starts_at: _WETTMANN_ART,
     # Auction 812, session I. Both catalogs include Calder 282 and Warhol 288.
     # https://www.ponteonline.com/en/lot-list/auction/812
     datetime(2026, 11, 25, 14, tzinfo=timezone.utc): PublishedCatalog(
@@ -61,8 +75,23 @@ _SOULIS_SESSIONS = {
 
 def published_catalog(lot):
     """Resolve a source observation only within its published sale and session."""
-    if lot.is_all_day:
+    if lot.is_all_day or "?" in lot.sale_url or "#" in lot.sale_url:
         return None
+    # Roland's December catalog identifies these two lots even without photo paths.
+    # https://www.invaluable.com/catalog/ABC4DWZRQP?page=1
+    if (lot.source == "Invaluable" and lot.auction_house == "Roland Auctions NY"
+            and lot.event_at == datetime(2026, 12, 12, 15, tzinfo=timezone.utc)
+            and not lot.sale_url and lot.sale_title in ("", "December 12, 2026 Estates Sale")):
+        token = {("207750236", "261"): "611237e5d8", ("207750243", "268"): "4f9dfecbc1"}.get(
+            (lot.source_lot_id, lot.lot_number)
+        )
+        if token and re.fullmatch(
+            rf"https://(?:www\.)?invaluable\.com/auction-lot/[^/?#]+-{lot.lot_number}-c-(?i:{token})/?", lot.lot_url or ""
+        ):
+            url = "https://www.invaluable.com/catalog/ABC4DWZRQP"
+            return {"identity": "sale:" + url, "catalog_url": url,
+                    "session_title": "December 12, 2026 Estates Sale", "starts_at": lot.event_at}
+
     session = _SOULIS_SESSIONS.get(lot.event_at)
     if session and lot.source == "Invaluable" and lot.auction_house == "Soulis Auctions" and not lot.sale_url:
         prefix, url, title = session
@@ -81,10 +110,12 @@ def published_catalog(lot):
             return None
     elif lot.source == "Invaluable":
         evidence = _invaluable_catalog(lot)
-        if evidence != ((catalog.invaluable_house, lot.event_at, catalog.photo_prefix), ""):
+        if not evidence or evidence[0] != (catalog.invaluable_house, lot.event_at, catalog.photo_prefix):
+            return None
+        if evidence[1] and not published_invaluable_link(lot, evidence):
             return None
     else:
         return None
     url = f"https://drouot.com/en/v/{catalog.drouot_id}"
     return {"identity": "linked:" + url, "catalog_url": url,
-            "session_title": catalog.title, "starts_at": lot.event_at}
+            "session_title": catalog.title, "starts_at": catalog.starts_at or lot.event_at}

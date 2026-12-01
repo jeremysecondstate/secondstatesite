@@ -1,15 +1,26 @@
 """Calendar catalog identities corroborated by reviewed physical-lot links."""
 
+import csv
 import re
 from collections import defaultdict
 from datetime import datetime, timezone
+from pathlib import Path
 from urllib.parse import urlsplit
+from zoneinfo import ZoneInfo
 
 from .calendar_sessions_2026 import PUBLISHED_SESSIONS, drouot_url_matches
 
 
 _DROUOT_HOSTS = {"drouot.com", "www.drouot.com"}
 _INVALUABLE_HOSTS = {"invaluable.com", "www.invaluable.com"}
+_PACIFIC = ZoneInfo("America/Los_Angeles")
+
+with (Path(__file__).with_name("data") / "invaluable_catalog_links.csv").open(encoding="utf-8", newline="") as _file:
+    _PUBLISHED_LINKS = {
+        (row["auction_house"], row["pacific_date"], row["photo_prefix"]): row
+        for row in csv.DictReader(_file)
+    }
+
 _PHOTO = re.compile(r"(/housePhotos/[A-Za-z0-9_-]+/[0-9]+/[0-9]+/H[0-9]+)-[A-Za-z0-9_-]+\.(?i:jpg)")
 _LEMPERTZ_SESSIONS = {
     "/housePhotos/Lempertz/82/821482": (
@@ -48,12 +59,16 @@ def _drouot_catalog(lot):
     return match[1] if match else ""
 
 
-def _invaluable_catalog(lot):
+def _numbered_invaluable_lot(lot):
     number = lot.lot_number
     if not re.fullmatch(r"[0-9]+[a-zA-Z]?", number or ""):
-        return None
+        return False
     lot_path = _provider_path(lot.lot_url, _INVALUABLE_HOSTS)
-    if not re.fullmatch(rf"/auction-lot/[^/]+-(?i:{number})-c-[a-fA-F0-9]{{10}}/?", lot_path):
+    return bool(re.fullmatch(rf"/auction-lot/[^/]+-(?i:{number})-c-[a-fA-F0-9]{{10}}/?", lot_path))
+
+
+def _invaluable_catalog(lot):
+    if not _numbered_invaluable_lot(lot):
         return None
     photo = _PHOTO.fullmatch(_provider_path(lot.image_url, {"image.invaluable.com"}))
     if not photo:
@@ -66,6 +81,28 @@ def _invaluable_catalog(lot):
             return None
         ref = match[1].lower()
     return (lot.auction_house, lot.event_at, photo[1]), ref
+
+
+def published_invaluable_link(lot, evidence=None):
+    """Match a numbered provider lot and its catalog's verified photo directory."""
+    if lot.source != "Invaluable" or not lot.event_at or lot.is_all_day:
+        return None
+    if not lot.sale_url and lot.sale_title:
+        return None
+    evidence = evidence or _invaluable_catalog(lot)
+    if not evidence:
+        return None
+    (house, start, prefix), ref = evidence
+    row = _PUBLISHED_LINKS.get((house, start.astimezone(_PACIFIC).date().isoformat(), prefix))
+    if not row:
+        return None
+    url = "https://www.invaluable.com/catalog/" + row["catalog_ref"]
+    if lot.sale_url and (ref != row["catalog_ref"].lower() or lot.sale_url != url):
+        return None
+    return {
+        "identity": "sale:" + url, "catalog_url": url,
+        "starts_at": datetime.fromisoformat(row["published_start"]) if row["published_start"] else None,
+    }
 
 
 def _in_number_range(lot, rule):
@@ -111,6 +148,7 @@ class LinkedCatalogs:
 
         self._drouot = {}
         self._invaluable = {}
+        sessions_by_url = defaultdict(list)
         for (house, catalog), photos in photos_by_catalog.items():
             # Normally a catalog must correspond to one photo catalog and one
             # start. The two published multi-session catalogs have exact rules.
@@ -140,9 +178,16 @@ class LinkedCatalogs:
                 }
                 self._drouot[house, catalog, start] = (sale, rule)
                 self._invaluable[photo] = (sale, rule, refs_by_photo[photo])
+                published = _PUBLISHED_LINKS.get((inv_house, start.astimezone(_PACIFIC).date().isoformat(), prefix))
+                if published:
+                    ref = published["catalog_ref"]
+                    if not refs_by_photo[photo] or ref.lower() in refs_by_photo[photo]:
+                        url = "https://www.invaluable.com/catalog/" + ref
+                        sessions_by_url[inv_house, start, url].append((sale, rule))
+        self._sessions_by_url = {key: matches[0] for key, matches in sessions_by_url.items() if len(matches) == 1}
 
     def sale(self, lot):
-        if not lot.event_at or lot.is_all_day:
+        if not lot.event_at or lot.is_all_day or "?" in lot.sale_url or "#" in lot.sale_url:
             return None
         if lot.source == "Drouot":
             result = self._drouot.get((lot.auction_house, _drouot_catalog(lot), lot.event_at))
@@ -151,14 +196,20 @@ class LinkedCatalogs:
             sale, rule = result
         elif lot.source == "Invaluable":
             evidence = _invaluable_catalog(lot)
-            if not evidence:
-                return None
-            photo, ref = evidence
-            result = self._invaluable.get(photo)
-            if not result:
-                return None
-            sale, rule, refs = result
-            if ref and ref not in refs:
+            if evidence:
+                photo, ref = evidence
+                result = self._invaluable.get(photo)
+                if not result:
+                    return None
+                sale, rule, refs = result
+                if ref and ref not in refs and (refs or not published_invaluable_link(lot, evidence)):
+                    return None
+            elif not lot.image_url and lot.sale_url and _numbered_invaluable_lot(lot):
+                result = self._sessions_by_url.get((lot.auction_house, lot.event_at, lot.sale_url))
+                if not result:
+                    return None
+                sale, rule = result
+            else:
                 return None
         else:
             return None

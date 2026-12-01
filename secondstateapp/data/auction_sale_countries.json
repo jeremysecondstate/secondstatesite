@@ -686,6 +686,66 @@
       "evidence_url": "https://www.invaluable.com/catalog/H1GT9Q2X29",
       "evidence": "Hoch lists its December 13 Fine & Decorative Arts Featuring Royal Worcester sale in West Chester, Pennsylvania. Its sale announcement gives the same date, time and location (https://frontdoor.estatesales.net/PA/West-Chester/19380/5175879).",
       "verified_at": "2026-11-30"
+    },
+    {
+      "auction_house": "Black Art Auction",
+      "source": "Invaluable",
+      "date": "2026-12-12",
+      "country_code": "US",
+      "sale_urls": [
+        "https://www.invaluable.com/catalog/9yp1oxdx8x"
+      ],
+      "lots": {
+        "207920851": {
+          "lot_number": "7",
+          "lot_url": "https://www.invaluable.com/auction-lot/elizabeth-catlett-1915-2012-rebozos-7-c-197419e706"
+        },
+        "207920872": {
+          "lot_number": "28",
+          "lot_url": "https://www.invaluable.com/auction-lot/elizabeth-catlett-1915-2012-cabeza-indigena-28-c-ac3a7bc202"
+        },
+        "207920874": {
+          "lot_number": "30",
+          "lot_url": "https://www.invaluable.com/auction-lot/sam-gilliam-1933-2022-peach-mint-special-30-c-a92506f7a1"
+        },
+        "207920941": {
+          "lot_number": "97",
+          "lot_url": "https://www.invaluable.com/auction-lot/romare-bearden-1911-1998-autumn-of-the-rooster-97-c-a36a6b164a"
+        },
+        "207920954": {
+          "lot_number": "110",
+          "lot_url": "https://www.invaluable.com/auction-lot/sam-gilliam-1933-2022-groove-vi-110-c-4d14d0ddbb"
+        },
+        "207921016": {
+          "lot_number": "172",
+          "lot_url": "https://www.invaluable.com/auction-lot/romare-bearden-1911-1988-brass-section-from-jazz-172-c-0f5f12b9b6"
+        },
+        "207921117": {
+          "lot_number": "273",
+          "lot_url": "https://www.invaluable.com/auction-lot/romare-bearden-1911-1988-salome-273-c-fa1151d779"
+        }
+      },
+      "evidence_url": "https://blackartauction.squarespace.com/new-page-4/",
+      "evidence": "Black Art Auction places its December 12 Signature Auction at its St. Louis, Missouri location. The seven Invaluable listings for Catlett, Gilliam and Bearden share catalog 823636 in their lot photographs.",
+      "verified_at": "2026-12-01"
+    },
+    {
+      "auction_house": "Arman Antiques LLC",
+      "source": "Invaluable",
+      "date": "2026-12-18",
+      "country_code": "US",
+      "sale_urls": [
+        "https://www.invaluable.com/catalog/t9aj4afov3"
+      ],
+      "lots": {
+        "207589367": {
+          "lot_number": "99",
+          "lot_url": "https://www.invaluable.com/auction-lot/pablo-picasso-spanish-18811973-99-c-8f5948dd07"
+        }
+      },
+      "evidence_url": "https://www.auctionzip.com/auction-catalog/pre-christmas-auction_T9AJ4AFOV3",
+      "evidence": "Arman’s December 18 Pre-Christmas Auction catalog lists Oklahoma City, Oklahoma, United States. Its Picasso lot 99 gives the auction address as 9905 South Pennsylvania Avenue, Suite A, Oklahoma City and notes that some items ship from a warehouse outside the U.S. (https://www.auctionzip.com/auction-lot/pablo-picasso-spanish-1881-1973_8f5948dd07).",
+      "verified_at": "2026-12-01"
     }
   ]
 }

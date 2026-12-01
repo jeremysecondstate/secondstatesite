@@ -63,7 +63,8 @@ from .calendar_catalog_scope import (
     calendar_tracked_credit, clear_regular_random_flags, is_regular_catalog_lot,
     regular_catalog_artist_filter, regular_catalog_credit,
 )
-from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog
+from .calendar_december_sessions import published_december_session
+from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
 from .calendar_market_evidence import resale_auction_houses
 from .calendar_market_review import (
@@ -246,7 +247,7 @@ def _group_lots(lots: list[AuctionWatchLot], zone: ZoneInfo, sale_for=verified_s
         first = sale_lots[0]
         sale = next((match for lot in sale_lots if (match := sale_for(lot))), None)
         display_time = first
-        if sale:
+        if sale and sale.get("starts_at"):
             display_time = copy(first)
             display_time.event_at = sale["starts_at"]
         if sale and sale.get("combined_starts"):
@@ -858,7 +859,10 @@ def auction_calendar(request):
 
     @lru_cache(maxsize=None)
     def sale_for(lot):
-        return verified_sale(lot) or published_catalog(lot) or linked_catalogs.sale(lot)
+        return (
+            verified_sale(lot) or published_december_session(lot) or published_catalog(lot)
+            or linked_catalogs.sale(lot) or published_invaluable_link(lot)
+        )
 
     active_email_batch = AuctionEmailBatch.objects.filter(is_active=True).first()
     selected_lot_ids = set(active_email_batch.items.values_list("lot_id", flat=True)) if active_email_batch else set()
