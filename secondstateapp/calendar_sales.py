@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from .calendar_closing_times_2026 import corrected_lot_close
+from .calendar_linked_sales import _drouot_catalog
 from .calendar_sessions_2026 import SESSION_TIMES, corrected_session_time, drouot_url_matches
 
 
@@ -98,20 +99,33 @@ def calendar_event_at(event_at, *, source, auction_house, sale_url, is_all_day, 
     )
 
 
+_COMBINED_STARTS = {
+    (rule.house, rule.drouot_catalog): {rule.reported, rule.published}
+    for rule in SESSION_TIMES if rule.reported_by == "Drouot" and rule.lot_numbers is not None
+}
+# The catalogs list a 09:30 opening and a 14:00 resumption in France.
+# https://drouot.com/fr/v/188620
+# https://drouot.com/fr/v/188560
+_COMBINED_STARTS.update({
+    ("Prado Falque Enchères", "188620"): {
+        datetime(2026, 12, 6, 8, 30, tzinfo=timezone.utc), datetime(2026, 12, 6, 13, tzinfo=timezone.utc),
+    },
+    ("Martinie Enchères", "188560"): {
+        datetime(2026, 12, 10, 8, 30, tzinfo=timezone.utc), datetime(2026, 12, 10, 13, tzinfo=timezone.utc),
+    },
+})
+
+
 def combined_catalog_starts(lots):
     """Return both represented starts when one Drouot catalog covers two sessions."""
     first = lots[0]
     if first.source != "Drouot" or not first.sale_url or len(lots) < 2:
         return ()
-    for rule in SESSION_TIMES:
-        if rule.reported_by != "Drouot" or rule.lot_numbers is None or rule.house != first.auction_house:
-            continue
-        if not drouot_url_matches(first.sale_url, "v", rule.drouot_catalog):
-            continue
-        if any(lot.is_all_day or lot.source != first.source or lot.auction_house != rule.house for lot in lots):
-            return ()
+    starts = _COMBINED_STARTS.get((first.auction_house, _drouot_catalog(first)))
+    if starts and all(not lot.is_all_day and lot.source == first.source and lot.auction_house == first.auction_house
+                      for lot in lots):
         by_time = {lot.event_at: lot for lot in lots}
-        if by_time.keys() == {rule.reported, rule.published}:
+        if by_time.keys() == starts:
             return tuple(by_time[start] for start in sorted(by_time))
     return ()
 

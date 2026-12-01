@@ -63,7 +63,7 @@ from .calendar_catalog_scope import (
     calendar_tracked_credit, clear_regular_random_flags, is_regular_catalog_lot,
     regular_catalog_artist_filter, regular_catalog_credit,
 )
-from .calendar_linked_sales import LinkedCatalogs
+from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog
 from .calendar_lot_numbers import calendar_lot_number
 from .calendar_market_evidence import resale_auction_houses
 from .calendar_market_review import (
@@ -157,6 +157,12 @@ def _sale_identity(lot: AuctionWatchLot, sale_for=verified_sale) -> str:
     if sale:
         return sale["identity"]
     if lot.sale_url:
+        # Drouot serves the same numbered catalog under translated URLs.
+        # Keep query- or fragment-qualified links available for separate sessions.
+        if lot.source.casefold() == "drouot" and "?" not in lot.sale_url and "#" not in lot.sale_url:
+            catalog = _drouot_catalog(lot)
+            if catalog:
+                return f"drouot-catalog:{catalog}"
         return f"sale:{lot.sale_url}"
     return "|".join(
         (

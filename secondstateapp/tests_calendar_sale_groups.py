@@ -64,6 +64,22 @@ class VerifiedTimedSaleGroupingTests(SimpleTestCase):
         self.assertEqual(group["lot_count"], 2)
         self.assertEqual(_group_lots([late], CALENDAR_ZONE)[0]["time_label"], "10:00 PM")
 
+    def test_resumed_drouot_sales_show_only_the_starts_represented_by_their_lots(self):
+        for house, catalog, day in (("Prado Falque Enchères", "188620", 6), ("Martinie Enchères", "188560", 10)):
+            with self.subTest(house=house):
+                early = datetime(2026, 12, day, 8, 30, tzinfo=timezone.utc)
+                late = datetime(2026, 12, day, 13, tzinfo=timezone.utc)
+                fields = {"source": "Drouot", "auction_house": house}
+                english = f"https://drouot.com/en/v/{catalog}"
+                morning = self.lot("morning", **fields, event_at=early, sale_url=english)
+                translated = self.lot("translated", **fields, event_at=early, sale_url=f"https://drouot.com/fr/v/{catalog}")
+                afternoon = self.lot("afternoon", **fields, event_at=late, sale_url=english)
+
+                group, = _group_lots([afternoon, morning, translated], CALENDAR_ZONE)
+                self.assertEqual((group["time_label"], group["sort_at"], group["lot_count"]),
+                                 ("12:30 AM and 5:00 AM", early, 3))
+                self.assertEqual(_group_lots([afternoon], CALENDAR_ZONE)[0]["time_label"], "5:00 AM")
+
     def test_staggered_closings_across_utc_midnight_form_one_sale_at_its_published_start(self):
         first = self.lot()
         last = self.lot("last", event_at=LAST_CLOSE)
@@ -269,6 +285,34 @@ class CrossProviderCatalogViewTests(TestCase):
         response = self.client.get(reverse("auction_calendar"), {"day": day, "view": "catalog"})
         self.assertEqual(response.status_code, 200)
         return response.context
+
+    def test_translated_drouot_links_count_one_sale_and_preserve_each_lot_link(self):
+        english = self.drouot(10, sale_url="https://drouot.com/en/v/187681")
+        french = self.drouot(11, sale_url="https://drouot.com/fr/v/187681-vente-aux-encheres")
+        other_catalog = self.drouot(12, catalog="187682")
+        day = "2026-12-03"
+        context = self.data(day)
+
+        for groups in (context["calendar_sales_data"][day], context["oliver_calendar_sales_data"][day],
+                       context["upcoming_groups"], context["oliver_upcoming_groups"]):
+            self.assertCountEqual([group["lot_count"] for group in groups], [2, 1])
+            self.assertEqual(next(g["sale_url"] for g in groups if g["lot_count"] == 1), other_catalog.sale_url)
+
+        cards = {lot["id"]: (lot["sale_url"], lot["lot_url"]) for lot in context["calendar_data"][day]}
+        self.assertEqual(cards, {lot.pk: (lot.sale_url, lot.lot_url) for lot in (english, french, other_catalog)})
+
+    def test_unrelated_provider_and_session_qualified_drouot_links_keep_existing_groups(self):
+        catalog = "https://drouot.com/en/v/187681"
+        first = self.drouot(10, sale_url=catalog)
+        later = self.drouot(11, sale_url=catalog, event_at=self.start + timedelta(hours=1))
+        session = self.drouot(12, sale_url=catalog + "?session=2")
+        other_source = self.invaluable(13, sale_url="https://drouot.com/fr/v/187681")
+        other_host = self.drouot(14, sale_url="https://example.com/fr/v/187681")
+
+        groups = _group_lots([first, later, session, other_source, other_host], CALENDAR_ZONE)
+        self.assertEqual({group["sale_url"]: group["lot_count"] for group in groups}, {
+            catalog: 2, session.sale_url: 1, other_source.sale_url: 1, other_host.sale_url: 1,
+        })
 
     def test_azca_christmas_catalog_joins_linked_and_unlinked_lots(self):
         house = "Azca Auctions"
