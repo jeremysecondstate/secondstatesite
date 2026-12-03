@@ -782,6 +782,22 @@
       "evidence_url": "https://www.liveauctioneers.com/catalog/439671_the-winter-fine-art-and-rugs-auction/",
       "evidence": "Rhoswens lists its January 17 Winter Fine Art & Rugs Auction and its preview in Vienna, Virginia, United States.",
       "verified_at": "2026-12-02"
+    },
+    {
+      "auction_house": "California Historical Design, Inc",
+      "source": "Invaluable",
+      "date": "2026-12-12",
+      "country_code": "US",
+      "lots": {
+        "207966377": {
+          "lot_number": "258",
+          "lot_url": "https://www.invaluable.com/auction-lot/norma-bassett-hall-1888-1957-prairie-school-color-woodcut-oaks-in-autumn-1930-258-c-c0f35464d9",
+          "sale_url": ""
+        }
+      },
+      "evidence_url": "https://frontdoor.estatesales.net/CA/Alameda/94501/5174358",
+      "evidence": "California Historical Design lists its December 12 AcStickley Auction Free Shipping Day 1 in Alameda, California, at 11 a.m. Pacific. Its sale catalog lists Norma Bassett Hall’s Oaks in Autumn (https://www.liveauctioneers.com/item/248669543_norma-bassett-hall-1888-1957-prairie-school-color-woodcut-oaks-in-autumn-1930).",
+      "verified_at": "2026-12-03"
     }
   ]
 }
