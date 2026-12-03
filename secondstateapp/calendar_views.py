@@ -61,11 +61,12 @@ from .bid_board_snapshot import saved_board_summary, uses_max_bid_label
 from .calendar_arrival import published_lot_arrival, sale_arrival_estimate, sale_numbering_baseline
 from .calendar_catalog_scope import (
     calendar_tracked_credit, clear_regular_random_flags, is_regular_catalog_lot,
-    regular_catalog_artist_filter, regular_catalog_credit,
+    regular_catalog_artist_filter, regular_catalog_record,
 )
 from .calendar_december_sessions import published_december_session
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
+from .calendar_rago import SALE_URL as RAGO_PRINTS_URL, rago_lot, rago_sale
 from .calendar_market_evidence import resale_auction_houses
 from .calendar_market_review import (
     CATALOG_FIELDS, FIRST_REVIEW_DAY, market_review_fields, review_fingerprint, saved_review_details,
@@ -294,6 +295,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     image_url = _calendar_lot_image(lot)
     canonical_oliver_house = oliver_house_name(lot.auction_house)
     source_artist = _artist_label(lot)
+    official = rago_lot(lot.source, lot.source_lot_id, lot.event_at)
     artist_artprice_url, artist_invaluable_url = artist_research_urls(source_artist)
     if lot.watchlist_artist_id and lot.watchlist_artist.artprice_url:
         try:
@@ -307,6 +309,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
             path="/".join(artist_url.path.split("/")[:4]) + "/lots/pasts",
             params="", query="idcategory=2&p=1&sort=datesale_desc", fragment="",
         ).geturl()
+    if official and official.get("artprice_artist_url"):
+        artist_artprice_url = official["artprice_artist_url"]
     timed_catalog = verified_timed_catalog(lot)
     arrival_schedule = published_lot_arrival(lot)
     arrival_estimate = sale_arrival_estimate(lot)
@@ -315,6 +319,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     display_lot_number = calendar_lot_number(lot)
     lot_url = _url(lot.lot_url)
     sale_url = _url(lot.sale_url) or (timed_catalog["catalog_url"] if timed_catalog else "")
+    if not sale_url and official:
+        sale_url = RAGO_PRINTS_URL
     return {
         "id": lot.pk,
         "source": lot.source,
@@ -330,7 +336,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "auction_house": _calendar_house_label(lot),
         "oliver_house": bool(canonical_oliver_house),
         "oliver_house_name": canonical_oliver_house,
-        "sale_title": clean_display_text(lot.sale_title or (timed_catalog["title"] if timed_catalog else "")),
+        "sale_title": clean_display_text(lot.sale_title or ("Prints Unlimited" if official else "")
+                                         or (timed_catalog["title"] if timed_catalog else "")),
         "lot_number": display_lot_number,
         **({"arrival_lot_number": lot.lot_number} if display_lot_number != lot.lot_number else {}),
         "medium": clean_display_text(lot.medium),
@@ -346,6 +353,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "event_at": lot.event_at.isoformat() if lot.event_at and not lot.is_all_day else None,
         "url": lot_url or sale_url,
         "lot_url": lot_url,
+        **({"rago_lot_url": official["rago_url"], "sale_artprice_links": official.get("artprice_links", [])}
+           if official else {}),
         "sale_url": sale_url,
         "images": [image_url] if image_url else [],
         "image_urls": [image_url] if image_url else [],
@@ -599,7 +608,7 @@ def _saved_random_lots(*fields, day_bounds=None, merged_only=False):
     """Follow each audit identity to its current survivor, including later merges."""
     tracked = calendar_tracked_credit()
     lots = AuctionWatchLot.objects.order_by().only(
-        "id", "superseded_by", "artist", "artist_watchlist_name", "event_at", *fields,
+        "id", "source", "source_lot_id", "superseded_by", "artist", "artist_watchlist_name", "event_at", *fields,
     )
     if day_bounds:
         # A saved listing can move to another day when its survivor is corrected.
@@ -860,7 +869,7 @@ def auction_calendar(request):
     @lru_cache(maxsize=None)
     def sale_for(lot):
         return (
-            verified_sale(lot) or published_december_session(lot) or published_catalog(lot)
+            rago_sale(lot) or verified_sale(lot) or published_december_session(lot) or published_catalog(lot)
             or linked_catalogs.sale(lot) or published_invaluable_link(lot)
         )
 
@@ -3101,7 +3110,8 @@ def _create_random_lots(prepared, zone):
     for source, identity, defaults, _name, artist_key in prepared:
         # A concurrent sync can insert the source identity after the audit's
         # latest census. The unique constraint and get_or_create preserve that row.
-        regular = regular_catalog_credit(defaults["artist"], defaults["artist_watchlist_name"], tracked)
+        regular = regular_catalog_record(source, identity, defaults["event_at"], defaults["artist"],
+                                         defaults["artist_watchlist_name"], tracked)
         lot, created = AuctionWatchLot.objects.select_for_update().get_or_create(
             source=source, source_lot_id=identity,
             defaults={**defaults, "watchlist_artist_id": artist_ids.get(artist_key), "random_lot": not regular},

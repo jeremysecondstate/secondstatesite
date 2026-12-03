@@ -865,14 +865,30 @@
     return link;
   };
 
-  const appendRetainedSourceLinks = (parent, lot, className) => {
-    if (!lot.retained_sources?.length) return;
-    const linked = new Set([lot.url]);
-    for (const source of lot.retained_sources) {
+  const appendAuctionLinks = (parent, lot, className, primaryLabel) => {
+    const linked = new Set();
+    const add = (url, label) => {
+      if (url && !linked.has(url)) {
+        parent.appendChild(externalLink(url, className, label));
+        linked.add(url);
+      }
+    };
+    add(lot.url, lot.url === lot.rago_lot_url ? "Rago Lot Link ↗" : primaryLabel);
+    if (lot.rago_lot_url) {
+      add(lot.rago_lot_url, "Rago Lot Link ↗");
+      const links = lot.sale_artprice_links || [];
+      if (!links.length) {
+        if (lot.artist_artprice_url) add(lot.artist_artprice_url, "Artprice ↗");
+        else add(lot.artist_artprice_search_url, "Artprice search ↗");
+      }
+      for (const link of links) {
+        const name = link.kind === "search" ? "Artprice search" : "Artprice";
+        add(link.url, links.length > 1 ? `${name} · ${link.artist} ↗` : `${name} ↗`);
+      }
+    }
+    for (const source of lot.retained_sources || []) {
       for (const [kind, href] of [["lot", source.lot_url], ["sale", source.sale_url]]) {
-        if (!href || linked.has(href)) continue;
-        parent.appendChild(externalLink(href, className, `${source.source} ${kind} ↗`));
-        linked.add(href);
+        add(href, `${source.source} ${kind} ↗`);
       }
     }
   };
@@ -981,7 +997,7 @@
     if (lot.artist_invaluable_url) {
       actionLinks.appendChild(externalLink(lot.artist_invaluable_url, "lot-artist-invaluable-link", "Invaluable prints ↗"));
     }
-    if (!lot.artist_artprice_url && lot.artist_artprice_search_url) {
+    if (!lot.rago_lot_url && !lot.artist_artprice_url && lot.artist_artprice_search_url) {
       const artistSearch = externalLink(lot.artist_artprice_search_url, "lot-artprice-artist-search", "Search Artprice artist ↗");
       artistSearch.setAttribute("aria-label", `Search Artprice for ${lot.artist || "this artist"} (opens in a new tab)`);
       actionLinks.appendChild(artistSearch);
@@ -3921,8 +3937,7 @@
     actions.appendChild(quickLook);
     if (publishedArrival) actions.appendChild(externalLink(arrivalDetails.sourceUrl, "day-gallery-auction-link", "House timetable ↗"));
     if (["published_pace", "published_pace_range", "session_estimate"].includes(arrivalDetails?.kind)) actions.appendChild(externalLink(arrivalDetails.sourceUrl, "day-gallery-auction-link", "Estimate basis ↗"));
-    if (lot.url) actions.appendChild(externalLink(lot.url, "day-gallery-auction-link", "Auction ↗"));
-    appendRetainedSourceLinks(actions, lot, "day-gallery-auction-link");
+    appendAuctionLinks(actions, lot, "day-gallery-auction-link", "Auction ↗");
     if (lot.artist_invaluable_url) actions.appendChild(externalLink(lot.artist_invaluable_url, "day-gallery-auction-link", "Invaluable ↗"));
     if (lot.artist_liveart_url) {
       const liveartLink = externalLink(lot.artist_liveart_url, "day-gallery-auction-link lot-artist-liveart-link", "LiveArt ↗");
@@ -4546,9 +4561,8 @@
     }
     const actionLinks = document.createElement("div");
     actionLinks.className = "lot-browser-action-links";
-    if (lot.url) actionLinks.appendChild(externalLink(lot.url, "lot-auction-link", "Open auction lot ↗"));
-    appendRetainedSourceLinks(actionLinks, lot, "lot-auction-link");
-    if (lot.artist_artprice_url) {
+    appendAuctionLinks(actionLinks, lot, "lot-auction-link", "Open auction lot ↗");
+    if (!lot.rago_lot_url && lot.artist_artprice_url) {
       const artistLink = externalLink(lot.artist_artprice_url, "lot-artist-artprice-link", "Open Artprice ↗");
       artistLink.setAttribute("aria-label", `Open ${lot.artist || "artist"} on Artprice (opens in a new tab)`);
       actionLinks.appendChild(artistLink);
@@ -4642,8 +4656,7 @@
 
     const actionLinks = document.createElement("div");
     actionLinks.className = "lot-browser-action-links";
-    if (lot.url) actionLinks.appendChild(externalLink(lot.url, "lot-auction-link", "Open auction lot ↗"));
-    appendRetainedSourceLinks(actionLinks, lot, "lot-auction-link");
+    appendAuctionLinks(actionLinks, lot, "lot-auction-link", "Open auction lot ↗");
     if (lot.artprice_url) {
       actionLinks.appendChild(externalLink(lot.artprice_url, "lot-artprice-link", "View on Artprice ↗"));
     }
@@ -5183,10 +5196,7 @@
       if (lot.market_mismatch) appendMarketReview(item, lot.market_mismatch);
       const actionLinks = document.createElement("div");
       actionLinks.className = "lot-action-links";
-      if (lot.url) {
-        actionLinks.appendChild(externalLink(lot.url, "lot-auction-link", "View auction lot ↗"));
-      }
-      appendRetainedSourceLinks(actionLinks, lot, "lot-auction-link");
+      appendAuctionLinks(actionLinks, lot, "lot-auction-link", "View auction lot ↗");
       if (lot.artprice_url) {
         actionLinks.appendChild(externalLink(lot.artprice_url, "lot-artprice-link", "View on Artprice ↗"));
       }

@@ -195,7 +195,7 @@ def apply_pairs(pairs):
 def rollback_receipt(receipt):
     """Restore only suppression flags, leaving later source updates/saved work intact."""
     from django.db import transaction
-    from .calendar_catalog_scope import calendar_tracked_credit, regular_catalog_credit
+    from .calendar_catalog_scope import calendar_tracked_credit, regular_catalog_record
     from .models import AuctionWatchLot
 
     if receipt.get("format") != "secondstate-calendar-duplicate-receipt-v1":
@@ -212,7 +212,8 @@ def rollback_receipt(receipt):
             active = change["active_before"] and old.sold_price is None and old.source_status != "ended"
             restored = {"superseded_by_id": None, "active": active}
             if change.get("random_lot_before") and not (
-                old.event_at and regular_catalog_credit(old.artist, old.artist_watchlist_name, tracked)
+                old.event_at and regular_catalog_record(old.source, old.source_lot_id, old.event_at,
+                                                       old.artist, old.artist_watchlist_name, tracked)
             ):
                 restored["random_lot"] = True
             AuctionWatchLot.objects.filter(pk=old.pk).update(**restored)

@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db.models import Q
 
 from catalogapp.tracked_artists import allows_watchlist_credit, is_tracked_credit, tracked_artist_keys
+from .calendar_rago import rago_catalog_filter, rago_lot
 from .models import AuctionWatchLot
 
 
@@ -24,9 +25,14 @@ def regular_catalog_credit(credit, watch, tracked):
     return tracked(credit) or (tracked(watch) and allows_watchlist_credit(credit))
 
 
+def regular_catalog_record(source, source_lot_id, event_at, credit, watch, tracked):
+    return regular_catalog_credit(credit, watch, tracked) or bool(rago_lot(source, source_lot_id, event_at))
+
+
 def is_regular_catalog_lot(lot, tracked):
     return bool(lot.superseded_by_id is None and lot.event_at
-                and regular_catalog_credit(lot.artist, lot.artist_watchlist_name, tracked))
+                and regular_catalog_record(lot.source, lot.source_lot_id, lot.event_at,
+                                           lot.artist, lot.artist_watchlist_name, tracked))
 
 
 def regular_catalog_artist_filter(request):
@@ -38,7 +44,9 @@ def regular_catalog_artist_filter(request):
         names = {label for pair in pairs for label in pair if tracked(label)}
         qualified = {credit for credit, watch in pairs
                      if credit not in names and regular_catalog_credit(credit, watch, tracked)}
-        request._calendar_artist_filter = Q(artist__in=names) | Q(artist_watchlist_name__in=names, artist__in=qualified)
+        request._calendar_artist_filter = (
+            Q(artist__in=names) | Q(artist_watchlist_name__in=names, artist__in=qualified) | rago_catalog_filter()
+        )
     return request._calendar_artist_filter
 
 

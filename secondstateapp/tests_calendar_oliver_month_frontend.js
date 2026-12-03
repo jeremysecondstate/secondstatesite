@@ -162,7 +162,7 @@ function page(data, view = "calendar") {
     "auctionCalendar", "calendarPageShell", "galleryCatalog", "researchWorkspace", "researchTitle",
     "researchBack", "researchPrevious", "researchSearch", "title", "list", "salesSection", "salesCount", "salesList",
     "lotBrowserLaunch", "researchLaunch"]) context[name] = new Element();
-  const functions = ["appendRetainedSourceLinks", "galleryOrganization", "gallerySortOrders", "restoreGalleryOrganization", "writeGalleryOrganization", "isGalleryView", "inOliverScope", "dayLots", "renderCalendarScope", "renderDaySales", "renderSidebarLots",
+  const functions = ["appendAuctionLinks", "galleryOrganization", "gallerySortOrders", "restoreGalleryOrganization", "writeGalleryOrganization", "isGalleryView", "inOliverScope", "dayLots", "renderCalendarScope", "renderDaySales", "renderSidebarLots",
     "dayMarketSummary", "updateSidebarLaunches", "showDay", "setCalendarView", "updateCalendarLocation", "openResearchWorkspace"];
   vm.runInContext(functions.map(declaration).join("\n"), context);
   vm.runInContext(between('  researchBack.addEventListener("click"', '  researchPrevious.addEventListener("click"'), context);
@@ -172,6 +172,18 @@ function page(data, view = "calendar") {
   Object.assign(context, {grid, upcoming, monthLinks, catalogLinks, listeners, setLocation});
   return context;
 }
+
+test("Rago cards preserve the primary source and show named Artprice destinations", () => {
+  const p = page({}, "catalog");
+  p.card = new Element();
+  const official = "https://www.ragoarts.com/auctions/2026/12/prints-unlimited/143";
+  p.record = {url: "https://www.invaluable.com/auction-lot/example", rago_lot_url: official,
+    sale_artprice_links: [{artist: "Christo", url: "https://www.artprice.com/artist/one", kind: "artist"},
+      {artist: "Jeanne-Claude", url: "https://www.artprice.com/search/two", kind: "search"}]};
+  p.run('appendAuctionLinks(card, record, "lot-auction-link", "Auction ↗")');
+  assert.deepEqual(p.card.children.map(x => x.href), [p.record.url, official, ...p.record.sale_artprice_links.map(x => x.url)]);
+  assert.deepEqual(p.card.children.map(x => x.textContent), ["Auction ↗", "Rago Lot Link ↗", "Artprice · Christo ↗", "Artprice search · Jeanne-Claude ↗"]);
+});
 
 test("Oliver month uses strict eligibility and original lot objects without modifying saved or attribution state", () => {
   const outsider = lot(1, false, {email_tray_selected: true});

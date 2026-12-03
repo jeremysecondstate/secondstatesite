@@ -10,6 +10,8 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .tests_calendar import CALENDAR_ZONE, watch_lot
+from .calendar_rago import MANIFEST, SALE_START, SALE_URL
+from .calendar_catalog_scope import calendar_tracked_credit, is_regular_catalog_lot
 
 
 @override_settings(
@@ -21,6 +23,39 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.client.force_login(
             get_user_model().objects.create_user("day-catalog-admin", is_staff=True)
         )
+
+    def test_complete_rago_sale_in_both_catalogs_with_verified_lot_links(self):
+        manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
+        self.assertEqual({r["lot_number"] for r in manifest}, {str(n) for n in range(100, 325)})
+        expected = {}
+        for entry in manifest:
+            lot = watch_lot(source=entry["source"], source_lot_id=entry["source_lot_id"],
+                            lot_number=entry["lot_number"], auction_house="Rago Arts and Auction Center",
+                            artist="Off-roster artist", artist_watchlist_name="", sale_title="", sale_url="",
+                            event_at=SALE_START, random_lot=True)
+            expected[lot.pk] = entry
+        outsider = watch_lot(artist="Off-roster artist", artist_watchlist_name="", event_at=SALE_START,
+                             lot_number="100", auction_house="Rago Arts and Auction Center", sale_url=SALE_URL)
+        self.assertFalse(is_regular_catalog_lot(outsider, calendar_tracked_credit()))
+        response = self.client.get(reverse("auction_calendar"), {
+            "month": "2026-12", "day": "2026-12-03", "view": "catalog",
+        })
+        context = response.context
+        for calendar in ("calendar_sales_data", "oliver_calendar_sales_data"):
+            groups = context[calendar]["2026-12-03"]
+            self.assertEqual([(g["lot_count"], g["sale_url"]) for g in groups], [(225, SALE_URL)])
+        data = context["calendar_data"]["2026-12-03"]
+        self.assertEqual({row["id"] for row in data}, set(expected))
+        for row in data:
+            entry = expected[row["id"]]
+            self.assertTrue(row["oliver_house"])
+            self.assertEqual(row["rago_lot_url"], f"{SALE_URL}/{row['lot_number']}")
+            self.assertTrue(row["artist_artprice_url"] or row["sale_artprice_links"] or row["artist_artprice_search_url"])
+            if entry.get("artprice_artist_url"):
+                self.assertEqual(row["artist_artprice_url"], entry["artprice_artist_url"])
+            self.assertEqual(row["sale_artprice_links"], entry.get("artprice_links", []))
+        response = self.client.get(reverse("auction_calendar_random_lots"), {"day": "2026-12-03"})
+        self.assertEqual(response.json()["lots"], [])
 
     def test_catalog_html_and_day_json_negotiate_gzip(self):
         lot = watch_lot()
