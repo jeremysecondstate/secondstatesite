@@ -746,6 +746,42 @@
       "evidence_url": "https://www.auctionzip.com/auction-catalog/pre-christmas-auction_T9AJ4AFOV3",
       "evidence": "Arman’s December 18 Pre-Christmas Auction catalog lists Oklahoma City, Oklahoma, United States. Its Picasso lot 99 gives the auction address as 9905 South Pennsylvania Avenue, Suite A, Oklahoma City and notes that some items ship from a warehouse outside the U.S. (https://www.auctionzip.com/auction-lot/pablo-picasso-spanish-1881-1973_8f5948dd07).",
       "verified_at": "2026-12-01"
+    },
+    {
+      "auction_house": "Hoch LTD",
+      "source": "Drouot",
+      "date": "2026-12-13",
+      "country_code": "US",
+      "sale_urls": [
+        "https://drouot.com/en/v/189107"
+      ],
+      "evidence_url": "https://drouot.com/en/v/189107-fine-and-decorative-arts-featuring-royal-worcester",
+      "evidence": "The December 13 Fine & Decorative Arts Featuring Royal Worcester catalog gives the sale address as 426 W Gay St, Suite B, West Chester, Pennsylvania.",
+      "verified_at": "2026-12-02"
+    },
+    {
+      "auction_house": "Ishtar Auctions Ltd.",
+      "source": "Drouot",
+      "date": "2026-12-14",
+      "country_code": "IL",
+      "sale_urls": [
+        "https://drouot.com/en/v/189053"
+      ],
+      "evidence_url": "https://drouot.com/en/v/189053-auction-146",
+      "evidence": "Ishtar lists its December 14 Auction 146 at 50 Pinsker St., Tel Aviv, Israel.",
+      "verified_at": "2026-12-02"
+    },
+    {
+      "auction_house": "Rhoswens",
+      "source": "Drouot",
+      "date": "2027-01-17",
+      "country_code": "US",
+      "sale_urls": [
+        "https://drouot.com/en/v/189179"
+      ],
+      "evidence_url": "https://www.liveauctioneers.com/catalog/439671_the-winter-fine-art-and-rugs-auction/",
+      "evidence": "Rhoswens lists its January 17 Winter Fine Art & Rugs Auction and its preview in Vienna, Virginia, United States.",
+      "verified_at": "2026-12-02"
     }
   ]
 }
