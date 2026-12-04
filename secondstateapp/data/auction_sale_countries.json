@@ -811,6 +811,90 @@
       "evidence_url": "https://www.gazette-drouot.com/en/auctions/188665-winter-tales-3a-prints-cards-and-drawings",
       "evidence": "Gazette Drouot identifies Paris as the location of Éric Caudron’s December 3 online auction Winter Tales: Prints, Cards, and Drawings, catalog 188665.",
       "verified_at": "2026-12-03"
+    },
+    {
+      "auction_house": "Matsart Auctioneers & Appraisers",
+      "source": "Invaluable",
+      "date": "2026-12-14",
+      "country_code": "IL",
+      "sale_urls": [
+        "https://www.invaluable.com/catalog/P3XLX52Y9R"
+      ],
+      "lots": {
+        "207978411": {
+          "lot_number": "140",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-russian-french-la-colombe-de-l-arche-plate-1-from-la-bible-hand-colored-etching-image-44-5x33-cm-lar-140-c-7c75a7ad0b"
+        },
+        "207978425": {
+          "lot_number": "156",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-russian-french-onction-de-saul-1958-hand-colored-etching-156-c-9e93f6629c"
+        },
+        "207978432": {
+          "lot_number": "150",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-russian-french-chagall-windows-tribe-of-reuben-by-charles-sorlier-lithograph-150-c-2cdef76e55"
+        },
+        "207978464": {
+          "lot_number": "8",
+          "lot_url": "https://www.invaluable.com/auction-lot/leonor-fini-1908-1996-french-visage-de-delie-executed-circa-1974-print-8-c-335c4c1b09"
+        },
+        "207978479": {
+          "lot_number": "18",
+          "lot_url": "https://www.invaluable.com/auction-lot/keith-haring-1958-1990-american-for-george-1983-silver-felt-tip-pen-on-the-back-cover-of-a-tony-shafrazi-gallery-catalog-18-c-f4b2bfcab0"
+        },
+        "207978523": {
+          "lot_number": "67",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-russian-french-the-painter-s-bouquet-1967-lithograph-in-color-on-wove-paper-in-large-and-impressive-frame-67-c-aec0cebba4"
+        },
+        "207978537": {
+          "lot_number": "69",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-russian-french-l-arc-en-ciel-from-the-bible-1958-hand-colored-etching-on-arches-paper-69-c-8a81f56417"
+        },
+        "207978543": {
+          "lot_number": "27",
+          "lot_url": "https://www.invaluable.com/auction-lot/salvador-dali-1904-1989-spanish-summer-lete-1972-print-27-c-47cd1222db"
+        },
+        "207978550": {
+          "lot_number": "28",
+          "lot_url": "https://www.invaluable.com/auction-lot/salvador-dali-1904-1989-spanish-paradise-lost-1974-lithograph-print-28-c-c6f5dd28c9"
+        }
+      },
+      "evidence_url": "https://www.auctionzip.com/auction-catalog/end-of-year-special-auction_P3XLX52Y9R",
+      "evidence": "Matsart’s December 14 End Of Year Special Auction catalog lists Jerusalem, Israel. Its nine matching lot pages identify the sale venue as 21 King David St.",
+      "verified_at": "2026-12-04"
+    },
+    {
+      "auction_house": "Pasarel",
+      "source": "Invaluable",
+      "date": "2026-12-15",
+      "country_code": "IL",
+      "sale_urls": [
+        "https://www.invaluable.com/catalog/LPMT8DNTTD"
+      ],
+      "lots": {
+        "207978108": {
+          "lot_number": "54",
+          "lot_url": "https://www.invaluable.com/auction-lot/christo-and-jeanne-claude-wrapped-coast-australia-offset-lithograph-54-c-969ee3af2e"
+        },
+        "207978164": {
+          "lot_number": "110",
+          "lot_url": "https://www.invaluable.com/auction-lot/alexander-calder-american-1898-1976-bird-nest-lithograph-110-c-3f7629e4a8"
+        },
+        "207978166": {
+          "lot_number": "112",
+          "lot_url": "https://www.invaluable.com/auction-lot/andy-warhol-american-1928-1987-hand-colored-offset-lithograph-112-c-6d29e988dc"
+        },
+        "207978169": {
+          "lot_number": "115",
+          "lot_url": "https://www.invaluable.com/auction-lot/yayoi-kusama-japanese-1929-2026-with-all-my-flowering-heart-skateboard-triptych-limited-edition-2014-115-c-18c9b7ba45"
+        },
+        "207978173": {
+          "lot_number": "119",
+          "lot_url": "https://www.invaluable.com/auction-lot/victor-vasarely-hungarian-french-1906-1997-silkscreen-119-c-681976a9cd"
+        }
+      },
+      "evidence_url": "https://www.auctionzip.com/auction-catalog/art-silver-watches-jewelry-judaica-collectibles-a_LPMT8DNTTD",
+      "evidence": "Pasarel’s December 15 auction catalog lists Netanya, Israel. Its five matching lot pages identify the sale venue as 18 Haim Levanon St.",
+      "verified_at": "2026-12-04"
     }
   ]
 }
