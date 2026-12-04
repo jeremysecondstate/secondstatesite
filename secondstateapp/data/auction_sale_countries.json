@@ -798,6 +798,19 @@
       "evidence_url": "https://frontdoor.estatesales.net/CA/Alameda/94501/5174358",
       "evidence": "California Historical Design lists its December 12 AcStickley Auction Free Shipping Day 1 in Alameda, California, at 11 a.m. Pacific. Its sale catalog lists Norma Bassett Hall’s Oaks in Autumn (https://www.liveauctioneers.com/item/248669543_norma-bassett-hall-1888-1957-prairie-school-color-woodcut-oaks-in-autumn-1930).",
       "verified_at": "2026-12-03"
+    },
+    {
+      "auction_house": "Éric Caudron",
+      "source": "Drouot",
+      "date": "2026-12-03",
+      "country_code": "FR",
+      "sale_urls": [
+        "https://drouot.com/en/v/188665",
+        "https://www.gazette-drouot.com/en/auctions/188665-winter-tales-prints-cards-and-drawings"
+      ],
+      "evidence_url": "https://www.gazette-drouot.com/en/auctions/188665-winter-tales-3a-prints-cards-and-drawings",
+      "evidence": "Gazette Drouot identifies Paris as the location of Éric Caudron’s December 3 online auction Winter Tales: Prints, Cards, and Drawings, catalog 188665.",
+      "verified_at": "2026-12-03"
     }
   ]
 }
