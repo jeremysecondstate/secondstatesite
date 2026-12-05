@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from functools import lru_cache
 from pathlib import Path
 import unicodedata
 
 from .lot_presentation import clean_display_text
 
 
+@lru_cache(maxsize=512)
 def _house_key(value: str) -> str:
     # Keep every letter and number. Do not drop house-name words or use fuzzy
     # matching: a separately named affiliate is not automatically a partner.

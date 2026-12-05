@@ -1,0 +1,49 @@
+"""A complete Calendar sale backed by verified provider lot identities."""
+
+import json
+from collections import defaultdict
+from datetime import datetime, timezone
+from functools import cached_property
+from pathlib import Path
+
+from django.db.models import Q
+
+
+class FeaturedSale:
+    def __init__(self, start, title, url, manifest):
+        self.start = start
+        self.title = title
+        self.url = url
+        self.manifest = manifest
+
+    @cached_property
+    def lots(self):
+        rows = json.loads(self.manifest.read_text(encoding="utf-8"))
+        return {(row["source"], row["source_lot_id"]): row for row in rows}
+
+    def lot(self, source, identity, event_at):
+        if event_at == self.start:
+            return self.lots.get((source, identity))
+        return None
+
+    def catalog_filter(self):
+        by_source = defaultdict(list)
+        for source, identity in self.lots:
+            by_source[source].append(identity)
+        matches = Q(pk__in=[])
+        for source, identities in by_source.items():
+            matches |= Q(source=source, source_lot_id__in=identities)
+        return Q(event_at=self.start) & matches
+
+    def sale_for(self, lot):
+        if self.lot(lot.source, lot.source_lot_id, lot.event_at):
+            return {"identity": self.url, "catalog_url": self.url, "title": self.title}
+        return None
+
+
+SOULIS = FeaturedSale(
+    datetime(2026, 12, 5, 18, 30, tzinfo=timezone.utc),
+    "Selections From the Estate of John Adair, Session Number Ten",
+    "https://us.bidspirit.com/ui/catalog/auction/soulisauctions/83143/1?lang=en",
+    Path(__file__).with_name("data") / "soulis_83143.json",
+)

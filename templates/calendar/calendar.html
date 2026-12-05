@@ -873,6 +873,7 @@
         linked.add(url);
       }
     };
+    add(lot.soulis_lot_url, "Soulis Lot Link ↗");
     add(lot.url, lot.url === lot.rago_lot_url ? "Rago Lot Link ↗" : primaryLabel);
     if (lot.rago_lot_url) {
       add(lot.rago_lot_url, "Rago Lot Link ↗");
@@ -3683,7 +3684,8 @@
     galleryAttributionStatus.textContent = galleryHideAttributed && hiddenCount
       ? `${hiddenCount} After / Attributed hidden${galleryOrganization.region ? ` · ${hiddenRegionCount} in ${galleryRegionLabel()}` : ""}`
       : "";
-    const houseCounts = new Map(activeView === "oliver" ? oliverHouseNames.map((name) => [name, 0]) : []);
+    const scopedHouses = activeView === "oliver" ? new Set([...oliverHouseNames, ...scopedLots.map(galleryHouseName)]) : [];
+    const houseCounts = new Map(Array.from(scopedHouses, name => [name, 0]));
     const countedLots = lots.filter((lot) => !galleryOrganization.house || galleryHouseName(lot) === galleryOrganization.house);
     const houseLots = lots.filter((lot) => {
       if (galleryFilter === "qualifying") return lotHasBidResearch(lot);
@@ -4100,13 +4102,13 @@
       ? `Auction Calendar / ${formatCalendarDay(selectedDay, {weekday: "long", year: "numeric", month: "long", day: "numeric"})}`
       : "Auction Calendar / Choose a date";
     const houses = new Set(lots.map(galleryHouseName));
+    const availableHouses = activeView === "oliver" ? new Set([...oliverHouseNames, ...houses]) : houses;
     gallerySummary.textContent = `${lots.length} total lot${lots.length === 1 ? "" : "s"} this day · `
-      + (activeView === "oliver" ? `${houses.size} of ${oliverHouseNames.length} auction houses with lots`
+      + (activeView === "oliver" ? `${houses.size} of ${availableHouses.size} auction houses with lots`
         : `${houses.size} auction house${houses.size === 1 ? "" : "s"}`);
     galleryPrevious.disabled = !previousGalleryDay();
     galleryNext.disabled = !nextGalleryDay();
     galleryBrowserLaunch.disabled = !lots.length;
-    const availableHouses = activeView === "oliver" ? new Set(oliverHouseNames) : houses;
     if (activeView === "oliver" && galleryOrganization.house && !availableHouses.has(galleryOrganization.house)) {
       galleryOrganization.house = "";
     }
