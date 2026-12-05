@@ -1,4 +1,4 @@
-"""A complete Calendar sale backed by verified provider lot identities."""
+"""Calendar sale selections backed by verified provider lot identities."""
 
 import json
 from collections import defaultdict
@@ -41,6 +41,7 @@ class FeaturedSale:
         return None
 
 
+# The December 5 selection includes the verified print lots in this mixed-media sale.
 SOULIS = FeaturedSale(
     datetime(2026, 12, 5, 18, 30, tzinfo=timezone.utc),
     "Selections From the Estate of John Adair, Session Number Ten",

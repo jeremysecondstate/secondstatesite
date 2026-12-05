@@ -45,7 +45,7 @@ class CalendarDuplicateTests(TestCase):
     def test_daily_audit_counts_olivers_verified_soulis_lots(self):
         watch_lot(source_lot_id="207432426", auction_house="Soulis Auctions", lot_number="300",
                   event_at=SOULIS.start, lot_url="")
-        watch_lot(source_lot_id="other-session", auction_house="Soulis Auctions", lot_number="301",
+        watch_lot(source_lot_id="207432446", auction_house="Soulis Auctions", lot_number="302", medium="Sculpture",
                   event_at=SOULIS.start, lot_url="")
         audit = audit_lots(AuctionWatchLot.objects.all())
         self.assertEqual(audit["days"], [{"day": "2026-12-05", "jeremy_lots": 2, "oliver_lots": 1}])

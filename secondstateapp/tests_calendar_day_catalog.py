@@ -58,11 +58,12 @@ class CalendarDayCatalogLinkTests(TestCase):
         response = self.client.get(reverse("auction_calendar_random_lots"), {"day": "2026-12-03"})
         self.assertEqual(response.json()["lots"], [])
 
-    def test_soulis_full_sale_and_bidding_links_are_limited_to_the_verified_session(self):
+    def test_soulis_print_selection_and_links_preserve_other_lots_in_the_session(self):
         manifest = json.loads(SOULIS.manifest.read_text(encoding="utf-8"))
-        self.assertEqual(len(manifest), 208)
-        self.assertEqual({int(row["lot_number"]) for row in manifest}, set(range(300, 508)))
-        self.assertEqual(len({row["lot_url"] for row in manifest}), 208)
+        numbers = {int(row["lot_number"]) for row in manifest}
+        self.assertEqual(numbers, {300, 301, *range(304, 346), 350, 356, 368, 370, 412, 491})
+        self.assertEqual(len(numbers), len(manifest))
+        self.assertEqual(len({row["lot_url"] for row in manifest}), len(manifest))
         day = "2026-12-05"
         expected = {}
         for entry in manifest:
@@ -72,9 +73,14 @@ class CalendarDayCatalogLinkTests(TestCase):
                 sale_url="", sale_title="", random_lot=True,
             )
             expected[lot.pk] = entry
-        other = watch_lot(auction_house="Soulis Auctions", sale_url="https://example.com/other-session",
-                          lot_number="300", event_at=SOULIS.start)
-        self.assertIsNone(SOULIS.lot(other.source, other.source_lot_id, other.event_at))
+        sale = {"auction_house": "Soulis Auctions", "event_at": SOULIS.start,
+                "sale_url": "https://www.invaluable.com/catalog/ZY8HB04842", "medium": "Sculpture"}
+        saved = watch_lot(**sale, source_lot_id="207432446", lot_number="302", artist="", artist_watchlist_name="",
+                          random_lot=True)
+        tracked = watch_lot(**sale, source_lot_id="207432450", lot_number="303", artist="Victor Vasarely",
+                            artist_watchlist_name="Victor Vasarely", won_by_us=True)
+        existing = type(saved).objects.filter(pk__in=[saved.pk, tracked.pk]).order_by("pk")
+        before = list(existing.values())
         entry = manifest[0]
         self.assertIsNone(SOULIS.lot(entry["source"], entry["source_lot_id"], SALE_START))
         self.assertIsNone(SOULIS.lot("Other provider", entry["source_lot_id"], SOULIS.start))
@@ -82,15 +88,19 @@ class CalendarDayCatalogLinkTests(TestCase):
         data = response.context["calendar_data"][day]
         scoped = {row["id"]: row for row in data if row["oliver_house"]}
         self.assertEqual(set(scoped), set(expected))
-        self.assertNotIn("soulis_lot_url", next(row for row in data if row["id"] == other.pk))
+        self.assertEqual({row["id"] for row in data}, set(expected) | {tracked.pk})
+        self.assertNotIn("soulis_lot_url", next(row for row in data if row["id"] == tracked.pk))
         for scope in ("calendar_sales_data", "oliver_calendar_sales_data"):
             groups = [g for g in response.context[scope][day] if g["sale_url"] == SOULIS.url]
-            self.assertEqual([(g["lot_count"], g["sale_title"]) for g in groups], [(208, SOULIS.title)])
+            self.assertEqual([(g["lot_count"], g["sale_title"]) for g in groups], [(len(manifest), SOULIS.title)])
         for pk, row in scoped.items():
             self.assertEqual(row["soulis_lot_url"], expected[pk]["lot_url"])
             self.assertEqual(urlsplit(row["soulis_lot_url"]).netloc, "us.bidspirit.com")
             self.assertEqual(row["numbering_baseline"], 300)
-        self.assertEqual(self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()["total"], 0)
+        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()
+        self.assertEqual([row["id"] for row in random["lots"]], [saved.pk])
+        self.assertNotIn("soulis_lot_url", random["lots"][0])
+        self.assertEqual(list(existing.values()), before)
 
     def test_catalog_html_and_day_json_negotiate_gzip(self):
         lot = watch_lot()
