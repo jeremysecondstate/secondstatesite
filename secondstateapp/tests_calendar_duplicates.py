@@ -14,6 +14,7 @@ from django.core.management import call_command
 from django.test import TestCase
 
 from .calendar_duplicates import apply_pairs, audit_lots, fingerprint, rollback_receipt, snapshot
+from .calendar_featured_sales import SOULIS
 from .models import AuctionEmailBatch, AuctionEmailBatchItem, AuctionWatchLot, AuctionLotSupersessionReceipt
 from .tests_calendar import watch_lot, stored_analysis
 
@@ -40,6 +41,14 @@ class CalendarDuplicateTests(TestCase):
         self.assertEqual(audit["pairs"][0]["confidence"], "strong")
         old.refresh_from_db()
         self.assertIsNone(old.superseded_by_id)
+
+    def test_daily_audit_counts_olivers_verified_soulis_lots(self):
+        watch_lot(source_lot_id="207432426", auction_house="Soulis Auctions", lot_number="300",
+                  event_at=SOULIS.start, lot_url="")
+        watch_lot(source_lot_id="other-session", auction_house="Soulis Auctions", lot_number="301",
+                  event_at=SOULIS.start, lot_url="")
+        audit = audit_lots(AuctionWatchLot.objects.all())
+        self.assertEqual(audit["days"], [{"day": "2026-12-05", "jeremy_lots": 2, "oliver_lots": 1}])
 
     def test_native_provider_and_same_provider_are_not_omitted(self):
         keep, old = self.pair()

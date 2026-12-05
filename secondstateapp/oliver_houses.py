@@ -1,4 +1,4 @@
-"""House membership for Oliver's Calendar, independent of lot identity or state."""
+"""House roster and sale-specific lot membership for Oliver's Calendar."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 import unicodedata
 
+from .calendar_featured_sales import SOULIS
 from .lot_presentation import clean_display_text
 
 
@@ -40,6 +41,13 @@ def is_oliver_house(name: str) -> bool:
     """Match one supplied house name or an explicit, verified display alias."""
 
     return bool(oliver_house_name(name))
+
+
+def oliver_lot_house(lot) -> str:
+    """Return the house label for a lot shown on Oliver's Calendar."""
+    if SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at):
+        return "Soulis Auctions"
+    return oliver_house_name(lot.auction_house)
 
 
 def oliver_house_names() -> tuple[str, ...]:

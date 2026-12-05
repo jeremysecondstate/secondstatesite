@@ -86,7 +86,7 @@ from .liveart_manual import MAX_MANUAL_SALES, find_existing_sale, is_manual_web,
 from .liveart_resale import artwork_matches, artwork_search_title, build_scenarios_with_sources, is_prints_and_multiples, manual_review_eligible, normalize_candidate, resale_candidate_selectable, safe_artwork_reference
 from .liveart_search import PRINTS_AND_MULTIPLES_CATEGORY_ID, PRINTS_AND_MULTIPLES_LABEL, merge_search_lots, parse_search_terms, search_query_limits
 from .lot_presentation import artist_attribution_label, artist_display_name, artist_sort_key, clean_display_text
-from .oliver_houses import is_oliver_house, oliver_house_name, oliver_house_names
+from .oliver_houses import is_oliver_house, oliver_house_names, oliver_lot_house
 from .research_queue import selected_queue_state
 from .resale_research import resale_summary
 from .sale_geography import sale_geography
@@ -153,12 +153,6 @@ def _artist_label(lot: AuctionWatchLot) -> str:
 
 def _calendar_house_label(lot: AuctionWatchLot) -> str:
     return clean_display_text(lot.auction_house) or clean_display_text(lot.source) or "Auction"
-
-
-def _oliver_lot_house(lot):
-    if SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at):
-        return "Soulis Auctions"
-    return oliver_house_name(lot.auction_house)
 
 
 def _sale_identity(lot: AuctionWatchLot, sale_for=verified_sale) -> str:
@@ -300,7 +294,7 @@ def _sale_json(group: dict) -> dict:
 def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] | None = None, research_queue_state: dict | None = None) -> dict:
     selected_lot_ids = selected_lot_ids or set()
     image_url = _calendar_lot_image(lot)
-    canonical_oliver_house = _oliver_lot_house(lot)
+    canonical_oliver_house = oliver_lot_house(lot)
     source_artist = _artist_label(lot)
     official = RAGO.lot(lot.source, lot.source_lot_id, lot.event_at)
     soulis = SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at)
@@ -908,7 +902,7 @@ def auction_calendar(request):
 
     def summarize_day(day, day_lots):
         groups = _group_lots(day_lots, zone, sale_for)
-        oliver_lots = [lot for lot in day_lots if _oliver_lot_house(lot)]
+        oliver_lots = [lot for lot in day_lots if oliver_lot_house(lot)]
         scoped_groups = groups if len(oliver_lots) == len(day_lots) else _group_lots(oliver_lots, zone, sale_for)
         if day_lots:
             iso = day.isoformat()
@@ -1001,7 +995,7 @@ def auction_calendar(request):
             identity = group.pop("_calendar_sale_identity")
             sale_lots = [
                 lot for lot in complete_day_lots[group["date_iso"]]
-                if lot.active and (not oliver_only or _oliver_lot_house(lot))
+                if lot.active and (not oliver_only or oliver_lot_house(lot))
                 and _sale_identity(lot, sale_for) == identity
             ]
             if sale_lots:
@@ -2693,7 +2687,7 @@ def _prepare_auction_email_dispatch(request, *, retry: bool):
                 if item.lot.event_at is not None and timezone.localtime(item.lot.event_at, zone).date() == scope_day
             ]
             if house_scope == "oliver":
-                items = [item for item in items if _oliver_lot_house(item.lot)]
+                items = [item for item in items if oliver_lot_house(item.lot)]
             if not items:
                 messages.error(request, "No selected lots remain for this calendar day.")
                 return None

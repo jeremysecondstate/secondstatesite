@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from catalogapp.artprice_artist_links import artist_identity_key
 from catalogapp.bookmark_watchlist import canonicalize_bookmark_url
-from .oliver_houses import is_oliver_house, oliver_house_name
+from .oliver_houses import oliver_house_name, oliver_lot_house
 
 
 PUBLIC_FIELDS = (
@@ -144,7 +144,7 @@ def audit_lots(lots, *, timezone_name="America/Los_Angeles"):
         "timezone": timezone_name, "total_records": len(lots), "visible_records": len(visible),
         "superseded_records": len(lots) - len(visible),
         "dated_days": len([day for day in dates if day != "undated"]),
-        "days": [{"day": day, "jeremy_lots": len(rows), "oliver_lots": sum(is_oliver_house(row.auction_house) for row in rows)}
+        "days": [{"day": day, "jeremy_lots": len(rows), "oliver_lots": sum(1 for row in rows if oliver_lot_house(row))}
                  for day, rows in sorted(dates.items())],
         "pairs": sorted(pairs, key=lambda pair: (pair["remove"]["event_at"] or "", pair["remove_id"])),
         "limitations": "Candidates are review aids, not identity proof. Missing dates, lot numbers, artist labels or divergent provider metadata require source review. Nothing is changed by an audit.",

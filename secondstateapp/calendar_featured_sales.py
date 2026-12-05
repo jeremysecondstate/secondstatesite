@@ -6,8 +6,6 @@ from datetime import datetime, timezone
 from functools import cached_property
 from pathlib import Path
 
-from django.db.models import Q
-
 
 class FeaturedSale:
     def __init__(self, start, title, url, manifest):
@@ -27,6 +25,8 @@ class FeaturedSale:
         return None
 
     def catalog_filter(self):
+        from django.db.models import Q
+
         by_source = defaultdict(list)
         for source, identity in self.lots:
             by_source[source].append(identity)
