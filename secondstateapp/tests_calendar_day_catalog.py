@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from .tests_calendar import CALENDAR_ZONE, watch_lot
 from .calendar_rago import MANIFEST, SALE_START, SALE_URL
-from .calendar_featured_sales import SOULIS
+from .calendar_featured_sales import SIMPSON, SOULIS
 from .calendar_catalog_scope import calendar_tracked_credit, is_regular_catalog_lot
 
 
@@ -101,6 +101,34 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual([row["id"] for row in random["lots"]], [saved.pk])
         self.assertNotIn("soulis_lot_url", random["lots"][0])
         self.assertEqual(list(existing.values()), before)
+
+    def test_simpson_links_follow_existing_cards_in_the_catalog_and_random_lots(self):
+        entries = json.loads(SIMPSON.manifest.read_text(encoding="utf-8"))
+        sale = {"auction_house": "Simpson Galleries, LLC", "event_at": SIMPSON.start}
+        expected = {}
+        original_urls = {}
+        for entry, artist in zip(entries, ["Joan Miró", "Off-roster artist"]):
+            lot = watch_lot(**sale, source=entry["source"], source_lot_id=entry["source_lot_id"],
+                            lot_number=entry["lot_number"], artist=artist, artist_watchlist_name="",
+                            lot_url=f"https://www.invaluable.com/auction-lot/test-{entry['source_lot_id']}",
+                            random_lot=True)
+            expected[lot.pk] = entry["lot_url"]
+            original_urls[lot.pk] = lot.lot_url
+        tracked, saved = expected
+        unrelated = watch_lot(**sale, lot_number=entries[0]["lot_number"])
+        original_urls[unrelated.pk] = unrelated.lot_url
+        self.assertIsNone(SIMPSON.lot(entries[0]["source"], entries[0]["source_lot_id"], SOULIS.start))
+        day = {"day": "2026-12-05"}
+        regular = self.client.get(reverse("auction_calendar_day_lots"), day).json()["lots"]
+        all_artists = self.client.get(reverse("auction_calendar_day_lots"), {**day, "artists": "all"}).json()["lots"]
+        random = self.client.get(reverse("auction_calendar_random_lots"), day).json()["lots"]
+        for rows, ids in ((regular, {tracked, unrelated.pk}), (all_artists, {tracked, saved, unrelated.pk}),
+                          (random, {saved})):
+            self.assertEqual({row["id"] for row in rows}, ids)
+            for row in rows:
+                self.assertEqual(row.get("simpson_lot_url"), expected.get(row["id"]))
+                self.assertEqual(row["url"], original_urls[row["id"]])
+                self.assertFalse(row["oliver_house"])
 
     def test_catalog_html_and_day_json_negotiate_gzip(self):
         lot = watch_lot()

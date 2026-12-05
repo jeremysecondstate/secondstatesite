@@ -64,7 +64,7 @@ from .calendar_catalog_scope import (
     regular_catalog_artist_filter, regular_catalog_record,
 )
 from .calendar_december_sessions import published_december_session
-from .calendar_featured_sales import SOULIS
+from .calendar_featured_sales import SIMPSON, SOULIS
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
 from .calendar_rago import RAGO
@@ -298,6 +298,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     source_artist = _artist_label(lot)
     official = RAGO.lot(lot.source, lot.source_lot_id, lot.event_at)
     soulis = SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at)
+    simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
     artist_artprice_url, artist_invaluable_url = artist_research_urls(source_artist)
     if lot.watchlist_artist_id and lot.watchlist_artist.artprice_url:
         try:
@@ -357,6 +358,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "url": lot_url or sale_url,
         "lot_url": lot_url,
         **({"soulis_lot_url": soulis["lot_url"]} if soulis else {}),
+        **({"simpson_lot_url": simpson["lot_url"]} if simpson else {}),
         **({"rago_lot_url": official["rago_url"], "sale_artprice_links": official.get("artprice_links", [])}
            if official else {}),
         "sale_url": sale_url,

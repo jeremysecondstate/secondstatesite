@@ -48,3 +48,10 @@ SOULIS = FeaturedSale(
     "https://us.bidspirit.com/ui/catalog/auction/soulisauctions/83143/1?lang=en",
     Path(__file__).with_name("data") / "soulis_83143.json",
 )
+
+SIMPSON = FeaturedSale(
+    datetime(2026, 12, 5, 15, tzinfo=timezone.utc),
+    "Winter Auction",
+    "https://www.simpsongalleries.com/auction-catalog/winter-auction_EFURDZI7JH",
+    Path(__file__).with_name("data") / "simpson_winter_20261205.json",
+)

@@ -185,20 +185,23 @@ test("Rago cards preserve the primary source and show named Artprice destination
   assert.deepEqual(p.card.children.map(x => x.textContent), ["Auction ↗", "Rago Lot Link ↗", "Artprice · Christo ↗", "Artprice search · Jeanne-Claude ↗"]);
 });
 
-test("Soulis bidding links open the matched lot and retain distinct source links", () => {
-  const p = page({}, "catalog");
-  const official = "https://us.bidspirit.com/ui/lotPage/soulisauctions/source/catalog/83143/lot/1234?lang=en";
-  p.record = {url: "https://www.invaluable.com/auction-lot/example", soulis_lot_url: official};
-  p.card = new Element();
-  p.run('appendAuctionLinks(card, record, "lot-auction-link", "Auction ↗")');
-  assert.deepEqual(p.card.children.map(link => [link.href, link.textContent]), [
-    [official, "Soulis Lot Link ↗"], [p.record.url, "Auction ↗"],
-  ]);
-  p.card = new Element();
-  p.record.url = official;
-  p.run('appendAuctionLinks(card, record, "lot-auction-link", "Auction ↗")');
-  assert.deepEqual(p.card.children.map(link => link.textContent), ["Soulis Lot Link ↗"]);
-});
+for (const [house, manifest] of [["Soulis", "soulis_83143.json"], ["Simpson", "simpson_winter_20261205.json"]]) {
+  test(`${house} bidding links open the matched lot and retain distinct source links`, () => {
+    const p = page({}, "catalog");
+    const [{lot_url: official}] = JSON.parse(fs.readFileSync(path.join(__dirname, "data", manifest), "utf8"));
+    const label = `${house} Lot Link ↗`;
+    p.record = {url: "https://www.invaluable.com/auction-lot/example", [`${house.toLowerCase()}_lot_url`]: official};
+    p.card = new Element();
+    p.run('appendAuctionLinks(card, record, "lot-auction-link", "Auction ↗")');
+    assert.deepEqual(p.card.children.map(link => [link.href, link.textContent]), [
+      [official, label], [p.record.url, "Auction ↗"],
+    ]);
+    p.card = new Element();
+    p.record.url = official;
+    p.run('appendAuctionLinks(card, record, "lot-auction-link", "Auction ↗")');
+    assert.deepEqual(p.card.children.map(link => link.textContent), [label]);
+  });
+}
 
 test("Oliver month uses strict eligibility and original lot objects without modifying saved or attribution state", () => {
   const outsider = lot(1, false, {email_tray_selected: true});
