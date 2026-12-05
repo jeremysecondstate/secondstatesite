@@ -895,6 +895,21 @@
       "evidence_url": "https://www.auctionzip.com/auction-catalog/art-silver-watches-jewelry-judaica-collectibles-a_LPMT8DNTTD",
       "evidence": "Pasarel’s December 15 auction catalog lists Netanya, Israel. Its five matching lot pages identify the sale venue as 18 Haim Levanon St.",
       "verified_at": "2026-12-04"
+    },
+    {
+      "auction_house": "Embassy Auctions International",
+      "source": "Invaluable",
+      "date": "2026-12-17",
+      "country_code": "US",
+      "lots": {
+        "208022013": {
+          "lot_number": "180",
+          "lot_url": "https://www.invaluable.com/auction-lot/collection-of-colored-prints-of-works-by-henri-de-toulouse-lautrec-180-c-9177b83e32"
+        }
+      },
+      "evidence_url": "https://embassyauctionsinternational.com/auction-schedule",
+      "evidence": "Embassy lists its December 17 Books and Ephemera auction as in person and online at 10 a.m., matching the 15:00 UTC start on its Invaluable listing for Toulouse-Lautrec lot 180. The house gives its gallery address as 5336 Mine Road, Kinzers, Pennsylvania (https://embassyauctionsinternational.com/contact).",
+      "verified_at": "2026-12-05"
     }
   ]
 }
