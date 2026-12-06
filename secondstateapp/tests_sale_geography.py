@@ -196,6 +196,21 @@ class SaleGeographyTests(SimpleTestCase):
                 self.assert_country("", **{**fields, **changed})
         self.assert_country("GB", **fields, location="London, UK")
 
+    def test_aisne_sale_location_requires_exact_sale_identity(self):
+        fields = dict(auction_house="Aisne Enchères", source="Drouot", currency="",
+                      event_at=datetime(2026, 12, 5, 13, tzinfo=timezone.utc),
+                      sale_url="https://www.gazette-drouot.com/en/auctions/188149-a-collectors-treasures")
+        self.assert_country("FR", **fields)
+        for changed in (
+            {"source": "Other provider"}, {"auction_house": "Another house"},
+            {"event_at": datetime(2026, 12, 6, 13, tzinfo=timezone.utc)},
+            {"sale_url": "https://www.gazette-drouot.com/en/auctions/another-sale"},
+            {"sale_url": ""},
+        ):
+            with self.subTest(changed=changed):
+                self.assert_country("", **{**fields, **changed})
+        self.assert_country("US", **fields, location="New York, US")
+
     def test_lot_specific_venue_requires_the_catalog_and_lot_identity(self):
         for house, sale_id, lot_id, number, country in (
             ("Bamberger Auktionshaus", "188786", "36226583", "5", "DE"),

@@ -897,6 +897,18 @@
       "verified_at": "2026-12-04"
     },
     {
+      "auction_house": "Aisne Enchères",
+      "source": "Drouot",
+      "date": "2026-12-05",
+      "country_code": "FR",
+      "sale_urls": [
+        "https://www.gazette-drouot.com/en/auctions/188149-a-collectors-treasures"
+      ],
+      "evidence_url": "https://drouot.com/fr/v/188149",
+      "evidence": "Drouot's catalog 188149 lists Trésors d’un passionné on December 5 at 14:00 at 2 bis rue des Charliers, Soissons, France (https://drouot.com/fr/l/36186574-).",
+      "verified_at": "2026-12-05"
+    },
+    {
       "auction_house": "Embassy Auctions International",
       "source": "Invaluable",
       "date": "2026-12-17",
