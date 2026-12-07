@@ -21,11 +21,11 @@ from catalogapp.artprice_link_backfill import _validate_records
 from .liveart_artist import liveart_artist_search_name
 
 
-# Complete source credits audited against Forum's November 4, 2026 catalogue.
-# Keep qualifiers on the lot; only the offline bookmark lookup uses these names.
+# Verified auction-source credits and spellings used only for offline bookmark lookup.
+# Forum's November 4, 2026 catalogue supplied the qualified credits below.
 # In particular, Jacques Villon is the printmaker in these explicit After credits,
 # and a collaborative credit must not silently resolve to just one contributor.
-_FORUM_CREDIT_ALIASES = {
+_RESEARCH_CREDIT_ALIASES = {
     normalize_artist_name(credit): artist
     for credit, artist in (
         ("Lucio Fontana after.", "Lucio Fontana"),
@@ -40,6 +40,8 @@ _FORUM_CREDIT_ALIASES = {
         ("Pablo Picasso after. Jacques Villon", "Pablo Picasso"),
         ("Pierre-Auguste Renoir after. Jacques Villon", "Pierre-Auguste Renoir"),
         ("Rembrandt Harmensz. van Rijn", "Rembrandt van Rijn"),
+        ("Clifton Carhu", "Clifton Karhu"),
+        ("Carhu, Clifton", "Clifton Karhu"),
     )
 }
 
@@ -181,7 +183,7 @@ def _registry(bookmarks_signature, generated_signature):
 
 @lru_cache(maxsize=4096)
 def _lookup(name, bookmarks_signature, generated_signature):
-    name = _FORUM_CREDIT_ALIASES.get(normalize_artist_name(name), name)
+    name = _RESEARCH_CREDIT_ALIASES.get(normalize_artist_name(name), name)
     key = artist_identity_key(name)
     words = key.split()
     index = _registry(bookmarks_signature, generated_signature)
