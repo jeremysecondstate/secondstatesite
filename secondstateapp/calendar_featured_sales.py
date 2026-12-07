@@ -35,9 +35,9 @@ class FeaturedSale:
             matches |= Q(source=source, source_lot_id__in=identities)
         return Q(event_at=self.start) & matches
 
-    def sale_for(self, lot):
+    def sale_for(self, lot, *, identity=None):
         if self.lot(lot.source, lot.source_lot_id, lot.event_at):
-            return {"identity": self.url, "catalog_url": self.url, "title": self.title}
+            return {"identity": identity or self.url, "catalog_url": self.url, "title": self.title}
         return None
 
 
@@ -54,4 +54,11 @@ SIMPSON = FeaturedSale(
     "Winter Auction",
     "https://www.simpsongalleries.com/auction-catalog/winter-auction_EFURDZI7JH",
     Path(__file__).with_name("data") / "simpson_winter_20261205.json",
+)
+
+CAZA = FeaturedSale(
+    datetime(2026, 12, 8, 15, tzinfo=timezone.utc),
+    "December 2026: Fine + Decorative Art",
+    "https://www.invaluable.com/catalog/RBZ4P1G6CQ",
+    Path(__file__).with_name("data") / "caza_prints_20261208.json",
 )

@@ -875,8 +875,9 @@
     };
     add(lot.soulis_lot_url, "Soulis Lot Link ↗");
     add(lot.simpson_lot_url, "Simpson Lot Link ↗");
+    add(lot.caza_lot_url, "Caza Sikes Lot Link ↗");
     add(lot.url, lot.url === lot.rago_lot_url ? "Rago Lot Link ↗" : primaryLabel);
-    if (lot.rago_lot_url) {
+    if (lot.rago_lot_url || lot.sale_artprice_links?.length) {
       add(lot.rago_lot_url, "Rago Lot Link ↗");
       const links = lot.sale_artprice_links || [];
       if (!links.length) {
@@ -885,7 +886,7 @@
       }
       for (const link of links) {
         const name = link.kind === "search" ? "Artprice search" : "Artprice";
-        add(link.url, links.length > 1 ? `${name} · ${link.artist} ↗` : `${name} ↗`);
+        add(link.url, links.length > 1 || lot.caza_lot_url ? `${name} · ${link.artist} ↗` : `${name} ↗`);
       }
     }
     for (const source of lot.retained_sources || []) {

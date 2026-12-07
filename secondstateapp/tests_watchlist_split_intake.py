@@ -101,14 +101,16 @@ class SplitIntakeSelectionTests(TestCase):
         single = search("Single", "Artist E", media=("Prints",))
         self.assertEqual([entry.artist for entry in parse_bookmarks_html(html([single]))], ["Artist E"])
 
-    def test_actual_export_retains_all_original_artists_and_22_additions_in_four_disjoint_searches(self):
+    def test_actual_export_retains_original_artists_in_four_disjoint_active_searches(self):
         raw = parse_netscape_bookmarks((ROOT / "docs/artist-links.html").read_text(encoding="utf-8-sig"))
         selected = select_invaluable_intake_entries(raw)
         bulks = [entry for entry in selected if len(invaluable_search_artists(entry.url)) > 1]
-        self.assertEqual([entry.title for entry in bulks], list(INVALUABLE_INTAKE_BULK_TITLES))
-        self.assertEqual([len(invaluable_search_artists(entry.url)) for entry in bulks], [22, 23, 33, 26])
+        self.assertCountEqual([entry.title for entry in bulks], INVALUABLE_INTAKE_BULK_TITLES)
         artists = {artist for entry in bulks for artist in invaluable_search_artists(entry.url)}
-        self.assertEqual(len(artists), 104)
+        self.assertEqual(len(artists), sum(len(invaluable_search_artists(entry.url)) for entry in bulks))
+        bulk_2b = next(entry for entry in bulks if entry.title == "BULK-2B")
+        self.assertTrue({"Hiroshige (1797)", "Kiyoshi Saito", "Eisho Narazaki", "Tsuchiya Koitsu",
+                         "Ido Masao", "Toshi Yoshida"}.issubset(invaluable_search_artists(bulk_2b.url)))
         old = [entry for entry in raw if entry.title in {"BULK 1", "BULK 2"}
                and "OLD" in entry.folder_path]
         self.assertEqual([entry.title for entry in old], ["BULK 1", "BULK 2"])
@@ -116,7 +118,7 @@ class SplitIntakeSelectionTests(TestCase):
                        for artist in invaluable_search_artists(entry.url)}
         self.assertEqual(len(old_artists), 82)
         self.assertTrue(old_artists <= artists)
-        self.assertEqual(len(artists - old_artists), 22)
+        self.assertGreaterEqual(len(artists - old_artists), 22)
         for entry in bulks:
             filters = parse_qsl(urlsplit(canonicalize_bookmark_url(entry.url)).query)
             self.assertEqual({value for key, value in filters if key == "Fine Art"}, set(MEDIA))

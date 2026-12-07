@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db.models import Q
 
 from catalogapp.tracked_artists import allows_watchlist_credit, is_tracked_credit, tracked_artist_keys
-from .calendar_featured_sales import SOULIS
+from .calendar_featured_sales import CAZA, SOULIS
 from .calendar_rago import RAGO
 from .models import AuctionWatchLot
 
@@ -28,7 +28,7 @@ def regular_catalog_credit(credit, watch, tracked):
 
 def regular_catalog_record(source, source_lot_id, event_at, credit, watch, tracked):
     return regular_catalog_credit(credit, watch, tracked) or any(
-        sale.lot(source, source_lot_id, event_at) for sale in (RAGO, SOULIS)
+        sale.lot(source, source_lot_id, event_at) for sale in (RAGO, SOULIS, CAZA)
     )
 
 
@@ -49,7 +49,7 @@ def regular_catalog_artist_filter(request):
                      if credit not in names and regular_catalog_credit(credit, watch, tracked)}
         request._calendar_artist_filter = (
             Q(artist__in=names) | Q(artist_watchlist_name__in=names, artist__in=qualified)
-            | RAGO.catalog_filter() | SOULIS.catalog_filter()
+            | RAGO.catalog_filter() | SOULIS.catalog_filter() | CAZA.catalog_filter()
         )
     return request._calendar_artist_filter
 

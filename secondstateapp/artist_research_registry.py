@@ -42,6 +42,9 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Rembrandt Harmensz. van Rijn", "Rembrandt van Rijn"),
         ("Clifton Carhu", "Clifton Karhu"),
         ("Carhu, Clifton", "Clifton Karhu"),
+        ("Hiroshige", "Ando Hiroshige"),
+        ("Utagawa Hiroshige", "Ando Hiroshige"),
+        ("Tuschiya Koitsu", "Tsuchiya Koitsu"),
     )
 }
 

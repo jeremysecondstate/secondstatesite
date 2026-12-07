@@ -29,6 +29,8 @@ _ALIASES = {
     "Alphonse Mucha": ("Alfons Mucha",),
     # Invaluable indexes Clifton Karhu's works under this spelling.
     "Clifton Carhu": ("Clifton Karhu",),
+    "Hiroshige (1797)": ("Ando Hiroshige", "Utagawa Hiroshige"),
+    "Tsuchiya Koitsu": ("Tuschiya Koitsu",),
 }
 _QUALIFIER = re.compile(
     r"^\(?(?:after|attributed to|d['’]après|attribuée? à|based on(?: (?:a work|works) by)?|according to)\)?\s+", re.I

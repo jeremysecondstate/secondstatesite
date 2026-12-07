@@ -7,7 +7,7 @@ from functools import lru_cache
 from pathlib import Path
 import unicodedata
 
-from .calendar_featured_sales import SOULIS
+from .calendar_featured_sales import CAZA, SOULIS
 from .lot_presentation import clean_display_text
 
 
@@ -47,6 +47,8 @@ def oliver_lot_house(lot) -> str:
     """Return the house label for a lot shown on Oliver's Calendar."""
     if SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at):
         return "Soulis Auctions"
+    if CAZA.lot(lot.source, lot.source_lot_id, lot.event_at):
+        return "Caza Sikes"
     return oliver_house_name(lot.auction_house)
 
 

@@ -11,7 +11,7 @@ from django.urls import reverse
 
 from .tests_calendar import CALENDAR_ZONE, watch_lot
 from .calendar_rago import MANIFEST, SALE_START, SALE_URL
-from .calendar_featured_sales import SIMPSON, SOULIS
+from .calendar_featured_sales import CAZA, SIMPSON, SOULIS
 from .calendar_catalog_scope import calendar_tracked_credit, is_regular_catalog_lot
 
 
@@ -101,6 +101,34 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual([row["id"] for row in random["lots"]], [saved.pk])
         self.assertNotIn("soulis_lot_url", random["lots"][0])
         self.assertEqual(list(existing.values()), before)
+
+    def test_caza_prints_share_one_sale_in_both_calendars(self):
+        sale = {"source": "Invaluable", "auction_house": "Caza Sikes", "event_at": CAZA.start,
+                "artist_watchlist_name": "", "sale_title": "", "sale_url": "", "random_lot": True}
+        koitsu = watch_lot(**sale, source_lot_id="207571659", lot_number="146", artist="Tuschiya Koitsu")
+        group = watch_lot(**sale, source_lot_id="207571685", lot_number="172", artist="Hiroshige and others")
+        painting = watch_lot(**sale, source_lot_id="207571660", lot_number="147", artist="Kinichiro Ishikawa")
+        drawing = watch_lot(**{**sale, "sale_url": CAZA.url}, source_lot_id="207571657", lot_number="144",
+                            artist="Gustave Baumann")
+        day = "2026-12-08"
+        response = self.client.get(reverse("auction_calendar"), {"day": day, "view": "oliver"})
+        lots = {row["id"]: row for row in response.context["calendar_data"][day]}
+        self.assertEqual(set(lots), {koitsu.pk, group.pk, drawing.pk})
+        self.assertFalse(lots[drawing.pk]["oliver_house"])
+        for row in (lots[koitsu.pk], lots[group.pk]):
+            self.assertEqual(row["oliver_house_name"], "Caza Sikes")
+            self.assertEqual(urlsplit(row["caza_lot_url"]).netloc, "www.cazasikes.com")
+        self.assertEqual(lots[koitsu.pk]["artist"], "Tsuchiya, Koitsu")
+        self.assertIn("/121690/tsuchiya-koitsu/", lots[koitsu.pk]["artist_artprice_url"])
+        self.assertEqual(lots[group.pk]["artist"], "Hiroshige and others")
+        self.assertEqual(lots[group.pk]["sale_artprice_links"][0]["artist"], "Hiroshige")
+        for scope, count in (("calendar_sales_data", 3), ("oliver_calendar_sales_data", 2)):
+            groups = response.context[scope][day]
+            self.assertEqual([(g["sale_url"], g["lot_count"]) for g in groups], [(CAZA.url, count)])
+        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()
+        self.assertEqual([row["id"] for row in random["lots"]], [painting.pk])
+        self.assertIsNone(CAZA.lot("Drouot", koitsu.source_lot_id, CAZA.start))
+        self.assertIsNone(CAZA.lot("Invaluable", koitsu.source_lot_id, SOULIS.start))
 
     def test_simpson_links_follow_existing_cards_in_the_catalog_and_random_lots(self):
         entries = json.loads(SIMPSON.manifest.read_text(encoding="utf-8"))

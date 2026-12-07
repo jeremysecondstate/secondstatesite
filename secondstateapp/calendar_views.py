@@ -64,7 +64,7 @@ from .calendar_catalog_scope import (
     regular_catalog_artist_filter, regular_catalog_record,
 )
 from .calendar_december_sessions import published_december_session
-from .calendar_featured_sales import SIMPSON, SOULIS
+from .calendar_featured_sales import CAZA, SIMPSON, SOULIS
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
 from .calendar_rago import RAGO
@@ -299,6 +299,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     official = RAGO.lot(lot.source, lot.source_lot_id, lot.event_at)
     soulis = SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at)
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
+    caza = CAZA.lot(lot.source, lot.source_lot_id, lot.event_at)
     artist_artprice_url, artist_invaluable_url = artist_research_urls(source_artist)
     if lot.watchlist_artist_id and lot.watchlist_artist.artprice_url:
         try:
@@ -322,7 +323,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     display_lot_number = calendar_lot_number(lot)
     lot_url = _url(lot.lot_url)
     sale_url = _url(lot.sale_url) or (timed_catalog["catalog_url"] if timed_catalog else "")
-    featured_sale = SOULIS if soulis else RAGO if official else None
+    featured_sale = next((sale for sale, entry in ((SOULIS, soulis), (RAGO, official), (CAZA, caza)) if entry), None)
     if not sale_url and featured_sale:
         sale_url = featured_sale.url
     return {
@@ -359,6 +360,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "lot_url": lot_url,
         **({"soulis_lot_url": soulis["lot_url"]} if soulis else {}),
         **({"simpson_lot_url": simpson["lot_url"]} if simpson else {}),
+        **({"caza_lot_url": caza["lot_url"]} if caza else {}),
+        **({"sale_artprice_links": caza["artprice_links"]} if caza and caza.get("artprice_links") else {}),
         **({"rago_lot_url": official["rago_url"], "sale_artprice_links": official.get("artprice_links", [])}
            if official else {}),
         "sale_url": sale_url,
@@ -875,7 +878,8 @@ def auction_calendar(request):
     @lru_cache(maxsize=None)
     def sale_for(lot):
         return (
-            SOULIS.sale_for(lot) or RAGO.sale_for(lot) or verified_sale(lot)
+            SOULIS.sale_for(lot) or RAGO.sale_for(lot) or CAZA.sale_for(lot, identity="sale:" + CAZA.url)
+            or verified_sale(lot)
             or published_december_session(lot) or published_catalog(lot)
             or linked_catalogs.sale(lot) or published_invaluable_link(lot)
         )
@@ -950,7 +954,7 @@ def auction_calendar(request):
         if is_oliver_house(name)
     ]
     oliver_upcoming_lots = list(upcoming_query.filter(
-        Q(auction_house__in=oliver_upcoming_house_names) | SOULIS.catalog_filter()
+        Q(auction_house__in=oliver_upcoming_house_names) | SOULIS.catalog_filter() | CAZA.catalog_filter()
     )[:1000])
 
     def upcoming_groups_for(lots, *, track_identity=False):
