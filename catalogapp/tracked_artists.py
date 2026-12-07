@@ -27,6 +27,8 @@ _ALIASES = {
     "Giovanni Battista Piranesi": ("Giovanni Battista Piranèse", "Jean-Baptiste Piranèse"),
     "Rembrandt": ("Rembrandt Harmensz. van Rijn",),
     "Alphonse Mucha": ("Alfons Mucha",),
+    # Invaluable indexes Clifton Karhu's works under this spelling.
+    "Clifton Carhu": ("Clifton Karhu",),
 }
 _QUALIFIER = re.compile(
     r"^\(?(?:after|attributed to|d['’]après|attribuée? à|based on(?: (?:a work|works) by)?|according to)\)?\s+", re.I
