@@ -935,7 +935,7 @@
         if (index) label.append("; ");
         if (design.url) {
           const link = externalLink(design.url, "lot-artist-link", design.artist);
-          link.title = design.title + (design.reference_url ? " · Collection record" : " · Artprice print results");
+          link.title = design.title + " · Artprice print results";
           label.append(link);
         } else {
           label.append(design.artist);

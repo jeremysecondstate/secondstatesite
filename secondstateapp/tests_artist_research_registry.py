@@ -42,6 +42,7 @@ class ArtistResearchRegistryTests(SimpleTestCase):
                  "source_url": "https://artprice.com.evil.test/artist/300/unsafe-artist"},
             ]}), encoding="utf-8")
             self.assertIn("/artist/100/", artist_research_urls("Example, Jane")[0])
+            self.assertEqual(artist_research_urls("Example, Jane", bookmarks_only=True), ("", ""))
             self.assertEqual(artist_research_urls("Example"), ("", ""))
             self.assertEqual(artist_research_urls("Unsafe Artist"), ("", ""))
             generated.write_text("not valid json", encoding="utf-8")

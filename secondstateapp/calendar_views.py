@@ -301,7 +301,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
     caza = CAZA.lot(lot.source, lot.source_lot_id, lot.event_at)
     designs = [
-        {**design, "url": design.get("reference_url") or artist_research_urls(design["artist"])[0]}
+        {**design, "url": artist_research_urls(design["artist"], bookmarks_only=True)[0]}
         for design in (caza or {}).get("designs", ())
     ]
     artist_artprice_url, artist_invaluable_url = artist_research_urls(source_artist)

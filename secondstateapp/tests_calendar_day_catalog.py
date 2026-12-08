@@ -142,13 +142,12 @@ class CalendarDayCatalogLinkTests(TestCase):
             self.assertEqual([d["artist"] for d in row["designs"]], [
                 "Suzuki, Harunobu", "Utagawa, Hiroshige I", "Kitagawa, Utamaro", "Utagawa, Kunisada I", "Tokuriki, Tomikichirō",
             ])
-            self.assertEqual([urlsplit(d["url"]).hostname for d in row["designs"]], [
-                "www.artprice.com", "artplatform.go.jp", "www.artprice.com",
-                "artmuseum.pref.hokkaido.lg.jp", "art.thewalters.org",
+            slugs = ["12869/harunobu-suzuki", "13564/hiroshige-ando", "29054/utamaro-kitagawa",
+                     "66633/kunisada-i", "66132/tomikichiro-tokuriki"]
+            self.assertEqual([d["url"] for d in row["designs"]], [
+                f"https://www.artprice.com/artist/{slug}/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
+                for slug in slugs
             ])
-            for index, slug in ((0, "12869/harunobu-suzuki"), (2, "29054/utamaro-kitagawa")):
-                self.assertEqual(row["designs"][index]["url"],
-                                 f"https://www.artprice.com/artist/{slug}/lots/pasts?idcategory=2&p=1&sort=datesale_desc")
 
     def test_simpson_links_follow_existing_cards_in_the_catalog_and_random_lots(self):
         entries = json.loads(SIMPSON.manifest.read_text(encoding="utf-8"))

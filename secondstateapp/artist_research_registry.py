@@ -44,6 +44,7 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Carhu, Clifton", "Clifton Karhu"),
         ("Hiroshige", "Ando Hiroshige"),
         ("Utagawa Hiroshige", "Ando Hiroshige"),
+        ("Utagawa Hiroshige I", "Ando Hiroshige"),
         ("Tuschiya Koitsu", "Tsuchiya Koitsu"),
     )
 }
@@ -164,7 +165,7 @@ def _registry(bookmarks_signature, generated_signature):
     # Generated links are secondary to curated bookmarks. They never trigger a
     # network request here; discovery is an explicit management command.
     try:
-        generated = json.loads(_read_text(generated_signature))
+        generated = json.loads(_read_text(generated_signature)) if generated_signature is not None else {}
     except (ValueError, TypeError):
         generated = {}
     if isinstance(generated, dict) and generated.get("version") == 1:
@@ -216,13 +217,13 @@ def _lookup(name, bookmarks_signature, generated_signature):
     )
 
 
-def artist_research_urls(name: str) -> tuple[str, str]:
-    """Return Artprice and Invaluable bookmarks without changing any lot data."""
+def artist_research_urls(name: str, *, bookmarks_only: bool = False) -> tuple[str, str]:
+    """Resolve artist links, optionally restricting the sources to artist-links.html."""
     docs = Path(settings.BASE_DIR) / "docs"
     return _lookup(
         str(name or "").strip(),
         _signature(docs / "artist-links.html"),
-        _signature(docs / "artprice-artist-links.json"),
+        None if bookmarks_only else _signature(docs / "artprice-artist-links.json"),
     )
 
 
