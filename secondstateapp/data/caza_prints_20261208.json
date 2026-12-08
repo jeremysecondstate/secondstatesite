@@ -219,7 +219,14 @@
     "source": "Invaluable",
     "source_lot_id": "207571683",
     "lot_number": "170",
-    "lot_url": "https://www.cazasikes.com/auction-lot/collection-of-japanese-woodblocks_7b8a13edd0"
+    "lot_url": "https://www.cazasikes.com/auction-lot/collection-of-japanese-woodblocks_7b8a13edd0",
+    "designs": [
+      {"artist": "Suzuki, Harunobu", "title": "Whispering Lovers on the Verandah"},
+      {"artist": "Utagawa, Hiroshige I", "title": "Rabbits and Horsetail beneath the Moon", "reference_url": "https://artplatform.go.jp/ja/collections/W109085"},
+      {"artist": "Kitagawa, Utamaro", "title": "Hanamurasaki"},
+      {"artist": "Utagawa, Kunisada I", "title": "A Beautiful Woman by a Mosquito Net", "reference_url": "https://artmuseum.pref.hokkaido.lg.jp/database/collection/18448"},
+      {"artist": "Tokuriki, Tomikichirō", "title": "Soba Noodle Stand at Night", "reference_url": "https://art.thewalters.org/object/95.788/"}
+    ]
   },
   {
     "source": "Invaluable",

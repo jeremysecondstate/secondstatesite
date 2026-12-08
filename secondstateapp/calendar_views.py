@@ -300,6 +300,10 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     soulis = SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at)
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
     caza = CAZA.lot(lot.source, lot.source_lot_id, lot.event_at)
+    designs = [
+        {**design, "url": design.get("reference_url") or artist_research_urls(design["artist"])[0]}
+        for design in (caza or {}).get("designs", ())
+    ]
     artist_artprice_url, artist_invaluable_url = artist_research_urls(source_artist)
     if lot.watchlist_artist_id and lot.watchlist_artist.artprice_url:
         try:
@@ -333,7 +337,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         **({"numbering_baseline": numbering_baseline} if numbering_baseline is not None else {}),
         **({"arrival_schedule": arrival_schedule} if arrival_schedule else {}),
         **({"arrival_estimate": arrival_estimate} if arrival_estimate else {}),
-        "artist": artist_display_name(source_artist) or "Unknown artist",
+        "artist": "; ".join(design["artist"] for design in designs) or artist_display_name(source_artist) or "Unknown artist",
+        **({"designs": designs} if designs else {}),
         "artist_source": source_artist,
         "attribution_label": artist_attribution_label(lot.artist, source_artist, title=lot.title),
         "artist_sort_key": artist_sort_key(source_artist),

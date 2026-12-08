@@ -130,6 +130,26 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertIsNone(CAZA.lot("Drouot", koitsu.source_lot_id, CAZA.start))
         self.assertIsNone(CAZA.lot("Invaluable", koitsu.source_lot_id, SOULIS.start))
 
+    def test_caza_woodblock_group_keeps_one_lot_with_individual_design_links(self):
+        source_credit = "Suzuki Hatunobu, Utamaro and others"
+        lot = watch_lot(source="Invaluable", source_lot_id="207571683", auction_house="Caza Sikes",
+                        event_at=CAZA.start, lot_number="170", artist=source_credit, artist_watchlist_name="")
+        day = "2026-12-08"
+        for view in ("catalog", "oliver"):
+            response = self.client.get(reverse("auction_calendar"), {"day": day, "view": view})
+            row, = response.context["calendar_data"][day]
+            self.assertEqual((row["id"], row["artist_source"]), (lot.pk, source_credit))
+            self.assertEqual([d["artist"] for d in row["designs"]], [
+                "Suzuki, Harunobu", "Utagawa, Hiroshige I", "Kitagawa, Utamaro", "Utagawa, Kunisada I", "Tokuriki, Tomikichirō",
+            ])
+            self.assertEqual([urlsplit(d["url"]).hostname for d in row["designs"]], [
+                "www.artprice.com", "artplatform.go.jp", "www.artprice.com",
+                "artmuseum.pref.hokkaido.lg.jp", "art.thewalters.org",
+            ])
+            for index, slug in ((0, "12869/harunobu-suzuki"), (2, "29054/utamaro-kitagawa")):
+                self.assertEqual(row["designs"][index]["url"],
+                                 f"https://www.artprice.com/artist/{slug}/lots/pasts?idcategory=2&p=1&sort=datesale_desc")
+
     def test_simpson_links_follow_existing_cards_in_the_catalog_and_random_lots(self):
         entries = json.loads(SIMPSON.manifest.read_text(encoding="utf-8"))
         sale = {"auction_house": "Simpson Galleries, LLC", "event_at": SIMPSON.start}
