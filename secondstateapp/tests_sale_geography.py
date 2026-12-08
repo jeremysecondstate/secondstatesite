@@ -241,3 +241,23 @@ class SaleGeographyTests(SimpleTestCase):
             with self.subTest(changed=changed):
                 self.assert_country("", **{**fields, **changed})
 
+    def test_bonhams_online_editions_los_angeles_uses_exact_sale_or_lot(self):
+        fields = dict(
+            auction_house="Bonhams", source="Invaluable", currency="USD",
+            event_at=datetime(2026, 12, 17, 20, tzinfo=timezone.utc),
+            source_lot_id="208020061", lot_number="20",
+            lot_url="https://www.invaluable.com/auction-lot/sam-francis-1923-1994-untitled-20-c-17af246a4d",
+        )
+        self.assert_country("US", **fields)
+        self.assert_country("US", **{**fields, "sale_url": "https://www.invaluable.com/catalog/12A31L75Y9"})
+        for changed in (
+            {"source_lot_id": "208020062"}, {"lot_number": "21"},
+            {"lot_url": "https://www.invaluable.com/auction-lot/another-lot"},
+            {"sale_url": "https://www.invaluable.com/catalog/another-sale"},
+            {"source": "Drouot"}, {"auction_house": "Bonhams affiliate"},
+            {"event_at": datetime(2026, 12, 18, 20, tzinfo=timezone.utc)},
+            {"location": "Unconfirmed venue"},
+        ):
+            with self.subTest(changed=changed):
+                self.assert_country("", **{**fields, **changed})
+

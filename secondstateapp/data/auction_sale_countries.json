@@ -13,6 +13,305 @@
   ],
   "sales": [
     {
+      "auction_house": "Bonhams",
+      "source": "Invaluable",
+      "date": "2026-12-17",
+      "country_code": "US",
+      "sale_urls": [
+        "https://www.invaluable.com/catalog/12A31L75Y9"
+      ],
+      "lots": {
+        "208020042": {
+          "lot_number": "1",
+          "lot_url": "https://www.invaluable.com/auction-lot/wayne-thiebaud-1920-2021-banana-splits-from-delights-1-c-6f5156ae0a"
+        },
+        "208020043": {
+          "lot_number": "2",
+          "lot_url": "https://www.invaluable.com/auction-lot/wayne-thiebaud-1920-2021-candy-counter-from-seven-still-lifes-and-a-rabbit-2-c-8ca8ba5da3"
+        },
+        "208020044": {
+          "lot_number": "3",
+          "lot_url": "https://www.invaluable.com/auction-lot/roy-lichtenstein-1923-1997-haystack-3-from-haystack-series-3-c-1efc038e48"
+        },
+        "208020046": {
+          "lot_number": "5",
+          "lot_url": "https://www.invaluable.com/auction-lot/roy-lichtenstein-1923-1997-still-life-with-windmill-from-the-six-still-lifes-series-5-c-1b9568f922"
+        },
+        "208020047": {
+          "lot_number": "6",
+          "lot_url": "https://www.invaluable.com/auction-lot/alexander-calder-1898-1976-composition-with-circles-6-c-71150248e6"
+        },
+        "208020048": {
+          "lot_number": "7",
+          "lot_url": "https://www.invaluable.com/auction-lot/alexander-calder-1898-1976-untitled-7-c-94e62bad72"
+        },
+        "208020051": {
+          "lot_number": "10",
+          "lot_url": "https://www.invaluable.com/auction-lot/josef-albers-1888-1976-red-orange-wall-1959-10-c-63314d1e97"
+        },
+        "208020058": {
+          "lot_number": "17",
+          "lot_url": "https://www.invaluable.com/auction-lot/sam-francis-1923-1994-affiche-kunsthalle-bern-17-c-e498b72394"
+        },
+        "208020059": {
+          "lot_number": "18",
+          "lot_url": "https://www.invaluable.com/auction-lot/sam-francis-1923-1994-concert-hall-set-iii-18-c-daa71db1c4"
+        },
+        "208020060": {
+          "lot_number": "19",
+          "lot_url": "https://www.invaluable.com/auction-lot/sam-francis-1923-1994-falling-star-from-eight-lithographs-to-benefit-the-foundation-for-contemporary-performance-art-19-c-617e97cde0"
+        },
+        "208020061": {
+          "lot_number": "20",
+          "lot_url": "https://www.invaluable.com/auction-lot/sam-francis-1923-1994-untitled-20-c-17af246a4d"
+        },
+        "208020065": {
+          "lot_number": "24",
+          "lot_url": "https://www.invaluable.com/auction-lot/willem-de-kooning-1904-1997-paris-review-24-c-2e28de8edc"
+        },
+        "208020070": {
+          "lot_number": "29",
+          "lot_url": "https://www.invaluable.com/auction-lot/romare-bearden-1914-1988-introduction-for-a-blues-queen-from-jazz-series-29-c-10a8df9778"
+        },
+        "208020072": {
+          "lot_number": "31",
+          "lot_url": "https://www.invaluable.com/auction-lot/christo-jeanne-claude-1935-2020-1935-2009-the-gates-project-for-central-park-xxii-31-c-498c4c3397"
+        },
+        "208020077": {
+          "lot_number": "36",
+          "lot_url": "https://www.invaluable.com/auction-lot/adolph-gottlieb-1903-1974-blue-night-36-c-7bd46c6697"
+        },
+        "208020083": {
+          "lot_number": "42",
+          "lot_url": "https://www.invaluable.com/auction-lot/keith-haring-1958-1990-fight-aids-worldwide-42-c-09419f0bea"
+        },
+        "208020084": {
+          "lot_number": "43",
+          "lot_url": "https://www.invaluable.com/auction-lot/damien-hirst-born-1965-three-plates-from-the-empresses-43-c-25cf7c1ac6"
+        },
+        "208020086": {
+          "lot_number": "45",
+          "lot_url": "https://www.invaluable.com/auction-lot/damien-hirst-born-1965-blizzard-from-where-the-land-meets-the-sea-45-c-6eaded7564"
+        },
+        "208020087": {
+          "lot_number": "46",
+          "lot_url": "https://www.invaluable.com/auction-lot/david-hockney-1937-2026-ossie-and-mo-46-c-d60333f86f"
+        },
+        "208020089": {
+          "lot_number": "48",
+          "lot_url": "https://www.invaluable.com/auction-lot/david-hockney-1937-2026-mo-with-five-leaves-48-c-3a97463607"
+        },
+        "208020103": {
+          "lot_number": "62",
+          "lot_url": "https://www.invaluable.com/auction-lot/alex-katz-born-1927-susan-62-c-45735b8cb5"
+        },
+        "208020104": {
+          "lot_number": "63",
+          "lot_url": "https://www.invaluable.com/auction-lot/alex-katz-born-1927-caroline-63-c-4ce97f2449"
+        },
+        "208020105": {
+          "lot_number": "64",
+          "lot_url": "https://www.invaluable.com/auction-lot/ellsworth-kelly-1923-2015-yellow-with-dark-blue-from-suite-of-twenty-seven-color-lithographs-64-c-3b11409c13"
+        },
+        "208020106": {
+          "lot_number": "65",
+          "lot_url": "https://www.invaluable.com/auction-lot/ellsworth-kelly-1923-2015-blue-curve-65-c-d30bb2a12b"
+        },
+        "208020107": {
+          "lot_number": "66",
+          "lot_url": "https://www.invaluable.com/auction-lot/ellsworth-kelly-1923-2015-cyclamen-v-66-c-0710d70768"
+        },
+        "208020108": {
+          "lot_number": "67",
+          "lot_url": "https://www.invaluable.com/auction-lot/yayoi-kusama-1929-2026-pumpkin-67-c-62cbadb011"
+        },
+        "208020113": {
+          "lot_number": "72",
+          "lot_url": "https://www.invaluable.com/auction-lot/robert-motherwell-1915-1991-africa-10-from-africa-suite-72-c-942675260e"
+        },
+        "208020114": {
+          "lot_number": "73",
+          "lot_url": "https://www.invaluable.com/auction-lot/robert-motherwell-1915-1991-three-plates-from-london-series-ii-73-c-81b4ad2af1"
+        },
+        "208020115": {
+          "lot_number": "74",
+          "lot_url": "https://www.invaluable.com/auction-lot/robert-motherwell-1915-1991-bird-ii-74-c-84a525024b"
+        },
+        "208020122": {
+          "lot_number": "81",
+          "lot_url": "https://www.invaluable.com/auction-lot/robert-rauschenberg-1925-2008-artist-s-rights-today-81-c-5e10407f92"
+        },
+        "208020123": {
+          "lot_number": "82",
+          "lot_url": "https://www.invaluable.com/auction-lot/robert-rauschenberg-1925-2008-arcanum-x-from-the-arcanum-series-82-c-57b25f18d6"
+        },
+        "208020137": {
+          "lot_number": "96",
+          "lot_url": "https://www.invaluable.com/auction-lot/andy-warhol-1928-1987-watercolor-paint-kit-with-brushes-96-c-b098d5c255"
+        },
+        "208020138": {
+          "lot_number": "97",
+          "lot_url": "https://www.invaluable.com/auction-lot/andy-warhol-1928-1987-cow-97-c-8a2c7f6727"
+        },
+        "208020141": {
+          "lot_number": "100",
+          "lot_url": "https://www.invaluable.com/auction-lot/andy-warhol-1928-1987-jacqueline-kennedy-ii-jackie-ii-from-11-pop-artists-ii-100-c-da9e51b421"
+        },
+        "208020149": {
+          "lot_number": "108",
+          "lot_url": "https://www.invaluable.com/auction-lot/rufino-tamayo-1899-1991-three-plates-from-mujeres-108-c-8fa4f120c1"
+        },
+        "208020151": {
+          "lot_number": "110",
+          "lot_url": "https://www.invaluable.com/auction-lot/rufino-tamayo-1899-1991-dos-figuras-two-figures-110-c-5e0971e564"
+        },
+        "208020152": {
+          "lot_number": "111",
+          "lot_url": "https://www.invaluable.com/auction-lot/rufino-tamayo-1899-1991-hombre-rojo-red-man-111-c-95b15d8b03"
+        },
+        "208020153": {
+          "lot_number": "112",
+          "lot_url": "https://www.invaluable.com/auction-lot/rufino-tamayo-1899-1991-hombre-con-baston-man-with-a-cane-112-c-eb1ef42a89"
+        },
+        "208020154": {
+          "lot_number": "113",
+          "lot_url": "https://www.invaluable.com/auction-lot/rufino-tamayo-1899-1991-nina-girl-113-c-d1ccbf8091"
+        },
+        "208020155": {
+          "lot_number": "114",
+          "lot_url": "https://www.invaluable.com/auction-lot/rufino-tamayo-1899-1991-three-mixografias-114-c-1e863c6bed"
+        },
+        "208020159": {
+          "lot_number": "118",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-debora-la-prophetesse-deborah-the-prophetess-from-la-bible-118-c-73e544be4e"
+        },
+        "208020160": {
+          "lot_number": "119",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-moses-119-c-633d2b3a99"
+        },
+        "208020161": {
+          "lot_number": "120",
+          "lot_url": "https://www.invaluable.com/auction-lot/marc-chagall-1887-1985-eau-forte-pour-franz-meyer-etching-for-franz-meyer-120-c-b27f640dc2"
+        },
+        "208020171": {
+          "lot_number": "130",
+          "lot_url": "https://www.invaluable.com/auction-lot/fernand-leger-1881-1955-nature-morte-aux-fruits-still-life-with-fruits-130-c-63b5e258ce"
+        },
+        "208020173": {
+          "lot_number": "132",
+          "lot_url": "https://www.invaluable.com/auction-lot/henri-matisse-1869-1954-lassitude-weariness-132-c-c1acbf583d"
+        },
+        "208020174": {
+          "lot_number": "133",
+          "lot_url": "https://www.invaluable.com/auction-lot/henri-matisse-1869-1954-nu-aux-boucles-d-oreilles-nude-with-earrings-133-c-9b250dddae"
+        },
+        "208020175": {
+          "lot_number": "134",
+          "lot_url": "https://www.invaluable.com/auction-lot/henri-matisse-1869-1954-jeune-femme-la-cordeliere-de-son-peignoir-en-collier-young-woman-the-cord-of-her-robe-as-a-necklace-134-c-d3adab18ca"
+        },
+        "208020176": {
+          "lot_number": "135",
+          "lot_url": "https://www.invaluable.com/auction-lot/henri-matisse-1869-1954-nu-assis-bras-gauche-sur-la-tete-seated-nude-left-arm-on-head-135-c-c7af943432"
+        },
+        "208020179": {
+          "lot_number": "138",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-les-forestiers-bistre-the-foresters-dark-brown-138-c-b3bb6b7d9d"
+        },
+        "208020181": {
+          "lot_number": "140",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-le-fugitif-2-140-c-515caabfb9"
+        },
+        "208020182": {
+          "lot_number": "141",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-soleil-et-vent-sun-and-wind-141-c-d2533ad0d6"
+        },
+        "208020184": {
+          "lot_number": "143",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-one-plate-from-miro-lithographs-i-143-c-90381ce6f5"
+        },
+        "208020185": {
+          "lot_number": "144",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-one-plate-from-maravillas-con-variaciones-acrosticas-en-el-jardin-de-miro-wonders-with-acrostic-variations-in-miro-s-garden-144-c-eed6f1fc45"
+        },
+        "208020186": {
+          "lot_number": "145",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-poemes-para-mirar-poems-to-watch-145-c-735733c01f"
+        },
+        "208020189": {
+          "lot_number": "148",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-arlequin-artificer-harlequin-artificer-148-c-2c4c130fb5"
+        },
+        "208020190": {
+          "lot_number": "149",
+          "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-1893-1983-la-melodie-acide-14-149-c-349136af94"
+        },
+        "208020195": {
+          "lot_number": "154",
+          "lot_url": "https://www.invaluable.com/auction-lot/alphonse-mucha-1860-1939-zdenka-cerny-154-c-6990df4c5d"
+        },
+        "208020196": {
+          "lot_number": "155",
+          "lot_url": "https://www.invaluable.com/auction-lot/henri-de-toulouse-lautrec-1864-1901-la-revue-blanche-the-white-review-155-c-de5532b51b"
+        },
+        "208020197": {
+          "lot_number": "156",
+          "lot_url": "https://www.invaluable.com/auction-lot/henri-de-toulouse-lautrec-1864-1901-elles-156-c-365b6edde6"
+        },
+        "208020199": {
+          "lot_number": "158",
+          "lot_url": "https://www.invaluable.com/auction-lot/pablo-picasso-1881-1973-max-jacob-ecrivant-max-jacob-writing-from-chronique-des-temps-heroiques-chronicle-of-heroic-times-158-c-51fae488f2"
+        },
+        "208020216": {
+          "lot_number": "175",
+          "lot_url": "https://www.invaluable.com/auction-lot/pierre-auguste-renoir-1841-1919-a-group-of-four-female-portraits-175-c-f11225f7da"
+        },
+        "208020217": {
+          "lot_number": "176",
+          "lot_url": "https://www.invaluable.com/auction-lot/gustave-baumann-1881-1971-windswept-eucalyptus-176-c-9c36c0ccf6"
+        },
+        "208020218": {
+          "lot_number": "177",
+          "lot_url": "https://www.invaluable.com/auction-lot/thomas-hart-benton-1889-1975-instruction-177-c-6de29aac5a"
+        },
+        "208020219": {
+          "lot_number": "178",
+          "lot_url": "https://www.invaluable.com/auction-lot/thomas-hart-benton-1889-1975-the-music-lesson-178-c-5d6d09af2b"
+        },
+        "208020220": {
+          "lot_number": "179",
+          "lot_url": "https://www.invaluable.com/auction-lot/thomas-hart-benton-1889-1975-the-corral-179-c-3891cf80cc"
+        },
+        "208020230": {
+          "lot_number": "189",
+          "lot_url": "https://www.invaluable.com/auction-lot/paul-landacre-1893-1963-lot-cleaning-los-angeles-189-c-b3941985d2"
+        },
+        "208020231": {
+          "lot_number": "190",
+          "lot_url": "https://www.invaluable.com/auction-lot/paul-landacre-1893-1963-laguna-cove-190-c-08b9c53553"
+        },
+        "208020239": {
+          "lot_number": "198",
+          "lot_url": "https://www.invaluable.com/auction-lot/rembrandt-harmensz-van-rijn-1606-1669-the-raising-of-lazarus-the-larger-plate-198-c-73543b6e65"
+        },
+        "208020240": {
+          "lot_number": "199",
+          "lot_url": "https://www.invaluable.com/auction-lot/rembrandt-harmensz-van-rijn-1606-1669-the-pancake-woman-199-c-71ff91aaf4"
+        },
+        "208020241": {
+          "lot_number": "200",
+          "lot_url": "https://www.invaluable.com/auction-lot/rembrandt-harmensz-van-rijn-1606-1669-old-man-shading-his-eyes-with-his-hand-200-c-09e262a85b"
+        },
+        "208020242": {
+          "lot_number": "201",
+          "lot_url": "https://www.invaluable.com/auction-lot/rembrandt-harmensz-van-rijn-1606-1669-jan-six-201-c-480e9ee8e6"
+        }
+      },
+      "evidence_url": "https://www.collectwisely.com/sale/bonhams/32832",
+      "lot_evidence_url": "https://www.invaluable.com/auction-lot/sam-francis-1923-1994-untitled-20-c-17af246a4d",
+      "evidence": "Online Editions sale 32832 is in Los Angeles. Every listed source lot was matched by title and lot number against the sale's individual catalog entries; the Invaluable lot 20 page independently identifies the same sale and Los Angeles address.",
+      "verified_at": "2026-12-08"
+    },
+    {
       "auction_house": "Heritage Auctions",
       "source": "Heritage",
       "date": "2026-10-22",
