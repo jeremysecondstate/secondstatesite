@@ -108,6 +108,20 @@ class ArtistResearchRegistryTests(SimpleTestCase):
 
 
 class CalendarBookmarkFallbackTests(TestCase):
+    def test_stair_hiroshige_credit_uses_ando_artprice_bookmark(self):
+        self.client.force_login(get_user_model().objects.create_user("stair-calendar", is_staff=True))
+        lot = watch_lot(
+            source="Invaluable", source_lot_id="207770415", auction_house="STAIR",
+            artist="Hiroshige Utagawa", artist_watchlist_name="", watchlist_artist=None,
+        )
+        response = self.client.get(reverse("auction_calendar"), {"month": "2026-07"})
+        detail = next(row for row in response.context["calendar_data"]["2026-07-25"] if row["id"] == lot.pk)
+        self.assertEqual(detail["artist"], "Hiroshige Utagawa")
+        self.assertEqual(
+            detail["artist_artprice_url"],
+            "https://www.artprice.com/artist/13564/hiroshige-ando/lots/pasts?idcategory=2&p=1&sort=datesale_desc",
+        )
+
     def test_whole_sale_artist_gets_both_links_and_scoped_search_without_mutation(self):
         self.client.force_login(get_user_model().objects.create_user("bookmark-calendar", is_staff=True))
         saved_lot_url = "https://www.artprice.com/lots/12345/saved-work"

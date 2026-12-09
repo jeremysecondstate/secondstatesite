@@ -43,6 +43,7 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Clifton Carhu", "Clifton Karhu"),
         ("Carhu, Clifton", "Clifton Karhu"),
         ("Hiroshige", "Ando Hiroshige"),
+        ("Hiroshige Utagawa", "Ando Hiroshige"),
         ("Utagawa Hiroshige", "Ando Hiroshige"),
         ("Utagawa Hiroshige I", "Ando Hiroshige"),
         ("Tuschiya Koitsu", "Tsuchiya Koitsu"),
