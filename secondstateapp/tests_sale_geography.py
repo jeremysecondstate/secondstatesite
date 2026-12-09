@@ -261,3 +261,34 @@ class SaleGeographyTests(SimpleTestCase):
             with self.subTest(changed=changed):
                 self.assert_country("", **{**fields, **changed})
 
+    def test_december_verified_sale_locations_are_narrowly_bound(self):
+        cases = (
+            ("US", dict(auction_house="Michaan's Auctions", source="Drouot",
+                        event_at=datetime(2026, 12, 18, 3, tzinfo=timezone.utc),
+                        sale_url="https://drouot.com/en/v/189395")),
+            ("US", dict(auction_house="Barton's Auction", source="Invaluable",
+                        event_at=datetime(2026, 12, 13, 15, tzinfo=timezone.utc),
+                        source_lot_id="208058559", lot_number="334",
+                        lot_url="https://www.invaluable.com/auction-lot/marc-chagall-watercolor-etching-334-c-d6ebfdb281")),
+            ("US", dict(auction_house="Bonhams", source="Invaluable",
+                        event_at=datetime(2026, 12, 16, 17, tzinfo=timezone.utc),
+                        source_lot_id="208056984", lot_number="75",
+                        lot_url="https://www.invaluable.com/auction-lot/henri-matisse-1869-1954-voilier-a-collioure-5-9-16-x-7-7-16-in-14-2-x-18-9-cm-sheet-size-6-3-8-x-8-1-16-in-16-15-x-20-55-cm-mount-size-executed-in-collioure-circa-1905-1906-75-c-6400f79bf3")),
+            ("IL", dict(auction_house="Tiroche Auction House", source="Invaluable",
+                        event_at=datetime(2026, 12, 27, 17, tzinfo=timezone.utc),
+                        source_lot_id="208058797", lot_number="145",
+                        lot_url="https://www.invaluable.com/auction-lot/1937-2026-145-c-e1b23372a1")),
+        )
+        for country, fields in cases:
+            with self.subTest(house=fields["auction_house"]):
+                self.assert_country(country, **fields)
+                for changed in ({"source": "Another provider"},
+                                {"auction_house": fields["auction_house"] + " affiliate"},
+                                {"event_at": datetime(2027, 1, 1, tzinfo=timezone.utc)},
+                                {"sale_url": "https://example.com/another-sale"},
+                                {"location": "Unconfirmed venue"}):
+                    self.assert_country("", **{**fields, **changed})
+                if "source_lot_id" in fields:
+                    for changed in ({"source_lot_id": "other"}, {"lot_number": "other"}, {"lot_url": ""}):
+                        self.assert_country("", **{**fields, **changed})
+
