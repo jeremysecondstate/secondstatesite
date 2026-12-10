@@ -185,7 +185,11 @@ test("Rago cards preserve the primary source and show named Artprice destination
   assert.deepEqual(p.card.children.map(x => x.textContent), ["Auction ↗", "Rago Lot Link ↗", "Artprice · Christo ↗", "Artprice search · Jeanne-Claude ↗"]);
 });
 
-for (const [house, manifest] of [["Soulis", "soulis_83143.json"], ["Simpson", "simpson_winter_20261205.json"]]) {
+for (const [house, manifest] of [
+  ["Soulis", "soulis_83143.json"],
+  ["Simpson", "simpson_winter_20261205.json"],
+  ["Abell", "abell_holiday_20261211.json"],
+]) {
   test(`${house} bidding links open the matched lot and retain distinct source links`, () => {
     const p = page({}, "catalog");
     const [{lot_url: official}] = JSON.parse(fs.readFileSync(path.join(__dirname, "data", manifest), "utf8"));

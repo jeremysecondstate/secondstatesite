@@ -2,6 +2,8 @@ import gzip
 import json
 from datetime import datetime
 from decimal import Decimal
+from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 
 from bs4 import BeautifulSoup
@@ -10,6 +12,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .tests_calendar import CALENDAR_ZONE, watch_lot
+from .calendar_abell import abell_lot_url
 from .calendar_rago import MANIFEST, SALE_START, SALE_URL
 from .calendar_featured_sales import CAZA, SIMPSON, SOULIS
 from .calendar_catalog_scope import calendar_tracked_credit, is_regular_catalog_lot
@@ -176,6 +179,71 @@ class CalendarDayCatalogLinkTests(TestCase):
                 self.assertEqual(row.get("simpson_lot_url"), expected.get(row["id"]))
                 self.assertEqual(row["url"], original_urls[row["id"]])
                 self.assertFalse(row["oliver_house"])
+
+    def test_abell_bidding_links_follow_the_verified_lots_and_existing_catalog_scope(self):
+        entries = json.loads((Path(__file__).parent / "data" / "abell_holiday_20261211.json").read_text(encoding="utf-8"))
+        self.assertEqual(len({entry["source_lot_id"] for entry in entries}), 22)
+        day = {"day": "2026-12-11"}
+        expected = {}
+        original_urls = {}
+        for entry in entries:
+            number = entry["lot_number"]
+            official = entry["lot_url"]
+            self.assertEqual(urlsplit(official).netloc, "bid.abell.com")
+            token = official.rsplit("_", 1)[1]
+            lot = watch_lot(
+                auction_house="Abell Auction", source_lot_id=entry["source_lot_id"], lot_number=number,
+                event_at=datetime(2026, 12, 11, 9 if number == "111" else 12, 58, tzinfo=CALENDAR_ZONE),
+                lot_url=f"https://www.invaluable.com/auction-lot/verified-{number}-c-{token}",
+                sale_url="" if number == "111" else "https://www.invaluable.com/catalog/1HIW9Q4V0T",
+                artist="Off-roster artist" if number == "118" else "Joan Miró",
+                artist_watchlist_name="", random_lot=number == "118",
+            )
+            expected[lot.pk] = official
+            original_urls[lot.pk] = lot.lot_url
+            if number == "118":
+                random_id = lot.pk
+        unrelated = watch_lot(
+            auction_house="Abell Auction", source_lot_id="207987044", lot_number="142",
+            event_at=datetime(2026, 12, 11, 9, tzinfo=CALENDAR_ZONE),
+            lot_url="https://www.invaluable.com/auction-lot/removed-142-c-be86333b12",
+            sale_url="", artist="Off-roster artist", artist_watchlist_name="", random_lot=True,
+        )
+        original_urls[unrelated.pk] = unrelated.lot_url
+        regular = self.client.get(reverse("auction_calendar_day_lots"), day).json()["lots"]
+        all_saved = self.client.get(reverse("auction_calendar_day_lots"), {**day, "artists": "all"}).json()["lots"]
+        random = self.client.get(reverse("auction_calendar_random_lots"), day).json()["lots"]
+        for rows, ids in (
+            (regular, set(expected) - {random_id}),
+            (all_saved, set(expected) | {unrelated.pk}),
+            (random, {random_id, unrelated.pk}),
+        ):
+            self.assertEqual({row["id"] for row in rows}, ids)
+            for row in rows:
+                self.assertEqual(row.get("abell_lot_url"), expected.get(row["id"]))
+                self.assertEqual(row["url"], original_urls[row["id"]])
+                self.assertFalse(row["oliver_house"])
+
+    def test_abell_link_rejects_inconsistent_sale_or_lot_identity(self):
+        known = {
+            "source": "Invaluable", "source_lot_id": "207987013", "lot_number": "111",
+            "auction_house": "Abell Auction", "event_at": datetime(2026, 12, 11, 9, tzinfo=CALENDAR_ZONE),
+            "lot_url": "https://www.invaluable.com/auction-lot/freedom-kiss-111-c-8914aa882a",
+            "sale_url": "https://www.invaluable.com/catalog/1HIW9Q4V0T",
+        }
+        self.assertEqual(
+            abell_lot_url(SimpleNamespace(**known)),
+            "https://bid.abell.com/auction-lot/mr-brainwash-french-b-1966-freedom-kiss_8914aa882a",
+        )
+        for overrides in (
+            {"source": "Drouot"}, {"source_lot_id": "another-lot"}, {"auction_house": "Another House"},
+            {"event_at": datetime(2026, 12, 10, 23, tzinfo=CALENDAR_ZONE)},
+            {"lot_number": "112"}, {"sale_url": "https://www.invaluable.com/catalog/other-sale"},
+            {"lot_url": "https://www.invaluable.com/auction-lot/freedom-kiss-111-c-0000000000"},
+            {"lot_url": "https://www.example.com/auction-lot/freedom-kiss-111-c-8914aa882a"},
+        ):
+            with self.subTest(overrides=overrides):
+                self.assertEqual(abell_lot_url(SimpleNamespace(**(known | overrides))), "")
 
     def test_catalog_html_and_day_json_negotiate_gzip(self):
         lot = watch_lot()
