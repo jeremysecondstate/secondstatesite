@@ -185,16 +185,17 @@ test("Rago cards preserve the primary source and show named Artprice destination
   assert.deepEqual(p.card.children.map(x => x.textContent), ["Auction ↗", "Rago Lot Link ↗", "Artprice · Christo ↗", "Artprice search · Jeanne-Claude ↗"]);
 });
 
-for (const [house, manifest] of [
-  ["Soulis", "soulis_83143.json"],
-  ["Simpson", "simpson_winter_20261205.json"],
-  ["Abell", "abell_holiday_20261211.json"],
+for (const [house, field, manifest] of [
+  ["Soulis", "soulis_lot_url", "soulis_83143.json"],
+  ["Simpson", "simpson_lot_url", "simpson_winter_20261205.json"],
+  ["Abell", "abell_lot_url", "abell_holiday_20261211.json"],
+  ["Weschler’s", "weschlers_lot_url", "weschlers_capital_20261211.json"],
 ]) {
   test(`${house} bidding links open the matched lot and retain distinct source links`, () => {
     const p = page({}, "catalog");
     const [{lot_url: official}] = JSON.parse(fs.readFileSync(path.join(__dirname, "data", manifest), "utf8"));
     const label = `${house} Lot Link ↗`;
-    p.record = {url: "https://www.invaluable.com/auction-lot/example", [`${house.toLowerCase()}_lot_url`]: official};
+    p.record = {url: "https://www.invaluable.com/auction-lot/example", [field]: official};
     p.card = new Element();
     p.run('appendAuctionLinks(card, record, "lot-auction-link", "Auction ↗")');
     assert.deepEqual(p.card.children.map(link => [link.href, link.textContent]), [

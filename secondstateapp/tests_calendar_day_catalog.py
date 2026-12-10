@@ -12,7 +12,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .tests_calendar import CALENDAR_ZONE, watch_lot
-from .calendar_abell import abell_lot_url
+from .calendar_house_bid_links import verified_house_bid_links
 from .calendar_rago import MANIFEST, SALE_START, SALE_URL
 from .calendar_featured_sales import CAZA, SIMPSON, SOULIS
 from .calendar_catalog_scope import calendar_tracked_credit, is_regular_catalog_lot
@@ -232,8 +232,8 @@ class CalendarDayCatalogLinkTests(TestCase):
             "sale_url": "https://www.invaluable.com/catalog/1HIW9Q4V0T",
         }
         self.assertEqual(
-            abell_lot_url(SimpleNamespace(**known)),
-            "https://bid.abell.com/auction-lot/mr-brainwash-french-b-1966-freedom-kiss_8914aa882a",
+            verified_house_bid_links(SimpleNamespace(**known)),
+            {"abell_lot_url": "https://bid.abell.com/auction-lot/mr-brainwash-french-b-1966-freedom-kiss_8914aa882a"},
         )
         for overrides in (
             {"source": "Drouot"}, {"source_lot_id": "another-lot"}, {"auction_house": "Another House"},
@@ -243,7 +243,39 @@ class CalendarDayCatalogLinkTests(TestCase):
             {"lot_url": "https://www.example.com/auction-lot/freedom-kiss-111-c-8914aa882a"},
         ):
             with self.subTest(overrides=overrides):
-                self.assertEqual(abell_lot_url(SimpleNamespace(**(known | overrides))), "")
+                self.assertEqual(verified_house_bid_links(SimpleNamespace(**(known | overrides))), {})
+
+    def test_weschlers_bidding_links_follow_tracked_and_random_lots(self):
+        entries = json.loads((Path(__file__).parent / "data" / "weschlers_capital_20261211.json").read_text(encoding="utf-8"))
+        self.assertEqual(len({entry["source_lot_id"] for entry in entries}), 19)
+        expected = {}
+        random_ids = set()
+        for entry in entries:
+            number = entry["lot_number"]
+            official = entry["lot_url"]
+            self.assertEqual(urlsplit(official).netloc, "www.weschlers.com")
+            is_random = number in {"342", "457", "458", "459", "460", "462", "463", "471"}
+            token = official.rsplit("_", 1)[1]
+            lot = watch_lot(
+                source_lot_id=entry["source_lot_id"], auction_house="Weschler's", lot_number=number,
+                event_at=datetime(2026, 12, 11, 7, tzinfo=CALENDAR_ZONE),
+                lot_url=f"https://www.invaluable.com/auction-lot/test-{number}-c-{token}",
+                sale_url="" if number in {"461", "465", "472"} else "https://www.invaluable.com/catalog/0I6JX7V1XM",
+                artist="Off-roster artist" if is_random else "Joan Miró",
+                artist_watchlist_name="", random_lot=is_random,
+            )
+            expected[lot.pk] = (official, lot.lot_url)
+            if is_random:
+                random_ids.add(lot.pk)
+        day = {"day": "2026-12-11"}
+        regular = self.client.get(reverse("auction_calendar_day_lots"), day).json()["lots"]
+        all_saved = self.client.get(reverse("auction_calendar_day_lots"), {**day, "artists": "all"}).json()["lots"]
+        random = self.client.get(reverse("auction_calendar_random_lots"), day).json()["lots"]
+        for rows, ids in ((regular, set(expected) - random_ids), (all_saved, set(expected)), (random, random_ids)):
+            self.assertEqual({row["id"] for row in rows}, ids)
+            for row in rows:
+                self.assertEqual((row["weschlers_lot_url"], row["url"]), expected[row["id"]])
+                self.assertNotIn("abell_lot_url", row)
 
     def test_catalog_html_and_day_json_negotiate_gzip(self):
         lot = watch_lot()

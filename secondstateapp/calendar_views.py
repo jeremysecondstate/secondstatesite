@@ -66,8 +66,8 @@ from .calendar_catalog_scope import (
     regular_catalog_artist_filter, regular_catalog_record,
 )
 from .calendar_december_sessions import published_december_session
-from .calendar_abell import abell_lot_url
 from .calendar_featured_sales import CAZA, SIMPSON, SOULIS
+from .calendar_house_bid_links import verified_house_bid_links
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
 from .calendar_rago import RAGO
@@ -301,7 +301,6 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     source_artist = _artist_label(lot)
     official = RAGO.lot(lot.source, lot.source_lot_id, lot.event_at)
     soulis = SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at)
-    abell = abell_lot_url(lot)
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
     caza = CAZA.lot(lot.source, lot.source_lot_id, lot.event_at)
     designs = [
@@ -368,7 +367,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "url": lot_url or sale_url,
         "lot_url": lot_url,
         **({"soulis_lot_url": soulis["lot_url"]} if soulis else {}),
-        **({"abell_lot_url": abell} if abell else {}),
+        **verified_house_bid_links(lot),
         **({"simpson_lot_url": simpson["lot_url"]} if simpson else {}),
         **({"caza_lot_url": caza["lot_url"]} if caza else {}),
         **({"sale_artprice_links": caza["artprice_links"]} if caza and caza.get("artprice_links") else {}),
