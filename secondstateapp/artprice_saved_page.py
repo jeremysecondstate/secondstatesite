@@ -54,7 +54,7 @@ def _read_member(archive, member, limit, label):
     return content
 
 
-def _companion_image(page, src, members):
+def _companion_image_path(page, src):
     # Saved browser URLs can escape spaces and parentheses. Look up only a
     # relative member of this page's own companion folder.
     if not isinstance(src, str) or "?" in src or "#" in src:
@@ -65,10 +65,10 @@ def _companion_image(page, src, members):
     path = page.parent / name
     if path.suffix.lower() not in _IMAGE_SUFFIXES or path.stem.casefold() == "img-non-dispo":
         return None
-    return members.get(str(path))
+    return str(path)
 
 
-def _read_sale_images(archive, members, page, html):
+def _read_sale_images(page, html, read_image):
     sold_ids = {sale.provider_id for sale in parse_auction_results(html)}
     images = {}
     decoded = {}
@@ -81,11 +81,13 @@ def _read_sale_images(archive, members, page, html):
         for image in tile.select(".lot-img img[src]"):
             if image.find_parent("div", id=_LOT_ID) is not tile:
                 continue
-            member = _companion_image(page, image["src"], members)
-            if member is None:
+            path = _companion_image_path(page, image["src"])
+            if path is None:
                 continue
-            if member.filename not in decoded:
-                raw = _read_member(archive, member, MAX_SAVED_IMAGE_BYTES, "artwork image")
+            if path not in decoded:
+                raw = read_image(path)
+                if raw is None:
+                    continue
                 try:
                     jpeg = prepare_saved_calendar_image(base64.b64encode(raw).decode("ascii"))
                 except ValueError as exc:
@@ -93,10 +95,29 @@ def _read_sale_images(archive, members, page, html):
                 decoded_size += len(jpeg)
                 if decoded_size > MAX_ARTPRICE_ARCHIVE_BYTES:
                     raise ValueError("The saved Artprice artwork exceeds the total image size limit.")
-                decoded[member.filename] = jpeg
-            images[provider_id] = decoded[member.filename]
+                decoded[path] = jpeg
+            images[provider_id] = decoded[path]
             break
     return images
+
+
+def read_artprice_companion_images(filename, html, files):
+    """Read matching raster uploads using the same sale mapping as ZIP imports."""
+    def read_image(path):
+        upload = files.get(path)
+        if upload is None:
+            return None
+        if upload.size > MAX_SAVED_IMAGE_BYTES:
+            raise ValueError("The saved Artprice artwork image exceeds its size limit.")
+        try:
+            content = upload.read(MAX_SAVED_IMAGE_BYTES + 1)
+        except (OSError, ValueError):
+            raise ValueError("The saved Artprice artwork image could not be read.") from None
+        if len(content) != upload.size or len(content) > MAX_SAVED_IMAGE_BYTES:
+            raise ValueError("The saved Artprice artwork image has an invalid size.")
+        return content
+
+    return _read_sale_images(PurePosixPath(filename), html, read_image)
 
 
 def read_artprice_saved_page(upload) -> tuple[str, bytes, dict[str, bytes]]:
@@ -122,7 +143,13 @@ def read_artprice_saved_page(upload) -> tuple[str, bytes, dict[str, bytes]]:
             if not any(name.startswith(companion) for name in members):
                 raise ValueError("Include the saved HTML page's matching _files folder in the Artprice ZIP.")
             raw_html = _read_member(archive, members[str(page)], MAX_ARTPRICE_HTML_BYTES, "HTML page")
-            images = _read_sale_images(archive, members, page, raw_html.decode("utf-8", errors="replace"))
+            def read_image(path):
+                member = members.get(path)
+                if member is not None:
+                    return _read_member(archive, member, MAX_SAVED_IMAGE_BYTES, "artwork image")
+                return None
+
+            images = _read_sale_images(page, raw_html.decode("utf-8", errors="replace"), read_image)
             return page.name, raw_html, images
     except (BadZipFile, EOFError, OSError, RuntimeError, ZlibError) as exc:
         raise ValueError("The saved Artprice ZIP could not be read.") from exc

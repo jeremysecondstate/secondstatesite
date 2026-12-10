@@ -197,6 +197,46 @@ class MultipleArtpriceSourceTests(TestCase):
             recalculated = self.client.post(self.url, {"action": "recalculate"}).json()["analysis"]
             self.assertEqual(recalculated["comparables"], result["comparables"])
 
+    def test_matching_folder_upload_adds_the_photo_to_its_exact_saved_sale(self):
+        tiles = """
+            <div id="lot-102"><div class="lot-img"><img src="./miro_files/xl%281%29"></div></div>
+            <div id="lot-101"><div class="lot-img"><img src="./other_files/xl(1)"></div></div>
+        """
+        html = artprice_html([self.sale(101, 3500), self.sale(102, 1500)], suffix=tiles).encode("utf-8")
+        self.assertEqual(self.add(SimpleUploadedFile("miro.html", html)).status_code, 200)
+        self.assertEqual(self.save_selection(["artprice:102"]).status_code, 200)
+        before = self.preview()
+        picture = BytesIO()
+        Image.new("RGB", (40, 28), "red").save(picture, "JPEG")
+
+        def attach_photo(path):
+            return self.add(
+                SimpleUploadedFile("miro.html", html),
+                artprice_companion_path=[path],
+                artprice_companion_image=[SimpleUploadedFile("xl(1)", picture.getvalue())],
+            )
+
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=Path(folder) / "media"):
+            self.assertEqual(attach_photo("other_files/xl(1)").status_code, 400)
+            response = attach_photo("miro_files/xl(1)")
+            self.assertEqual(response.status_code, 200, response.content)
+            analysis = response.json()["analysis"]
+            self.assertEqual(analysis["source_count"], 1)
+            self.assertEqual(analysis["sold_records_count"], 2)
+            refreshed = self.preview()
+            self.assertEqual(refreshed["selected_ids"], before["selected_ids"])
+            self.assertEqual(refreshed["scenarios"], before["scenarios"])
+            sales = {item["provider_id"]: item for item in refreshed["candidates"]}
+            self.assertFalse(sales["101"].get("image_url"))
+            self.assertRegex(sales["102"]["image_url"], r"^/calendar/artprice-images/[0-9a-f]{64}\.jpg$")
+            delivered = self.client.get(sales["102"]["image_url"])
+            try:
+                self.assertEqual(delivered.status_code, 200)
+                with Image.open(BytesIO(b"".join(delivered.streaming_content))) as artwork:
+                    self.assertEqual(artwork.size, (40, 28))
+            finally:
+                delivered.close()
+
     def test_thumbnails_survive_new_sources_recalculation_and_source_removal(self):
         images = {
             "101": "https://imgprivate2.artprice.com/lots/first/image/xl",

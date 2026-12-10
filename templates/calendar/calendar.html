@@ -2596,8 +2596,24 @@
       wide: true,
     });
     const htmlHint = document.createElement("small");
-    htmlHint.textContent = "To keep artwork photos, zip each saved HTML page with its matching _files folder. You can also upload HTML alone. Choose up to 10 pages, with 5 MB per HTML page and 25 MB total.";
+    htmlHint.textContent = "Choose up to 10 pages, with 5 MB per HTML page and 25 MB total. For more reliable photos, add the matching _files folder or upload the page and folder together as a ZIP.";
     htmlField.appendChild(htmlHint);
+    const companionField = addInput("artprice_companion", "Artwork photo folder (optional)", {
+      type: "file",
+      wide: true,
+    });
+    const companionInput = fields.artprice_companion;
+    const supportsCompanionFolder = "webkitdirectory" in companionInput;
+    companionInput.webkitdirectory = true;
+    if (!supportsCompanionFolder) companionField.hidden = true;
+    const companionHint = document.createElement("small");
+    companionHint.textContent = "Choose the _files folder created next to the HTML by Save Page As. Photos from Artprice can stop loading when the page is uploaded on its own.";
+    const clearCompanion = document.createElement("button");
+    clearCompanion.type = "button";
+    clearCompanion.className = "archive-source-remove";
+    clearCompanion.textContent = "Clear folder";
+    clearCompanion.hidden = true;
+    companionField.append(companionHint, clearCompanion);
     const advancedFields = [
       addInput("method", "Resale valuation method", {
         options: Object.entries(maxBidMethodLabels),
@@ -2678,7 +2694,7 @@
         value: maxBidDefaults.premium_max,
       }),
     ];
-    grid.appendChild(htmlField);
+    grid.append(htmlField, companionField);
 
     const advanced = document.createElement("details");
     advanced.className = "artprice-analysis-advanced";
@@ -3378,6 +3394,8 @@
         artpriceAnalysisCache.set(String(lot.id), analysis);
         syncLotInstances(artpriceAnalysisInstances, lot.id, analysis);
         fields.artprice_html.value = "";
+        companionInput.value = "";
+        clearCompanion.hidden = true;
         setStatus(payload.message || "Artprice analysis updated.", "success");
         await liveart.refresh();
       } catch (error) {
@@ -3398,8 +3416,56 @@
       fields.artprice_html.setCustomValidity("");
       setStatus("");
     });
+    companionInput.addEventListener("change", () => {
+      clearCompanion.hidden = !companionInput.files.length;
+      setStatus("");
+    });
+    clearCompanion.addEventListener("click", () => {
+      companionInput.value = "";
+      clearCompanion.hidden = true;
+      companionInput.focus();
+      setStatus("");
+    });
 
-    form.addEventListener("submit", (event) => {
+    const selectedCompanionImages = async (pages, folderFiles) => {
+      const available = new Map(folderFiles.map((file) => [file.webkitRelativePath, file]));
+      const folders = new Set(folderFiles.map((file) => file.webkitRelativePath.split("/")[0]));
+      const matching = pages.filter((file) => /\.html?$/i.test(file.name)
+        && folders.has(file.name.replace(/\.html?$/i, "_files")));
+      if (folders.size !== 1 || matching.length !== 1) {
+        throw new Error("Choose the _files folder that matches one selected Artprice HTML page.");
+      }
+      const page = matching[0];
+      const folder = page.name.replace(/\.html?$/i, "_files");
+      // Template content stays inert. Only send photographs referenced by lot tiles.
+      const template = document.createElement("template");
+      template.innerHTML = await page.text();
+      const images = new Map();
+      for (const tile of template.content.querySelectorAll('div[id^="lot-"]')) {
+        if (!/^lot-[0-9]+$/.test(tile.id)) continue;
+        for (const image of tile.querySelectorAll(".lot-img img[src]")) {
+          if (image.closest('div[id^="lot-"]') !== tile) continue;
+          const src = image.getAttribute("src");
+          if (/[?#]/.test(src)) continue;
+          let path;
+          try { path = decodeURIComponent(src).replace(/^\.\//, ""); }
+          catch (_) { continue; }
+          const file = available.get(path);
+          if (!file || !path.startsWith(folder + "/") || /[\\:]/.test(path)
+              || /(^|\/)\.{1,2}(\/|$)/.test(path)
+              || (/\./.test(file.name) && !/\.(jpe?g|png|webp)$/i.test(file.name))
+              || /^img-non-dispo(?:\.|$)/i.test(file.name)) continue;
+          images.set(path, file);
+          break;
+        }
+      }
+      if (!images.size) {
+        throw new Error("No saved artwork photos matched this HTML. Use Save Page As with Webpage, Complete on the Artprice results page, then choose the HTML and its new _files folder.");
+      }
+      return images;
+    };
+
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
       if (busy) return;
       if (!validateAssumptions()) return;
@@ -3427,6 +3493,24 @@
       }
       const formData = buildAssumptionData("add_sources");
       files.forEach((file) => formData.append("artprice_html", file, file.name));
+      const folderFiles = Array.from(companionInput.files || []);
+      if (folderFiles.length) {
+        setBusy(true);
+        try {
+          const images = await selectedCompanionImages(files, folderFiles);
+          const total = [...files, ...images.values()].reduce((bytes, file) => bytes + file.size, 0);
+          if (total > 25 * 1024 * 1024) throw new Error("Choose up to 25 MB of Artprice pages and photos.");
+          if (files.length + images.size > 100) throw new Error("Upload the HTML and its _files folder together as a ZIP for this many photos.");
+          for (const [path, file] of images) {
+            formData.append("artprice_companion_path", path);
+            formData.append("artprice_companion_image", file, file.name);
+          }
+        } catch (error) {
+          setBusy(false);
+          setStatus(error instanceof Error ? error.message : "The artwork photo folder could not be read.", "error");
+          return;
+        }
+      }
       postAnalysis(
         "add_sources",
         formData,

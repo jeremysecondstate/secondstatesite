@@ -46,7 +46,9 @@ from .artprice_max_bid import (
     is_saved_artprice_image_url, merge_artprice_sources,
 )
 from .artprice_research_links import artprice_research_links
-from .artprice_saved_page import MAX_ARTPRICE_HTML_BYTES, read_artprice_saved_page
+from .artprice_saved_page import (
+    MAX_ARTPRICE_HTML_BYTES, read_artprice_companion_images, read_artprice_saved_page,
+)
 from .artist_research_registry import artist_liveart_url, artist_research_urls
 from .auction_email import (
     AuctionEmailConfigurationError,
@@ -1313,7 +1315,7 @@ def _uploaded_artprice_html(request) -> tuple[str, str]:
     return filename, html_text
 
 
-def _read_artprice_upload(upload) -> tuple[str, str, dict[str, bytes]]:
+def _read_artprice_upload(upload, companion_files=None) -> tuple[str, str, dict[str, bytes]]:
     source_filename = Path(str(upload.name or "")).name
     extension = Path(source_filename).suffix.casefold()
     images = {}
@@ -1340,6 +1342,11 @@ def _read_artprice_upload(upload) -> tuple[str, str, dict[str, bytes]]:
         raise _ArtpriceAnalysisRequestError(
             "The file does not contain Artprice preloaded or saved results data. Save the Artprice results page and try again."
         )
+    if companion_files:
+        try:
+            images = read_artprice_companion_images(source_filename, html_text, companion_files)
+        except ValueError as exc:
+            raise _ArtpriceAnalysisRequestError(str(exc)) from None
     return source_filename[-255:], html_text, images
 
 
@@ -1349,13 +1356,31 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
         raise _ArtpriceAnalysisRequestError("Choose saved Artprice HTML files to analyze.")
     if len(uploads) > MAX_ARTPRICE_SOURCES:
         raise _ArtpriceAnalysisRequestError("Save up to 10 Artprice HTML files per lot.")
-    if sum(upload.size for upload in uploads) > MAX_ARTPRICE_UPLOAD_BYTES:
+    image_files = request.FILES.getlist("artprice_companion_image")
+    if sum(upload.size for upload in uploads + image_files) > MAX_ARTPRICE_UPLOAD_BYTES:
         raise _ArtpriceAnalysisRequestError("Upload at most 25 MB of Artprice files at a time.", status=413)
+    paths = request.POST.getlist("artprice_companion_path")
+    if len(paths) != len(image_files) or len(set(paths)) != len(paths):
+        raise _ArtpriceAnalysisRequestError("Select the saved HTML page's matching _files folder.")
+    companion_upload = None
+    if paths:
+        folders = {path.partition("/")[0] for path in paths}
+        matching = [
+            upload for upload in uploads
+            if Path(upload.name).suffix.casefold() in {".html", ".htm"}
+            and folders == {Path(upload.name).stem + "_files"}
+        ]
+        if len(matching) != 1:
+            raise _ArtpriceAnalysisRequestError("Select the saved HTML page's matching _files folder.")
+        companion_upload = matching[0]
+    companion_files = dict(zip(paths, image_files))
     sources = []
     pending_images = {}
     expanded_html_bytes = 0
     for upload in uploads:
-        filename, html_text, images = _read_artprice_upload(upload)
+        filename, html_text, images = _read_artprice_upload(
+            upload, companion_files if upload is companion_upload else None,
+        )
         html_bytes = html_text.encode("utf-8")
         expanded_html_bytes += len(html_bytes)
         if expanded_html_bytes > MAX_ARTPRICE_UPLOAD_BYTES:
