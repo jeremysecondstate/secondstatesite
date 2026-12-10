@@ -1344,13 +1344,30 @@
       "source": "Invaluable",
       "date": "2026-12-27",
       "country_code": "IL",
+      "sale_urls": ["https://www.invaluable.com/catalog/WQPXVNGIFX"],
       "lots": {
         "208058797": {"lot_number": "145", "lot_url": "https://www.invaluable.com/auction-lot/1937-2026-145-c-e1b23372a1"},
-        "208058798": {"lot_number": "146", "lot_url": "https://www.invaluable.com/auction-lot/1937-2026-146-c-c2a14dc532"}
+        "208058798": {"lot_number": "146", "lot_url": "https://www.invaluable.com/auction-lot/1937-2026-146-c-c2a14dc532"},
+        "208058876": {"lot_number": "224", "lot_url": "https://www.invaluable.com/auction-lot/1904-1989-224-c-522821b0b3"},
+        "208058877": {"lot_number": "225", "lot_url": "https://www.invaluable.com/auction-lot/1887-1985-225-c-d1c614e62a"}
       },
       "evidence_url": "https://www.tiroche.co.il/auction/369-israeli-international-art-en/",
-      "evidence": "Tiroche's Israeli & International Art sale is in Herzliya, Israel on December 27 at 19:00 local (https://www.tiroche.co.il/en/), matching 17:00 UTC. Artnet shows Hockney's Henry at the Table and Table Flowable as upcoming at Tiroche (https://www.artnet.com/artists/david-hockney/untitled-no-516-from-a-bigger-book-art-edition-d-4).",
-      "verified_at": "2026-12-09"
+      "evidence": "Tiroche's Israeli & International Art sale is in Herzliya, Israel on December 27 at 19:00 local (https://www.tiroche.co.il/en/), matching 17:00 UTC. Artnet shows Hockney's Henry at the Table and Table Flowable as upcoming at Tiroche (https://www.artnet.com/artists/david-hockney/untitled-no-516-from-a-bigger-book-art-edition-d-4). The provider's pages for lots 224 and 225 identify catalog WQPXVNGIFX and the venue at 35 Havazelet Hasharon St., Herzeliya Pituah, Israel (https://www.auctionzip.com/auction-lot/lot_522821b0b3 and https://www.auctionzip.com/auction-lot/lot_d1c614e62a).",
+      "verified_at": "2026-12-10"
+    },
+    {
+      "auction_house": "South Shore Auctions",
+      "source": "Invaluable",
+      "date": "2027-01-01",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/RAFPFIRA9H"],
+      "lots": {
+        "208079316": {"lot_number": "13", "lot_url": "https://www.invaluable.com/auction-lot/leonard-baskin-american-1922-2006-lithograph-body-and-head-13-c-6b230d31ae"},
+        "208079617": {"lot_number": "279", "lot_url": "https://www.invaluable.com/auction-lot/james-rizzi-new-york-1950a-2011-3d-construction-junkyard-cats-1989-279-c-5c65a5ed6c"}
+      },
+      "evidence_url": "https://www.auctionzip.com/auction-catalog/new-years-day-estate-jewelry-auction_RAFPFIRA9H",
+      "evidence": "The provider lists the New Years Day Estate & Jewelry Auction on January 1, 2027 at 11 a.m. Eastern at 89 East Main St., Patchogue, New York. Baskin's Body and Head, lot 13, and Rizzi's Junkyard Cats, lot 279, each name this venue and link to catalog RAFPFIRA9H (https://www.auctionzip.com/auction-lot/lot_6b230d31ae and https://www.auctionzip.com/auction-lot/lot_5c65a5ed6c).",
+      "verified_at": "2026-12-10"
     },
     {
       "auction_house": "Embassy Auctions International",
