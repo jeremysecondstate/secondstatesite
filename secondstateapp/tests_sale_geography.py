@@ -28,6 +28,9 @@ class SaleGeographyTests(SimpleTestCase):
             "online, IT": "IT", "Berlin, DE": "DE",
             "Toronto, ON, CA": "CA", "New York": "US",
             "Stockholm": "SE", "Cologne": "DE", "Nantucket, MA": "US",
+            "515 Dover Road, Suite 100, Rockville, Maryland": "US",
+            "7232 N. Western Ave., Chicago, IL": "US",
+            "2 Mill Street, Suite 301, Cornwall, NY": "US",
         }
         for location, country in cases.items():
             with self.subTest(location=location):

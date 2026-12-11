@@ -9,9 +9,81 @@
       "evidence": "Millon's November 23, 2026 catalog lists Salle Millon Drouot at 3 rue Rossini, 75009 Paris. The matching Drouot listing for lot 17 gives the same street address and names France.",
       "lot_evidence_url": "https://drouot.com/en/l/35768128-vassily-kandinsky-1866-1944-xylographies-1907-1909-portfolio",
       "verified_at": "2026-11-23"
+    },
+    {
+      "location": "515 Dover Road, Suite 100, Rockville, Maryland",
+      "country_code": "US",
+      "evidence_url": "https://www.weschlers.com/auction/december-11-capital-collections/",
+      "evidence": "Weschler's December 11, 2026 Capital Collections auction page gives this Rockville, Maryland address, ZIP 20850, as the auction location.",
+      "verified_at": "2026-12-11"
+    },
+    {
+      "location": "7232 N. Western Ave., Chicago, IL",
+      "country_code": "US",
+      "evidence_url": "https://hibid.com/myt/auction/800992/december-19th--2026-live-and-online-auction--high-end-and-more-",
+      "evidence": "Direct Auction Galleries' December 19, 2026 HiBid catalog gives this Chicago, Illinois address, ZIP 60645, for the live auction and links the sale to Invaluable bidding.",
+      "verified_at": "2026-12-11"
+    },
+    {
+      "location": "2 Mill Street, Suite 301, Cornwall, NY",
+      "country_code": "US",
+      "evidence_url": "https://www.liveauctioneers.com/catalog/441092_new-year-s-extravaganza/",
+      "lot_evidence_url": "https://www.invaluable.com/catalog/J5AOHDF9GI",
+      "evidence": "Austin York's January 2, 2027 New Year's Extravaganza catalog on LiveAuctioneers locates the sale in Cornwall, New York, United States. The Invaluable catalog records the corresponding New York street address.",
+      "verified_at": "2026-12-11"
     }
   ],
   "sales": [
+    {
+      "auction_house": "Montgomery Auction",
+      "source": "Invaluable",
+      "date": "2026-12-13",
+      "country_code": "US",
+      "sale_urls": [
+        "https://www.invaluable.com/catalog/gxxx7ad34l"
+      ],
+      "lots": {
+        "208041100": {
+          "lot_number": "5072",
+          "lot_url": "https://www.invaluable.com/auction-lot/kura-clifton-karhu-1927-2007-woodblock-print-dated-1976-numbered-9-100-5072-c-1b044964fd"
+        }
+      },
+      "evidence_url": "https://www.invaluable.com/auction-lot/kura-clifton-karhu-1927-2007-woodblock-print-dated-1976-numbered-9-100-5072-c-1b044964fd",
+      "evidence": "The December 13, 2026 Montgomery Auction lot 5072 page gives the sale location as Columbia, Maryland, United States.",
+      "verified_at": "2026-12-11"
+    },
+    {
+      "auction_house": "Pasarel Ltd.",
+      "source": "Drouot",
+      "date": "2026-12-15",
+      "country_code": "IL",
+      "sale_urls": [
+        "https://drouot.com/en/v/189716"
+      ],
+      "evidence_url": "https://il.bidspirit.com/ui/catalog/auction/pasarel/84629?lang=en",
+      "location_evidence_url": "https://il.bidspirit.com/portal/",
+      "evidence": "Bidspirit names Netanya for Pasarel Auction 100 on December 15, 2026. The catalog matches Drouot sale 189716 by auctioneer, date, lot numbers and works, including the Calder lithograph at lot 110 and Warhol lithograph at lot 112.",
+      "verified_at": "2026-12-11"
+    },
+    {
+      "auction_house": "South Shore Auctions",
+      "source": "Invaluable",
+      "date": "2027-01-01",
+      "country_code": "US",
+      "lots": {
+        "208079317": {
+          "lot_number": "14",
+          "lot_url": "https://www.invaluable.com/auction-lot/leonard-baskin-american-1922-2006-numbered-lithograph-icarus-14-c-2f61fbe6ab"
+        },
+        "208079338": {
+          "lot_number": "34",
+          "lot_url": "https://www.invaluable.com/auction-lot/signed-robert-indiana-american-1928-2018-colored-pencil-rubbing-hug-with-blind-stamp-34-c-4505752624"
+        }
+      },
+      "evidence_url": "https://www.liveauctioneers.com/catalog/440328_new-years-day-estate-and-jewelry-auction/",
+      "evidence": "Both Invaluable lot pages and the January 1, 2027 New Years Day Estate & Jewelry Auction catalog give Patchogue, New York, United States as the sale location.",
+      "verified_at": "2026-12-11"
+    },
     {
       "auction_house": "Bonhams",
       "source": "Invaluable",
