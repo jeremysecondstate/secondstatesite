@@ -3936,7 +3936,7 @@
       }
       root.appendChild(savedBoard);
     });
-    if (!boards.length && window.ResearchQueue) {
+    if (window.ResearchQueue) {
       root.appendChild(window.ResearchQueue.createSelection(lot, {
         csrfToken,
         onSelectionSaved(selected) {

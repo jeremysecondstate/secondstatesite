@@ -128,6 +128,36 @@ test("queue selections refresh Bid Boards counts and return focus to the tab whe
   assert.equal(source.research_queue_selected, false);
 });
 
+test("queue selections stay usable across views when a saved board keeps the lot in Bid Boards", async () => {
+  const source = lot(20, {saved_bid_board: board("100")}), context = page(source);
+  context.galleryFilter = "bidboards";
+  context.window.fetch = async (url, {method, body}) => {
+    const {selected} = JSON.parse(body);
+    context.requests.push([url, method, selected]);
+    return {ok: true, json: async () => ({ok: true, selected})};
+  };
+  const card = context.run("galleryCard(source, 0)"); context.galleryGrid.append(card);
+  context.run("renderSidebarLots([source])");
+  const [catalogControl] = selections(card), [sidebarControl] = selections(context.list);
+  const catalogCheckbox = catalogControl.querySelector("input"), sidebarCheckbox = sidebarControl.querySelector("input");
+  assert.equal(catalogControl.dataset.researchQueueLotId, "20");
+  assert.equal(sidebarControl.dataset.researchQueueLotId, "20");
+
+  catalogCheckbox.checked = true;
+  await catalogCheckbox.events.change();
+  assert.equal(sidebarCheckbox.checked, true);
+  assert.equal(source.research_queue_selected, true);
+
+  sidebarCheckbox.checked = false;
+  await sidebarCheckbox.events.change();
+  assert.equal(catalogCheckbox.checked, false);
+  assert.equal(source.research_queue_selected, false);
+  assert.equal(summaries(card).length, 1);
+  assert.equal(context.galleryGrid.contains(card), true);
+  assert.equal(context.cardRefreshes, 0);
+  assert.deepEqual(context.requests, [["/queue/20", "POST", true], ["/queue/20", "POST", false]]);
+});
+
 test("saving a retained listing's selection updates its canonical catalog membership", async () => {
   const child = lot(11);
   const canonical = lot(20, {retained_saved_work: [child]});
@@ -229,6 +259,7 @@ test("retained board and research links follow the current owner after switching
     const expectedScope = view.startsWith("oliver") ? "oliver" : scope;
     assertResearchDestination(root.querySelector(".lot-board-provenance"), 11, expectedScope);
     assertResearchDestination(root.querySelector(".lot-retained-link"), 12, expectedScope);
+    assert.deepEqual(selections(root).map(control => control.dataset.researchQueueLotId), ["20"]);
   }
   assert.equal(JSON.stringify(source), before, "navigation must not change saved records");
 });
@@ -248,6 +279,7 @@ test("Random Lots cards use the saved owner's dossier, Email Tray and retained b
   p.galleryCatalog.append(card);
   assert.equal(card.dataset.randomLotId, "21");
   assert.equal(card.dataset.galleryLotId, "21");
+  assert.deepEqual(selections(card).map(control => control.dataset.researchQueueLotId), ["21"]);
   for (const selector of [".day-gallery-open", ".day-gallery-quick-look", ".lot-board-provenance"]) {
     const destination = new URL(card.querySelector(selector).href);
     assert.equal(destination.searchParams.get("artists"), "all");
@@ -340,7 +372,7 @@ test("Home and End on the current lot preserve the focused control and the rende
 });
 
 for (const surface of ["catalog", "sidebar", "browser", "archive"]) {
-  test(`${surface} uses the shared saved-board controls and suppresses research selection`, () => {
+  test(`${surface} shows retained board controls and one research checkbox for the displayed lot`, () => {
     const retained = lot(11, {saved_bid_board: board("200"), source: "Invaluable"});
     const source = lot(20, {retained_saved_work: [retained], research_queue_selected: true});
     const original = JSON.stringify(source), context = page(source);
@@ -351,7 +383,8 @@ for (const surface of ["catalog", "sidebar", "browser", "archive"]) {
     if (surface === "archive") { context.run("renderResearchWorkspace()"); root = context.researchLotCard; }
     assert.equal(summaries(root).length, 1);
     assert.equal(summaries(root)[0].dataset.savedBidBoardLotId, "11");
-    assert.equal(selections(root).length, 0);
+    assert.deepEqual(selections(root).map(control => control.dataset.researchQueueLotId), ["20"]);
+    assert.equal(selections(root)[0].querySelector("input").checked, true);
     assert.equal(root.querySelector(".lot-board-provenance").href, retained.research_url);
     assert.equal(JSON.stringify(source), original);
     context.emit(retained, null);
@@ -362,28 +395,35 @@ for (const surface of ["catalog", "sidebar", "browser", "archive"]) {
   });
 }
 
-test("research selection returns only after the last direct or retained board is deleted", () => {
+test("research selection stays checked as direct and retained boards are deleted", () => {
   const child = lot(11, {saved_bid_board: board("0")});
   const source = lot(20, {saved_bid_board: board(null), retained_saved_work: [child], research_queue_selected: true});
   const context = page(source), root = new Element(); context.mount(root);
   assert.equal(summaries(root).length, 2);
+  assert.equal(selections(root).length, 1);
+  assert.equal(selections(root)[0].querySelector("input").checked, true);
   context.emit(source, null);
   assert.equal(summaries(root).length, 1);
-  assert.equal(selections(root).length, 0);
+  assert.equal(selections(root).length, 1);
+  assert.equal(selections(root)[0].querySelector("input").checked, true);
   context.emit(child, null);
+  assert.equal(summaries(root).length, 0);
   assert.equal(selections(root).length, 1);
   assert.equal(selections(root)[0].querySelector("input").checked, true);
   assert.equal(child.research_queue_selected, false);
 });
 
-test("new board hides selection, preference updates keep controls, deletion restores keyboard focus", () => {
+test("saving and updating a board keep the selection available, and deletion restores keyboard focus", () => {
   const source = lot(20), context = page(source), root = new Element(); context.mount(root);
   assert.equal(selections(root).length, 1);
   context.emit(source, board("100"));
-  assert.equal(selections(root).length, 0);
+  assert.equal(selections(root).length, 1);
+  const checkbox = selections(root)[0].querySelector("input");
+  assert.equal(checkbox.checked, false);
   const saved = summaries(root)[0];
   context.emit(source, {...source.saved_bid_board, include_in_email: true});
   assert.equal(summaries(root)[0], saved, "email preferences must not discard focused controls");
+  assert.equal(selections(root)[0].querySelector("input"), checkbox);
   saved.querySelector("button").focus();
   context.emit(source, null);
   const input = selections(root)[0].querySelector("input");
@@ -439,7 +479,7 @@ test("filtered deletion restores focus inside a card that retains another saved 
   context.refreshCards = () => context.galleryGrid.replaceChildren(context.run("galleryCard(source, 0)"));
   context.emit(source, null, origin);
   assert.equal(context.document.activeElement, summaries(context.galleryGrid)[0].querySelector("button"));
-  assert.equal(selections(context.galleryGrid).length, 0);
+  assert.deepEqual(selections(context.galleryGrid).map(control => control.dataset.researchQueueLotId), ["20"]);
 });
 
 test("retained research uses canonical board ownership and updates its independent payload", () => {
@@ -447,18 +487,20 @@ test("retained research uses canonical board ownership and updates its independe
   const canonical = lot(20, {retained_saved_work: [child]});
   const retained = {...child, retained_listing: {canonical_id: 20, canonical_url: "/current", source: "Invaluable"}};
   const context = page(canonical, retained); context.run("renderResearchWorkspace()");
-  assert.equal(selections(context.researchLotCard).length, 0);
+  assert.deepEqual(selections(context.researchLotCard).map(control => control.dataset.researchQueueLotId), ["11"]);
+  assert.equal(selections(context.researchLotCard)[0].querySelector("input").checked, true);
   context.emit(child, null);
   assert.equal(retained.saved_bid_board, null);
   assert.equal(selections(context.researchLotCard)[0].querySelector("input").checked, true);
 });
 
-test("retained source controls respect a board saved on its current canonical listing", () => {
+test("retained source selection remains independent of a board on the canonical listing", () => {
   const child = lot(11, {research_queue_selected: true});
   const canonical = lot(20, {saved_bid_board: board("200"), retained_saved_work: [child]});
   const retained = {...child, retained_listing: {canonical_id: 20}};
   const context = page(canonical, retained), root = new Element(); context.mount(root, retained);
-  assert.equal(selections(root).length, 0);
+  assert.deepEqual(selections(root).map(control => control.dataset.researchQueueLotId), ["11"]);
+  assert.equal(selections(root)[0].querySelector("input").checked, true);
   assert.equal(summaries(root)[0].dataset.savedBidBoardLotId, "20");
   context.emit(canonical, null);
   assert.equal(selections(root)[0].querySelector("input").checked, true);

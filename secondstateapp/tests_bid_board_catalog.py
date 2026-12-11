@@ -39,7 +39,7 @@ class SavedBidBoardCatalogTests(TestCase):
 
     def create_lot(self, source_id, *, month=10):
         return AuctionWatchLot.objects.create(
-            source="test", source_lot_id=source_id, artist="Artist", title="Print",
+            source="test", source_lot_id=source_id, artist="John Steuart Curry", title="Print",
             currency="USD", current_bid="1000", bid_count=1,
             event_at=datetime(2026, month, 15, 15, tzinfo=datetime_timezone.utc),
         )
@@ -456,6 +456,7 @@ class SavedBidBoardCatalogTests(TestCase):
         day_data = response.context["calendar_data"][f"2026-{month:02d}-15"]
         self.assertEqual(len(day_data), 3)
         for item in day_data:
+            self.assertEqual(item["research_queue_update_url"], reverse("research_queue_selection", args=[item["id"]]))
             if item["id"] == no_board.pk:
                 self.assertIsNone(item["saved_bid_board"])
             else:
