@@ -1390,12 +1390,12 @@ class AuctionArtpriceAnalysisViewTests(TestCase):
             content_type="text/html",
         )
 
-        with patch("secondstateapp.calendar_views.analyze_artprice_html") as analyze:
+        with patch("secondstateapp.calendar_views.artprice_html_comparables") as parse:
             response = self.analyze(upload=upload)
 
         self.assertEqual(response.status_code, 413)
         self.assertIn("5 MB", response.json()["error"])
-        analyze.assert_not_called()
+        parse.assert_not_called()
         self.assertFalse(AuctionMaxBidAnalysis.objects.exists())
 
     def test_upload_helper_bounds_reads_and_sanitizes_the_filename(self):

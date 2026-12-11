@@ -42,7 +42,7 @@ from catalogapp.bookmark_watchlist import DEFAULT_ALLOWED_DOMAINS
 from .artprice_image_store import saved_artprice_image_url, store_saved_artprice_image
 from .artprice_max_bid import (
     ArtpriceAnalysisError, _artprice_image_url, _artprice_lot_url,
-    analyze_artprice_comparables, analyze_artprice_html, artprice_sale_identity,
+    analyze_artprice_comparables, artprice_html_comparables, artprice_sale_identity,
     is_saved_artprice_image_url, merge_artprice_sources,
 )
 from .artprice_research_links import artprice_research_links
@@ -1388,10 +1388,10 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
         if expanded_html_bytes > MAX_ARTPRICE_UPLOAD_BYTES:
             raise _ArtpriceAnalysisRequestError("Upload at most 25 MB of Artprice HTML at a time.", status=413)
         try:
-            result = analyze_artprice_html(html_text, inbound_shipping=0, target_profit=0)
+            currency, comparables = artprice_html_comparables(html_text)
         except ArtpriceAnalysisError as exc:
             raise _ArtpriceAnalysisRequestError(f"{filename}: {exc}") from None
-        for comparable in result["comparables"]:
+        for comparable in comparables:
             content = images.get(comparable.get("provider_id"))
             if content is not None:
                 url = saved_artprice_image_url(content)
@@ -1402,8 +1402,8 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
         sources.append({
             "id": hashlib.sha256(html_bytes).hexdigest(),
             "filename": filename,
-            "currency": result["currency"],
-            "comparables": result["comparables"],
+            "currency": currency,
+            "comparables": comparables,
             "uploaded_at": timezone.now().isoformat(),
         })
     return sources, pending_images
@@ -1812,10 +1812,8 @@ def _lot_resale_scenarios(
     )
 
 
-def _refresh_saved_resale_from_artprice(
-    lot: AuctionWatchLot, *, allow_unestimable: bool = False,
-) -> LiveArtResaleAnalysis | None:
-    """Persist source-aware bids whenever the saved Artprice history changes."""
+def _refresh_saved_resale_from_artprice(lot: AuctionWatchLot) -> LiveArtResaleAnalysis | None:
+    """Refresh the saved evidence and record any unavailable estimate."""
 
     saved = LiveArtResaleAnalysis.objects.filter(lot=lot).first()
     if saved is None:
@@ -1828,7 +1826,7 @@ def _refresh_saved_resale_from_artprice(
     )
     candidates = _candidates_with_selection(candidates, selected_ids)
     assumptions, scenarios, source_summary = _lot_resale_scenarios(
-        lot, candidates, selected_ids, saved.assumptions, allow_unestimable=allow_unestimable,
+        lot, candidates, selected_ids, saved.assumptions, allow_unestimable=True,
     )
     if (
         saved.candidates != candidates or saved.selected_ids != selected_ids
@@ -1888,7 +1886,8 @@ def auction_lot_artprice_analysis(request, lot_id: int):
                     _refresh_artprice_images_only(lot, analysis, sources)
                 else:
                     result = analyze_artprice_comparables(
-                        merge_artprice_sources(sources), currency="USD", **_analysis_options(request.POST),
+                        merge_artprice_sources(sources), currency="USD",
+                        allow_no_bid=True, **_analysis_options(request.POST),
                     )
                     analysis = _replace_artprice_analysis(
                         lot,
@@ -1923,6 +1922,7 @@ def auction_lot_artprice_analysis(request, lot_id: int):
                 result = analyze_artprice_comparables(
                     merge_artprice_sources(sources),
                     currency=existing.currency,
+                    allow_no_bid=True,
                     **_analysis_options(request.POST),
                 )
                 analysis = _replace_artprice_analysis(
@@ -1998,7 +1998,7 @@ def _liveart_search_context(research: dict) -> dict:
 
 
 def _liveart_analysis_json(analysis: LiveArtResaleAnalysis) -> dict:
-    analysis = _refresh_saved_resale_from_artprice(analysis.lot, allow_unestimable=True) or analysis
+    analysis = _refresh_saved_resale_from_artprice(analysis.lot) or analysis
     return {
         "provider": "Resale",
         "saved": True,

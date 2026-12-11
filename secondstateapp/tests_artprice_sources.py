@@ -403,3 +403,80 @@ class MultipleArtpriceSourceTests(TestCase):
         self.assertEqual(analysis["assumptions"]["inbound_shipping"], "500.00")
         self.assertTrue(analysis["no_positive_bid"])
         self.assertEqual(analysis["bid_rows"], [])
+
+    def test_upload_at_exact_profit_threshold_saves_comps_and_allows_selection(self):
+        response = self.add(artprice_upload("low-sales.html", lots=[
+            self.sale(101, 275), self.sale(102, 325),
+        ]))
+        self.assertEqual(response.status_code, 200)
+        analysis = response.json()["analysis"]
+        self.assertEqual(analysis["expected_resale_hammer"], "300.00")
+        self.assertEqual(analysis["net_resale_proceeds"], "300.00")
+        self.assertEqual(analysis["sources"][0]["sold_records_count"], 2)
+        self.assertTrue(analysis["no_positive_bid"])
+        self.assertEqual(analysis["bid_rows"], [])
+        self.assertEqual(self.client.get(self.url).json()["analysis"], analysis)
+
+        preview = self.preview()
+        self.assertEqual(set(preview["selected_ids"]), {"artprice:101", "artprice:102"})
+        self.assertFalse(preview["no_credible_comps"])
+        typical = next(scenario for scenario in preview["scenarios"] if scenario["name"] == "typical")
+        self.assertEqual(typical["bid_rows"][0]["break_even_max_bid"], "81.30")
+        self.assertIsNone(typical["bid_rows"][0]["target_profit_max_bid"])
+
+        cleared = self.save_selection([])
+        self.assertEqual(cleared.status_code, 200)
+        self.assertEqual(self.preview()["selected_ids"], [])
+        self.assertEqual(len(self.preview()["candidates"]), 2)
+        selected = self.save_selection(["artprice:102"])
+        self.assertEqual(selected.status_code, 200)
+        preview = self.preview()
+        self.assertEqual(preview["selected_ids"], ["artprice:102"])
+        typical = next(scenario for scenario in preview["scenarios"] if scenario["name"] == "typical")
+        self.assertEqual(typical["bid_rows"][0]["target_profit_max_bid"], "20.33")
+
+    def test_valid_zero_hammer_persists_and_recalculation_can_recover_bid_rows(self):
+        response = self.client.post(self.url, {
+            "action": "analyze", "artprice_html": artprice_upload("zero.html", lots=[self.sale(101, 0)]),
+        })
+        self.assertEqual(response.status_code, 200)
+        analysis = response.json()["analysis"]
+        self.assertEqual(analysis["comparables"][0]["hammer_price"], "0.00")
+        self.assertTrue(analysis["no_positive_bid"])
+        preview = self.preview()
+        self.assertEqual(len(preview["candidates"]), 1)
+        self.assertFalse(preview["candidates"][0]["selectable"])
+
+        recalculated = self.client.post(self.url, {
+            "action": "recalculate", "outbound_shipping": "25", "target_profit": "0",
+        })
+        self.assertEqual(recalculated.status_code, 200)
+        updated = recalculated.json()["analysis"]
+        self.assertEqual(updated["net_resale_proceeds"], "-25.00")
+        self.assertTrue(updated["no_positive_bid"])
+        self.assertEqual(updated["bid_rows"], [])
+        self.assertEqual(updated["source_ledger"], analysis["source_ledger"])
+
+        recovered = self.client.post(self.url, {
+            "action": "recalculate", "method": "manual", "manual_resale_value": "500",
+        })
+        self.assertEqual(recovered.status_code, 200)
+        updated = recovered.json()["analysis"]
+        self.assertFalse(updated["no_positive_bid"])
+        self.assertEqual(updated["bid_rows"][0]["max_bid"], "162.60")
+        self.assertEqual(updated["source_ledger"], analysis["source_ledger"])
+
+    def test_upload_refresh_saves_evidence_when_combined_estimate_exceeds_range(self):
+        self.assertEqual(self.add(artprice_upload("first.html", lots=[self.sale(101, 1000)])).status_code, 200)
+        self.assertEqual(self.save_selection(["artprice:101"]).status_code, 200)
+        added = self.add(artprice_upload("higher.html", lots=[self.sale(102, 990_000_000_000)]))
+        self.assertEqual(added.status_code, 200)
+        self.assertEqual(added.json()["analysis"]["sold_records_count"], 2)
+
+        saved = LiveArtResaleAnalysis.objects.get(lot=self.lot)
+        self.assertEqual(set(saved.selected_ids), {"artprice:101", "artprice:102"})
+        self.assertEqual(saved.scenarios, [])
+        self.assertIn("exceeds the supported range", saved.source_summary["calculation_error"])
+        self.assertEqual(self.save_selection(["artprice:101"]).status_code, 200)
+        self.assertEqual(len(self.preview()["scenarios"]), 3)
+        self.assertEqual(len(self.preview()["candidates"]), 2)

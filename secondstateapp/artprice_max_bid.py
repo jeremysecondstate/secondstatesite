@@ -566,14 +566,17 @@ def _normalize_results(lots: Iterable[Mapping[str, Any]], *, saved_comparables: 
     return sorted(results, key=_sale_date_key, reverse=True)
 
 
-def parse_auction_results(html_text: str) -> list[AuctionResult]:
-    """Extract normalized, deduplicated sold results from saved HTML text."""
-
-    state = extract_preloaded_state(html_text)
+def _normalize_page_results(html_text: str, state: Mapping[str, Any]) -> list[AuctionResult]:
     if PRELOADED_STATE_MARKER not in html_text:
         active_ids = _react_page_data(html_text)[1]
         return _normalize_results(_react_lot_dicts(state, active_ids))
     return _normalize_results(find_lot_dicts(state))
+
+
+def parse_auction_results(html_text: str) -> list[AuctionResult]:
+    """Extract normalized, deduplicated sold results from saved HTML text."""
+
+    return _normalize_page_results(html_text, extract_preloaded_state(html_text))
 
 
 def _coerce_decimal(
@@ -708,6 +711,8 @@ def calculate_bid_rows(
     seller_commission_pct: Decimal | int | float | str,
     outbound_shipping: Decimal | int | float | str,
     other_resale_costs: Decimal | int | float | str,
+    *,
+    allow_no_bid: bool = False,
 ) -> tuple[Decimal, list[dict[str, Decimal | int]]]:
     """Calculate net proceeds and inclusive integer premium rows."""
 
@@ -749,6 +754,8 @@ def calculate_bid_rows(
         )
         available = net_resale_proceeds - profit - shipping
         if available <= 0:
+            if allow_no_bid:
+                return net_resale_proceeds, []
             raise ArtpriceAnalysisError(
                 "No positive bid is possible with these assumptions. Increase "
                 "the expected resale value or reduce costs or the profit target."
@@ -982,24 +989,17 @@ def _build_analysis(
         manual_value=manual,
         recent_count=normalized_recent_count,
     )
-    try:
-        net_resale_proceeds, rows = calculate_bid_rows(
-            expected_resale_hammer=expected,
-            premium_min=minimum,
-            premium_max=maximum,
-            inbound_shipping=shipping,
-            target_profit=profit,
-            seller_commission_pct=commission,
-            outbound_shipping=outbound,
-            other_resale_costs=other_costs,
-        )
-    except ArtpriceAnalysisError as exc:
-        if not allow_no_bid or not str(exc).startswith("No positive bid"):
-            raise
-        with localcontext() as context:
-            context.prec = 50
-            net_resale_proceeds = expected * (Decimal("1") - commission / Decimal("100")) - outbound - other_costs
-        rows = []
+    net_resale_proceeds, rows = calculate_bid_rows(
+        expected_resale_hammer=expected,
+        premium_min=minimum,
+        premium_max=maximum,
+        inbound_shipping=shipping,
+        target_profit=profit,
+        seller_commission_pct=commission,
+        outbound_shipping=outbound,
+        other_resale_costs=other_costs,
+        allow_no_bid=allow_no_bid,
+    )
 
     return {
         "currency": normalized_currency,
@@ -1037,6 +1037,31 @@ def _build_analysis(
     }
 
 
+def _analysis_results_from_html(html_text: str) -> tuple[str | None, list[AuctionResult]]:
+    state = extract_preloaded_state(html_text)
+    is_react_page = PRELOADED_STATE_MARKER not in html_text
+    if is_react_page:
+        preferences = state.get("preferences")
+        currency = (
+            _currency_value(preferences.get("currency"))
+            if isinstance(preferences, Mapping) else None
+        )
+    else:
+        currency = _extract_currency(state)
+    if is_react_page and currency is None:
+        raise ArtpriceAnalysisError(
+            "The saved Artprice page does not specify a currency. Save the results page with Artprice set to USD."
+        )
+    return currency, _normalize_page_results(html_text, state)
+
+
+def artprice_html_comparables(html_text: str) -> tuple[str, list[dict[str, Any]]]:
+    """Read normalized USD sold evidence without calculating a bid."""
+
+    currency, results = _analysis_results_from_html(html_text)
+    return _require_usd(currency), [_result_to_json(result) for result in results]
+
+
 def analyze_artprice_html(
     html_text: str,
     *,
@@ -1053,25 +1078,7 @@ def analyze_artprice_html(
 ) -> dict[str, Any]:
     """Analyze sold comparables embedded in a saved Artprice HTML page."""
 
-    state = extract_preloaded_state(html_text)
-    is_react_page = PRELOADED_STATE_MARKER not in html_text
-    if is_react_page:
-        preferences = state.get("preferences")
-        currency = (
-            _currency_value(preferences.get("currency"))
-            if isinstance(preferences, Mapping) else None
-        )
-    else:
-        currency = _extract_currency(state)
-    if is_react_page and currency is None:
-        raise ArtpriceAnalysisError(
-            "The saved Artprice page does not specify a currency. Save the results page with Artprice set to USD."
-        )
-    if is_react_page:
-        active_ids = _react_page_data(html_text)[1]
-        results = _normalize_results(_react_lot_dicts(state, active_ids))
-    else:
-        results = _normalize_results(find_lot_dicts(state))
+    currency, results = _analysis_results_from_html(html_text)
     return _build_analysis(
         results,
         currency=currency,
@@ -1130,6 +1137,7 @@ __all__ = [
     "SUPPORTED_METHODS",
     "analyze_artprice_comparables",
     "analyze_artprice_html",
+    "artprice_html_comparables",
     "_artprice_image_url",
     "calculate_bid_rows",
     "choose_resale_value",

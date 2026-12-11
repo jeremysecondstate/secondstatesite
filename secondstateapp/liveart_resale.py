@@ -794,19 +794,8 @@ def _rows(resale: Decimal, assumptions: dict[str, Any]) -> tuple[str, list[dict[
         "outbound_shipping": assumptions["outbound_shipping"],
         "other_resale_costs": assumptions["other_resale_costs"],
     }
-    net = resale * (Decimal("1") - Decimal(assumptions["seller_commission_pct"]) / 100) - Decimal(assumptions["outbound_shipping"]) - Decimal(assumptions["other_resale_costs"])
-    try:
-        _, break_even = calculate_bid_rows(**common, target_profit=0)
-    except ArtpriceAnalysisError as exc:
-        if "No positive bid" not in str(exc):
-            raise
-        break_even = []
-    try:
-        _, target = calculate_bid_rows(**common, target_profit=assumptions["target_profit"])
-    except ArtpriceAnalysisError as exc:
-        if "No positive bid" not in str(exc):
-            raise
-        target = []
+    net, break_even = calculate_bid_rows(**common, target_profit=0, allow_no_bid=True)
+    _, target = calculate_bid_rows(**common, target_profit=assumptions["target_profit"], allow_no_bid=True)
     by_break_even = {row["premium_pct"]: row for row in break_even}
     by_target = {row["premium_pct"]: row for row in target}
     rows = [

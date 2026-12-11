@@ -3038,10 +3038,13 @@
       return cell;
     };
 
+    const noArtpriceBidNote = (analysis) => `With these costs and the target profit, the maximum hammer bid is ${formatAnalysisMoney(0, analysis.currency || "USD")}. You can review and select comparable sales in the Workbench.`;
+
     const renderSourceLedger = (analysis) => {
       const records = Array.isArray(analysis.comparables) ? analysis.comparables : [];
       const sources = Array.isArray(analysis.source_ledger) ? analysis.source_ledger : Array.isArray(analysis.sources) ? analysis.sources : [];
       appendText(results, "p", "archive-ledger-note", `${sources.length} saved file${sources.length === 1 ? "" : "s"} · ${records.length} unique sold record${records.length === 1 ? "" : "s"} · ${analysis.duplicate_records_count || 0} overlapping records counted once. A shared sale is visible under each contributing file.`);
+      if (analysis.no_positive_bid) appendText(results, "p", "archive-ledger-note", noArtpriceBidNote(analysis));
       sources.forEach((source, index) => {
         const group = document.createElement("details");
         group.className = "archive-source-file";
@@ -3226,7 +3229,7 @@
       bidTableWrap.appendChild(bidTable);
       if (analysis.no_positive_bid) {
         bidTableWrap.replaceChildren();
-        appendText(bidTableWrap, "p", "artprice-analysis-disclaimer", "The remaining sales do not support a positive hammer bid after the saved costs and target profit. Review the assumptions or add more relevant sales.");
+        appendText(bidTableWrap, "p", "artprice-analysis-disclaimer", noArtpriceBidNote(analysis));
       }
 
       const comparables = Array.isArray(analysis.comparables) ? analysis.comparables : [];

@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .bid_board import BidBoardError, BidLadder, build_board, cash_flow, ceiling, detail_for, normalize_assumptions
-from .models import AuctionBidBoardAnalysis, AuctionWatchLot, LiveArtResaleAnalysis
+from .models import AuctionBidBoardAnalysis, AuctionMaxBidAnalysis, AuctionWatchLot, LiveArtResaleAnalysis
 
 
 class BidBoardCalculationTests(SimpleTestCase):
@@ -402,6 +402,50 @@ class BidBoardAPITests(TestCase):
         self.assertEqual(loaded["selected_ids"], [])
         self.assertEqual(loaded["source_summary"]["combined_comp_count"], 0)
         self.assertTrue(loaded["evidence_changed_since_save"])
+
+    def test_artprice_with_no_positive_bid_supports_workbench_and_board_selections(self):
+        source = AuctionMaxBidAnalysis.objects.create(
+            lot=self.lot, source_filename="legacy.html", currency="USD", resale_method="median",
+            expected_resale_hammer="150.00", net_resale_proceeds="150.00", inbound_shipping="200.00",
+            target_profit="100.00", seller_commission_pct="0.00", outbound_shipping="0.00",
+            other_resale_costs="0.00", premium_min=23, premium_max=35, sold_records_count=2,
+            comparables=[
+                {"provider_id": "22", "lot_number": "22", "hammer_price": "100.00"},
+                {"provider_id": "23", "lot_number": "23", "hammer_price": "200.00"},
+            ],
+            bid_rows=[],
+        )
+        workbench_url = reverse("auction_lot_liveart_analysis", args=(self.lot.pk,))
+        workbench = self.client.get(workbench_url).json()["analysis"]
+        self.assertEqual(workbench["selected_ids"], ["artprice:22", "artprice:23"])
+        self.assertTrue(all(candidate["selectable"] for candidate in workbench["candidates"]))
+
+        opened = self.client.get(self.url).json()["analysis"]
+        self.assertEqual(opened["selected_ids"], workbench["selected_ids"])
+        self.assertEqual(opened["cases"][1]["resale_hammer"], "150.00")
+        self.assertIsNone(opened["shortlist"][1]["bid"])
+        self.assertTrue(opened["rows"])
+        self.assertFalse(opened["detail"]["qualifies"])
+
+        cleared = self.client.post(
+            workbench_url, json.dumps({"action": "save", "selected_ids": []}), content_type="application/json",
+        )
+        self.assertEqual(cleared.status_code, 200, cleared.content)
+        self.assertEqual(cleared.json()["analysis"]["selected_ids"], [])
+        self.assertEqual(len(cleared.json()["analysis"]["candidates"]), 2)
+        self.assertEqual(self.client.get(self.url).json()["analysis"]["selected_ids"], [])
+
+        selected = self.post(action="save", selected_ids=["artprice:23"])
+        self.assertEqual(selected.status_code, 200, selected.content)
+        self.assertEqual(selected.json()["analysis"]["cases"][1]["resale_hammer"], "200.00")
+        self.assertFalse(selected.json()["saved_board"]["qualifies"])
+        self.assertIsNone(selected.json()["saved_board"]["qualifying_bid"])
+        reopened = self.client.get(workbench_url).json()["analysis"]
+        self.assertEqual(reopened["selected_ids"], ["artprice:23"])
+        self.assertEqual(len(reopened["candidates"]), 2)
+        source.refresh_from_db()
+        self.assertEqual(source.sold_records_count, 2)
+        self.assertEqual(source.bid_rows, [])
 
     def test_forged_comp_values_and_stale_session_rejected(self):
         self.save_research()
