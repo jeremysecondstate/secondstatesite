@@ -510,7 +510,7 @@
 <script src="{% static 'secondstateapp/archive_bid_board.js' %}?v=archive-fx-evidence-20261028"></script>
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=bid-research-20261118"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
-<script src="{% static 'secondstateapp/calendar_artists.js' %}?v=timed-catalogs-20261121"></script>
+<script src="{% static 'secondstateapp/calendar_artists.js' %}?v=published-pace-20261211"></script>
 <script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=random-lots-artist-search-20261128"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sale-images-20261118"></script>
 <script src="{% static 'secondstateapp/liveart_manual_entry.js' %}?v=archive-fx-modes-20261028"></script>
@@ -4028,7 +4028,7 @@
     arrivalLabel.textContent = `${window.CalendarArtists.arrivalLabel(arrivalDetails?.kind)}: ${arrival === "Unavailable" || publishedClosing ? arrival : `≈ ${arrival}`}${publishedArrival ? ` · lots ${arrivalDetails.firstLot}–${arrivalDetails.lastLot}` : ""}`;
     if (publishedClosing) arrivalLabel.title = "Published lot closing time. The source is linked on this card.";
     if (arrivalDetails?.kind === "published_pace") arrivalLabel.title = `Estimated from the published session start at approximately ${arrivalDetails.lotsPerHour} lots per hour, beginning with lot ${arrivalDetails.firstLot}. Actual pace varies.`;
-    if (arrivalDetails?.kind === "published_pace_range") arrivalLabel.title = `Estimated from the catalog order and the house's Friday Gallery pace of ${arrivalDetails.paceLabel}, beginning with lot ${arrivalDetails.firstLot}. Actual pace varies.`;
+    if (arrivalDetails?.kind === "published_pace_range") arrivalLabel.title = `Estimated from the catalog order and the house's published pace of ${arrivalDetails.paceLabel}, beginning with lot ${arrivalDetails.firstLot}. Actual pace varies.`;
     if (arrivalDetails?.kind === "session_estimate") arrivalLabel.title = `Published session start, plus one minute per lot from lot ${arrivalDetails.firstLot}. Actual pace varies.`;
     caption.appendChild(arrivalLabel);
     appendCurrencyPrice(caption, lot, "estimate", "day-gallery-estimate");
@@ -4162,7 +4162,7 @@
         : artist.arrivalKind === "published_pace"
         ? `Estimated from the published sale start and ${artist.arrivalLotsPerHour} lots per hour, beginning with lot ${artist.arrivalFirstLot}. Actual pace varies; the source is linked on each lot card.`
         : artist.arrivalKind === "published_pace_range"
-        ? `Estimated from the catalog order and the house's Friday Gallery pace of ${artist.arrivalPaceLabel}, beginning with lot ${artist.arrivalFirstLot}. The source is linked on each lot card.`
+        ? `Estimated from the catalog order and the house's published pace of ${artist.arrivalPaceLabel}, beginning with lot ${artist.arrivalFirstLot}. Actual pace varies; the source is linked on each lot card.`
         : artist.arrivalKind === "session_estimate"
         ? `Estimated from the published session start, assuming one minute per lot from lot ${artist.arrivalFirstLot}. Actual pace varies; the house timetable is linked on each lot card.`
         : `Assumes the listed auction time is the start, plus ${artist.arrivalMinutes} minutes after subtracting the known starting number.`;

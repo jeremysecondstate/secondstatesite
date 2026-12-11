@@ -631,6 +631,52 @@ test("Clars 4180 uses catalog order and the Friday pace range in cards, artist s
   assert.equal(CalendarArtists.estimateLotArrival({...lot, arrival_estimate: {...estimate, preceding_lots: -1}}), null);
 });
 
+const milleaPace = (number) => ({
+  kind: "published_pace_range", session_start_at: "2026-12-11T15:00:00+00:00",
+  first_lot: 3001, last_lot: 3306, preceding_lots: number - 3001,
+  min_lots_per_hour: 60, max_lots_per_hour: 70, source_url: "https://www.milleabros.com/faq/",
+});
+
+test("Millea SELECT estimates rounded arrival ranges from the first numbered lot", () => {
+  const lots = [
+    [3001, "7:00 AM", "10:00 AM"],
+    [3213, "10:02 AM–10:32 AM", "1:02 PM–1:32 PM"],
+    [3215, "10:03 AM–10:34 AM", "1:03 PM–1:34 PM"],
+    [3306, "11:21 AM–12:05 PM", "2:21 PM–3:05 PM"],
+  ].map(([number, pacific, eastern]) => {
+    const estimate = milleaPace(number);
+    const lot = {artist: `Artist ${number}`, auction_house: "Millea Bros Ltd", lot_number: String(number),
+      event_at: estimate.session_start_at, time: "7:00 AM", arrival_estimate: estimate};
+    const details = CalendarArtists.lotArrivalDetails(lot);
+    assert.equal(details.startTime, Date.parse(estimate.session_start_at));
+    assert.equal(details.paceLabel, "60–70 lots per hour");
+    assert.equal(details.sourceUrl, estimate.source_url);
+    assert.equal(CalendarArtists.formatLotArrival(lot, "America/Los_Angeles"), pacific);
+    assert.equal(CalendarArtists.formatLotArrival(lot, "America/New_York"), eastern);
+    const [artist] = CalendarArtists.summarize([lot]);
+    assert.equal(CalendarArtists.formatArrival(artist, "America/Los_Angeles"), pacific);
+    assert.equal(artist.timeLabel, "7:00 AM");
+    return lot;
+  });
+  assert.deepEqual(CalendarArtists.sorted(CalendarArtists.summarize([...lots].reverse()), "arrival_asc")
+    .map(artist => artist.arrivalLotNumber), [3001, 3213, 3215, 3306]);
+});
+
+test("Millea's published pace only accepts the verified SELECT session and numbered lot offset", () => {
+  const estimate = milleaPace(3213);
+  const lot = {event_at: estimate.session_start_at, lot_number: "3213"};
+  for (const changes of [
+    {source_url: "https://www.milleabros.com.example/faq/"}, {session_start_at: "2026-12-10T15:00:00Z"},
+    {first_lot: 3000}, {last_lot: 3307}, {preceding_lots: 211}, {preceding_lots: "212"},
+    {min_lots_per_hour: 80, max_lots_per_hour: 120},
+  ]) {
+    assert.equal(CalendarArtists.estimateLotArrival({...lot, arrival_estimate: {...estimate, ...changes}}), null);
+  }
+  for (const lot_number of ["3000", "3307", "3213A", "03213"]) {
+    assert.equal(CalendarArtists.estimateLotArrival({...lot, lot_number, arrival_estimate: estimate}), null);
+  }
+});
+
 test("Zuniga 6816 arrives November 12 using the 6800 evening session instead of November 16", () => {
   const lot = Object.freeze({artist: "Zúñiga, Francisco", auction_house: "Veilinggebouw de Zwaan",
     event_at: "2026-11-12T09:00:00Z", time: "1:00 AM", lot_number: "6816",

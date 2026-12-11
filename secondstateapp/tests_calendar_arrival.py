@@ -57,6 +57,31 @@ def dumouchelles_lot(**changes):
     ) | changes))
 
 
+MILLEA_DAY_THREE_CATALOG = "https://www.invaluable.com/catalog/BM4DYMU7U9"
+MILLEA_MIRO_LOTS = (
+    {
+        "lot_number": "3213",
+        "source_lot_id": "207655234",
+        "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-signed-lithograph-1965-3213-c-5b44d55bea",
+        "image_url": "https://image.invaluable.com/housePhotos/MilleaBros/88/822488/H2037-L6jST1pT98noaO.jpg",
+    },
+    {
+        "lot_number": "3215",
+        "source_lot_id": "207655236",
+        "lot_url": "https://www.invaluable.com/auction-lot/joan-miro-signed-lithograph-in-colors-1965-3215-c-30e97685ae",
+        "image_url": "https://image.invaluable.com/housePhotos/MilleaBros/88/822488/H2037-L0r9ovlGJlIJwG.jpg",
+    },
+)
+
+
+def millea_day_three_lot(**changes):
+    return source_lot(**(dict(
+        source="Invaluable", auction_house="Millea Bros Ltd",
+        event_at=datetime(2026, 12, 11, 15, tzinfo=timezone.utc),
+        sale_title="", sale_url="", **MILLEA_MIRO_LOTS[0],
+    ) | changes))
+
+
 class ClarsNovemberGalleryTests(SimpleTestCase):
     def lot(self, number, **changes):
         return source_lot(**(dict(source="Invaluable", auction_house="Clars Auctions",
@@ -80,6 +105,63 @@ class ClarsNovemberGalleryTests(SimpleTestCase):
                         {"sale_title": "November Warehouse Auction"},
                         {"event_at": datetime(2026, 11, 21, 17, 30, tzinfo=timezone.utc)}):
             self.assertIsNone(sale_arrival_estimate(self.lot("4180", **changes)))
+
+
+class MilleaDecemberSelectArrivalTests(SimpleTestCase):
+    def expected_estimate(self, preceding_lots):
+        return {
+            "kind": "published_pace_range",
+            "session_start_at": "2026-12-11T15:00:00+00:00",
+            "first_lot": 3001,
+            "last_lot": 3306,
+            "preceding_lots": preceding_lots,
+            "min_lots_per_hour": 60,
+            "max_lots_per_hour": 70,
+            "source_url": "https://www.milleabros.com/faq/",
+        }
+
+    def test_catalog_link_supplies_contiguous_session_positions_with_or_without_photo(self):
+        for number in ("3001", "3121", "3213", "3214", "3215", "3306"):
+            for image_url in ("", MILLEA_MIRO_LOTS[0]["image_url"]):
+                with self.subTest(number=number, has_photo=bool(image_url)):
+                    lot = millea_day_three_lot(
+                        lot_number=number, sale_url=MILLEA_DAY_THREE_CATALOG,
+                        image_url=image_url, lot_url="",
+                    )
+                    self.assertEqual(sale_arrival_estimate(lot), self.expected_estimate(int(number) - 3001))
+
+    def test_miro_lots_infer_day_three_from_their_actual_lot_and_image_links(self):
+        for observed, preceding in zip(MILLEA_MIRO_LOTS, (212, 214)):
+            with self.subTest(number=observed["lot_number"]):
+                lot = millea_day_three_lot(**observed)
+                fields_before = vars(lot).copy()
+                self.assertEqual(sale_arrival_estimate(lot), self.expected_estimate(preceding))
+                self.assertEqual(vars(lot), fields_before)
+
+    def test_rejects_other_catalogs_dates_and_nonstandard_lot_numbers(self):
+        for changes in (
+            {"sale_url": "https://www.invaluable.com/catalog/4J9ZUO6XMP"},
+            {"sale_url": "https://www.invaluable.com/catalog/Q9DONU9QVT"},
+            {"sale_url": "https://www.invaluable.com/catalog/BM4DYMU7U90"},
+            {"event_at": datetime(2026, 12, 10, 15, tzinfo=timezone.utc)},
+            {"event_at": datetime(2026, 12, 12, 15, tzinfo=timezone.utc)},
+            {"is_all_day": True}, {"auction_house": "Another House"}, {"source": "Drouot"},
+            {"lot_number": "3000"}, {"lot_number": "3307"},
+            {"lot_number": "3213A"}, {"lot_number": "3215B"}, {"lot_number": "3213/1"},
+        ):
+            with self.subTest(changes=changes):
+                fields = {"sale_url": MILLEA_DAY_THREE_CATALOG} | changes
+                self.assertIsNone(sale_arrival_estimate(millea_day_three_lot(**fields)))
+
+    def test_missing_catalog_requires_matching_photo_directory_and_lot_link(self):
+        photo = MILLEA_MIRO_LOTS[0]["image_url"]
+        for changes in (
+            {"image_url": ""}, {"image_url": photo.replace("822488", "822487")},
+            {"lot_url": ""}, {"lot_url": MILLEA_MIRO_LOTS[1]["lot_url"]},
+            {"lot_url": "https://example.org/auction-lot/joan-miro-signed-lithograph-1965-3213-c-5b44d55bea"},
+        ):
+            with self.subTest(changes=changes):
+                self.assertIsNone(sale_arrival_estimate(millea_day_three_lot(**changes)))
 
 
 class DuMouchellesNumberingBaselineTests(SimpleTestCase):
@@ -587,6 +669,21 @@ class PublishedCalendarArrivalTests(SimpleTestCase):
 
 
 class CalendarArrivalPayloadTests(TestCase):
+    def test_millea_estimate_keeps_the_shared_catalog_time_and_source_fields(self):
+        for observed, preceding in zip(MILLEA_MIRO_LOTS, (212, 214)):
+            with self.subTest(number=observed["lot_number"]):
+                lot = watch_lot(**vars(millea_day_three_lot(**observed)), artist="Joan Miró")
+                lot.refresh_from_db()
+                payload = _lot_json(lot, CALENDAR_ZONE)
+                self.assertEqual(payload["arrival_estimate"]["preceding_lots"], preceding)
+                self.assertEqual(payload["event_at"], "2026-12-11T15:00:00+00:00")
+                self.assertEqual(payload["time"], "7:00 AM")
+                self.assertNotIn("arrival_schedule", payload)
+                lot.refresh_from_db()
+                self.assertEqual(lot.sale_url, "")
+                for field, expected in observed.items():
+                    self.assertEqual(getattr(lot, field), expected)
+
     def test_dumouchelles_baseline_reaches_shared_payload_without_changing_saved_records(self):
         for number, source_id, ref in (("1172", "207125720", "bf4331f62a"),
                                        ("1173", "207125721", "bb72abe492")):

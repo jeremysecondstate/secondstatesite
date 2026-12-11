@@ -170,6 +170,27 @@ test("Heritage pace estimates link to their basis while preserving source times 
   assert.equal(JSON.stringify(source), before);
 });
 
+test("Millea SELECT cards link the published pace and show one estimate for the first lot", () => {
+  const render = renderer();
+  const start = "2026-12-11T15:00:00+00:00", sourceUrl = "https://www.milleabros.com/faq/";
+  for (const [number, arrival] of [
+    [3001, "≈ 7:00 AM"], [3213, "≈ 10:02 AM–10:32 AM"], [3215, "≈ 10:03 AM–10:34 AM"],
+  ]) {
+    const source = lot({auction_house: "Millea Bros Ltd", event_at: start, time: "7:00 AM", lot_number: String(number),
+      arrival_estimate: {kind: "published_pace_range", session_start_at: start,
+        first_lot: 3001, last_lot: 3306, preceding_lots: number - 3001,
+        min_lots_per_hour: 60, max_lots_per_hour: 70, source_url: sourceUrl}});
+    const card = render.galleryCard(source, 0);
+    const [label] = withClass(card, "day-gallery-lot-arrival");
+    assert.equal(label.textContent, `Est. lot arrival: ${arrival}`);
+    assert.match(label.title, /published pace of 60–70 lots per hour.*3001/);
+    assert.doesNotMatch(label.title, /Clars|Friday Gallery/);
+    const link = withClass(card, "day-gallery-auction-link").find(node => node.textContent === "Estimate basis ↗");
+    assert.equal(link.href, sourceUrl);
+    assert(withClass(card, "day-gallery-meta").some(node => node.textContent.includes("Listed auction: 7:00 AM")));
+  }
+});
+
 for (const attribution of ["After", "Attributed to"]) {
   test(`${attribution} is readable without changing the artist name or Artprice link`, () => {
     const parent = new Element("div");

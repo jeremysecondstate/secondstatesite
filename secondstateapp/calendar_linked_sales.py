@@ -67,19 +67,21 @@ def _numbered_invaluable_lot(lot):
     return bool(re.fullmatch(rf"/auction-lot/[^/]+-(?i:{number})-c-[a-fA-F0-9]{{10}}/?", lot_path))
 
 
+def invaluable_catalog_ref(url):
+    path = _provider_path(url, _INVALUABLE_HOSTS)
+    match = re.fullmatch(r"/(?:catalog/|auction-catalog/[^/]+_)([a-zA-Z0-9]{10})/?", path)
+    return match[1].lower() if match else ""
+
+
 def _invaluable_catalog(lot):
     if not _numbered_invaluable_lot(lot):
         return None
     photo = _PHOTO.fullmatch(_provider_path(lot.image_url, {"image.invaluable.com"}))
     if not photo:
         return None
-    ref = ""
-    if lot.sale_url:
-        path = _provider_path(lot.sale_url, _INVALUABLE_HOSTS)
-        match = re.fullmatch(r"/(?:catalog/|auction-catalog/[^/]+_)([a-zA-Z0-9]{10})/?", path)
-        if not match:
-            return None
-        ref = match[1].lower()
+    ref = invaluable_catalog_ref(lot.sale_url) if lot.sale_url else ""
+    if lot.sale_url and not ref:
+        return None
     return (lot.auction_house, lot.event_at, photo[1]), ref
 
 

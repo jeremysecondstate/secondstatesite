@@ -66,10 +66,13 @@
       if (kind === "published_pace_range") {
         const {first_lot: first, last_lot: last, preceding_lots: preceding,
           min_lots_per_hour: slow, max_lots_per_hour: fast} = estimate;
-        if (estimate.source_url !== "https://clars.com/resources/first-time-bidders/"
-          || start === null || first !== 4000 || last !== 4673 || number < first || number > last
-          || !Number.isSafeInteger(preceding) || preceding < 0 || preceding >= 674
-          || slow !== 80 || fast !== 120) return null;
+        const clars = estimate.source_url === "https://clars.com/resources/first-time-bidders/"
+          && first === 4000 && last === 4673 && slow === 80 && fast === 120;
+        const millea = estimate.source_url === "https://www.milleabros.com/faq/"
+          && start === Date.UTC(2026, 11, 11, 15) && first === 3001 && last === 3306
+          && slow === 60 && fast === 70 && preceding === number - first && /^\d{4}$/.test(match[0]);
+        if ((!clars && !millea) || start === null || number < first || number > last
+          || !Number.isSafeInteger(preceding) || preceding < 0 || preceding > last - first) return null;
         const minutes = preceding * 60 / ((slow + fast) / 2);
         return {number, time: start + minutes * 60000, startTime: start, kind,
           sourceUrl: estimate.source_url, firstLot: first, lastLot: last, minutes,

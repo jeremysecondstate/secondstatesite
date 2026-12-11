@@ -252,6 +252,25 @@ for (const view of ["catalog", "oliver"]) {
   });
 }
 
+test("Millea SELECT artist summaries describe the sale's published pace", () => {
+  const start = "2026-12-11T15:00:00Z";
+  const lots = [3001, 3213].map(number => lot(number, {
+    auction_house: "Millea Bros Ltd", event_at: start, time: "10:00 AM",
+    arrival_estimate: {kind: "published_pace_range", session_start_at: start,
+      first_lot: 3001, last_lot: 3306, preceding_lots: number - 3001,
+      min_lots_per_hour: 60, max_lots_per_hour: 70, source_url: "https://www.milleabros.com/faq/"},
+  }));
+  const p = page(lots);
+  p.run("renderGalleryArtists()");
+  const arrivals = p.galleryArtistList.children.map(item => item.children[0].children
+    .find(node => node.className?.includes("day-gallery-artist-arrival")));
+  assert.deepEqual(arrivals.map(arrival => arrival.children[1].textContent), ["≈ 10:00 AM", "≈ 1:02 PM–1:32 PM"]);
+  for (const arrival of arrivals) {
+    assert.match(arrival.title, /published pace of 60–70 lots per hour.*3001/);
+    assert.doesNotMatch(arrival.title, /Clars|Friday Gallery/);
+  }
+});
+
 test("artist summaries and filter counts reflect browsable lots with an explicit hidden count", () => {
   const p = page([lot(1, {attribution_label: "After", email_tray_selected: true}),
     lot(2, {artist: "Miro, Joan", email_tray_selected: true}),

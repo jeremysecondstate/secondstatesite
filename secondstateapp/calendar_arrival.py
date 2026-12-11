@@ -6,6 +6,7 @@ from datetime import date, datetime, timezone
 from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
+from .calendar_linked_sales import invaluable_catalog_ref
 from .calendar_sessions_2026 import NUMBERED_SESSIONS, drouot_url_matches, invaluable_image_catalog_matches
 from .calendar_sales import verified_timed_catalog
 
@@ -40,6 +41,10 @@ HERITAGE_8256_URL = "https://fineart.ha.com/c/auction-home.zx?saleNo=8256"
 ZWAAN_117_TIMETABLE_URL = "https://veilinggebouw.dezwaan.nl/wp-content/uploads/Orde-der-veiling-V117-2.pdf"
 HISTORIA_182_TIMETABLE_URL = "https://historia.de/en/auction/182-auction/"
 CLARS_FRIDAY_PACE_URL = "https://clars.com/resources/first-time-bidders/"
+# Millea SELECT Day 3 lists 306 consecutive lots, from 3001 through 3306.
+# https://auctions.milleabros.com/auction-catalog/millea-bros-select-day-3-of-3_BM4DYMU7U9
+_MILLEA_DAY3_START = datetime(2026, 12, 11, 15, tzinfo=timezone.utc)
+_MILLEA_DAY3_NUMBERS = range(3001, 3307)
 # The 674 lots in Clars catalog 1-DMJYO5 run from 4000 through 4673.
 # https://live.clars.com/auctions/1-DMJYO5/november-gallery-auction-featuring-important-works-of-fine-art
 _CLARS_NOV20_START = datetime(2026, 11, 20, 17, 30, tzinfo=timezone.utc)
@@ -331,8 +336,36 @@ def _clars_nov20_estimate(lot):
     }
 
 
+def _millea_day3_estimate(lot):
+    if (lot.event_at != _MILLEA_DAY3_START or lot.is_all_day
+            or lot.source != "Invaluable" or lot.auction_house != "Millea Bros Ltd"):
+        return None
+    number = str(lot.lot_number)
+    if not re.fullmatch(r"[0-9]{4}", number) or int(number) not in _MILLEA_DAY3_NUMBERS:
+        return None
+    if lot.sale_url:
+        if invaluable_catalog_ref(lot.sale_url) != "bm4dymu7u9":
+            return None
+    elif not invaluable_image_catalog_matches(
+        sale_url=lot.sale_url, lot_url=lot.lot_url, image_url=lot.image_url,
+        lot_number=number, catalog_path="/housePhotos/MilleaBros/88/822488",
+    ):
+        return None
+    return {
+        "kind": "published_pace_range",
+        "session_start_at": _MILLEA_DAY3_START.isoformat(),
+        "first_lot": _MILLEA_DAY3_NUMBERS.start, "last_lot": _MILLEA_DAY3_NUMBERS[-1],
+        "preceding_lots": _MILLEA_DAY3_NUMBERS.index(int(number)),
+        "min_lots_per_hour": 60, "max_lots_per_hour": 70,
+        "source_url": "https://www.milleabros.com/faq/",
+    }
+
+
 def sale_arrival_estimate(lot):
     """Supply verified sale start/pace without replacing the source's timestamp."""
+    millea = _millea_day3_estimate(lot)
+    if millea:
+        return millea
     clars = _clars_nov20_estimate(lot)
     if clars:
         return clars
