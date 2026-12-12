@@ -76,7 +76,10 @@ class CalendarPresentationTests(TestCase):
 
         response = self.client.get(reverse("auction_calendar"), {"month": "2026-07", "artists": "all"})
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["calendar_data"]["2026-07-25"]), len(cases))
+        main = response.context["calendar_data"]["2026-07-25"]
+        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": "2026-07-25"}).json()["lots"]
+        self.assertEqual(len(main), 5)
+        self.assertCountEqual([r["id"] for r in main + random], [row[0] for row in source_rows])
         for pk, artist, title in source_rows:
             lot = AuctionWatchLot.objects.get(pk=pk)
             self.assertEqual((lot.artist, lot.artist_watchlist_name, lot.title), (artist, artist, title))

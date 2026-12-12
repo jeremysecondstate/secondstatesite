@@ -1,4 +1,4 @@
-"""Resolve credited artists against the active Invaluable and Drouot intake."""
+"""Resolve Calendar credits against the artist table shared by all sources."""
 
 from collections.abc import Mapping
 from functools import lru_cache
@@ -6,37 +6,49 @@ from pathlib import Path
 import re
 from types import MappingProxyType
 
-from .artprice_artist_links import artist_identity_key
-from .bookmark_watchlist import (
-    INVALUABLE_INTAKE_BULK_TITLES, invaluable_search_artists, parse_netscape_bookmarks,
-    select_invaluable_intake_entries,
-)
-from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES, select_drouot_entries
+from .artprice_artist_links import artist_identity_key, normalize_artist_name
+from .bookmark_watchlist import INVALUABLE_INTAKE_BULK_TITLES
+from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
 
+
+CALENDAR_ROSTER = Path(__file__).resolve().parents[1] / "docs" / "invaluable-bulk-artists.md"
 
 # Confirmed alternate names seen on sale records. Enable each alias only
-# while the corresponding artist is present in the current intake.
+# while the corresponding artist is present in the Markdown table.
 _ALIASES = {
     "Romare Howard Bearden": ("Romare Bearden",),
     "Will Barnet": ("Will R. Barnet", "Will Barnett"),
-    "LeRoy Neiman": ("LeRoy Neimann",),
+    "Leroy Neimann": ("LeRoy Neiman",),
+    "John W Nieto": ("John Nieto",),
     "Friedensreich Hundertwasser": ("Friedrich Hundertwasser",),
     "Albrecht Dürer": ("Albrecht Duerer",),
-    "Pierre-Auguste Renoir": ("Auguste Renoir",),
+    "Auguste Renoir": ("Pierre-Auguste Renoir", "August Renoir"),
     "Francisco de Goya": ("Goya",),
     "Giovanni Battista Piranesi": ("Giovanni Battista Piranèse", "Jean-Baptiste Piranèse"),
     "Rembrandt": ("Rembrandt Harmensz. van Rijn",),
     "Alphonse Mucha": ("Alfons Mucha",),
     # Invaluable indexes Clifton Karhu's works under this spelling.
     "Clifton Carhu": ("Clifton Karhu",),
-    "Hiroshige (1797)": ("Ando Hiroshige", "Utagawa Hiroshige"),
+    "Hiroshige (1797)": ("Ando Hiroshige", "Utagawa Hiroshige", "Utagawa Hiroshige I"),
     "Tsuchiya Koitsu": ("Tuschiya Koitsu",),
+    "David Hockney": ("David Hockney R.A.",),
+    "Shepard Fairey": ("Shepard Fairey (Obey)",),
+    "Mary Corita Kent": ("Corita Kent (Sister Mary Corita)", "Corita Kent"),
+    "Arthur Dow": ("Arthur Wesley Dow",),
 }
 _QUALIFIER = re.compile(
-    r"^\(?(?:after|attributed to|d['’]après|attribuée? à|based on(?: (?:a work|works) by)?|according to)\)?\s+", re.I
+    r"^\(?(?:after|nach|naar|después de|attributed to|d['’]après|attribuée? à|"
+    r"based on(?: (?:a work|works) by)?|according to)\)?\s+", re.I
 )
-_END_QUALIFIER = re.compile(r"(?:[, ]+|\s*\()(?:after|attributed to|d['’]après|attribué[e]? à)[.)]*$", re.I)
-_CONTRIBUTORS = re.compile(r"\s*;\s*|\s+(?:and|et|und|&|\+|×|/|with|after|d['’]après)\s+", re.I)
+_END_QUALIFIER = re.compile(
+    r"(?:[, ]+|\s*\()(?:after|copy after|based on|attributed(?: to)?|despu[eé]s|d['’]après|attribuée? à)[.)]*$", re.I
+)
+_CONTRIBUTORS = re.compile(r"\s*;\s*|\s+(?:and|et|und|&|\+|×|x|/|-|with|after\.?|d['’]après)\s+", re.I)
+_CREDIT_ROLE = re.compile(
+    r"\s*\((?:lithographs?|etchings?|screenprints?|illus\.|as catalogued|signature attributed|"
+    r"(?:engraved|interpretive engraving) by [^()]+)\)$", re.I
+)
+_GROUP_CREDIT = re.compile(r"(?:d['’]après )?plusieurs artistes,\s+de (\S+) à (\S+)", re.I)
 _NATIONALITY = (
     r"American|Argentine|Australian|Austrian|Belgian|Brazilian|British|Canadian|Chilean|Chinese|"
     r"Colombian|Cuban|Czech|Danish|Dutch|Egyptian|English|Finnish|French|German|Greek|Hungarian|"
@@ -53,28 +65,53 @@ _REFERENCE_ONLY = re.compile(
 )
 
 
+def calendar_artist_keys() -> frozenset[str]:
+    return tracked_artist_keys(CALENDAR_ROSTER)
+
+
 def tracked_artist_keys(bookmark_path: Path) -> frozenset[str]:
     return frozenset(tracked_artist_names(bookmark_path))
 
 
 def tracked_artist_names(bookmark_path: Path) -> Mapping[str, str]:
     path = Path(bookmark_path)
+    # Older workers and migration 0060 supply the bookmarks path. Those searches
+    # can cover any number of artists, so only read the adjacent roster.
+    if path.suffix.lower() == ".html":
+        path = path.with_name(CALENDAR_ROSTER.name)
     stat = path.stat()
     return _load_names(path, stat.st_mtime_ns, stat.st_size)
 
 
 @lru_cache(maxsize=4)
 def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
-    html = path.read_text(encoding="utf-8-sig")
-    entries = select_invaluable_intake_entries(parse_netscape_bookmarks(html))
-    bulk = [entry for entry in entries if entry.title.strip().upper() in INVALUABLE_INTAKE_BULK_TITLES]
-    if not bulk:
-        raise ValueError("The four active Invaluable bulk bookmarks are missing.")
-    drouot = select_drouot_entries(html)
-    if not drouot:
-        raise ValueError("The active Drouot print bookmarks are missing.")
-    names = {artist_identity_key(name): name for entry in bulk for name in invaluable_search_artists(entry.url)}
-    names.update((artist_identity_key(entry.artist), entry.artist) for entry in drouot)
+    # Only accept numbered rows in the four-column roster. A note or another
+    # Markdown table in this document must never turn into a credited artist.
+    lines = iter(path.read_text(encoding="utf-8-sig").splitlines())
+    for line in lines:
+        header = tuple(re.sub(r"\s+\(\d+\)$", "", cell.strip()) for cell in line.strip().split("|")[1:-1])
+        if header == ("#", *INVALUABLE_INTAKE_BULK_TITLES):
+            break
+    else:
+        raise ValueError(f"Missing Calendar artist table in {path}.")
+    separator = next(lines, "").strip().split("|")[1:-1]
+    if len(separator) != len(header) or not all(re.fullmatch(r":?-+:?", cell.strip()) for cell in separator):
+        raise ValueError(f"Missing Calendar table separator in {path}.")
+    names = {}
+    for line in lines:
+        if not line.strip().startswith("|"):
+            break
+        cells = [cell.strip() for cell in line.strip().split("|")[1:-1]]
+        if len(cells) != len(header) or not cells[0].isdigit():
+            raise ValueError(f"Invalid Calendar artist row in {path}: {line}")
+        for name in cells[1:]:
+            if name:
+                key = artist_identity_key(name)
+                if not key or key in names:
+                    raise ValueError(f"Invalid or duplicate Calendar artist in {path}: {name}")
+                names[key] = name
+    if not names:
+        raise ValueError(f"Empty Calendar artist table in {path}.")
     aliases = dict(_SOURCE_CREDIT_ALIASES)
     for name, variants in _ALIASES.items():
         key = artist_identity_key(name)
@@ -85,20 +122,24 @@ def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
     return MappingProxyType(names)
 
 
-@lru_cache(maxsize=16384)
+# A full Calendar currently has over 20,000 distinct credits. Cache their
+# normalized keys, never the result of checking a particular roster.
+@lru_cache(maxsize=32768)
 def _credit_keys(credit: str) -> tuple[str, ...]:
     def identity(value):
-        value = _LIFESPAN.sub("", value.strip())
-        # German "nach" credits name the artist whose work was copied.
-        # Match that name against the roster without enabling a watchlist fallback.
-        value = re.sub(r"^nach\s+", "", value, flags=re.I)
+        value = _LIFESPAN.sub("", _CREDIT_ROLE.sub("", value.strip()))
         return artist_identity_key(_END_QUALIFIER.sub("", _QUALIFIER.sub("", value)))
 
     # An inspiration or subject clause can name several artists. Its scope
     # extends over those names even when they are joined by "and".
-    credit = _REFERENCE_ONLY.split(credit, maxsplit=1)[0].rstrip(" ,;-(")
-    keys = [identity(credit)]
-    for part in _CONTRIBUTORS.split(credit):
+    parts = _REFERENCE_ONLY.split(credit, maxsplit=1)
+    if len(parts) == 2 and not parts[1].strip(" .,;-)"):
+        # "Picasso, Pablo (style of)" describes a reference as well.
+        return ()
+    credit = parts[0].rstrip(" ,;-(")
+    contributors = _CONTRIBUTORS.split(credit)
+    keys = [identity(credit)] if len(contributors) > 1 else []
+    for part in contributors:
         keys.append(identity(part))
         # A comma also occurs in surname-first names. Only accept a component
         # of a comma-separated list when it supplies a whole multi-word name.
@@ -112,19 +153,23 @@ def is_tracked_credit(credit: str, tracked_keys: frozenset[str]) -> bool:
 
 
 def allows_watchlist_credit(source_credit: str) -> bool:
-    """Use a retained intake attribution for an empty, qualified or group credit.
+    """Legacy predicate for records that may need a retained attribution."""
+    return _GROUP_CREDIT.fullmatch((source_credit or "").strip()) is not None
 
-    A different standalone creator or an explicit reference to a subject or
-    influence cannot be overridden by a historical search label.
-    """
-    if not source_credit:
+
+def is_calendar_artist(artist: str, artist_watchlist_name: str, keys: frozenset[str]) -> bool:
+    """Require a credited roster artist. Search labels cannot override a different creator."""
+    if is_tracked_credit(artist, keys):
         return True
-    source_credit = _LIFESPAN.sub("", source_credit.strip())
-    return not _REFERENCE_ONLY.search(source_credit) and bool(
-        _CONTRIBUTORS.search(source_credit) or _QUALIFIER.match(source_credit)
-        or _END_QUALIFIER.search(source_credit) or "(" in source_credit
-        or " - " in source_credit or "plusieurs artistes" in source_credit.casefold()
-    )
+    if not artist_watchlist_name:
+        return False
+    # Accept only a single exact identity as a retained label. For abbreviated
+    # group credits (e.g. "de Dürer à Dufy"), corroborate its surname too.
+    group = _GROUP_CREDIT.fullmatch((artist or "").strip())
+    if not group or artist_identity_key(artist_watchlist_name) not in keys:
+        return False
+    name = normalize_artist_name(artist_watchlist_name.split(",")[0]).split()
+    return bool(name) and name[-1] in {normalize_artist_name(surname) for surname in group.groups()}
 
 
 def tracked_artist_match(credit: str, roster: Mapping[str, str]) -> str:

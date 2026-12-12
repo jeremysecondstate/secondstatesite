@@ -28,14 +28,23 @@ class CalendarDayCatalogLinkTests(TestCase):
             get_user_model().objects.create_user("day-catalog-admin", is_staff=True)
         )
 
-    def test_complete_rago_sale_in_both_catalogs_with_verified_lot_links(self):
+    def random_cards(self, day):
+        url = reverse("auction_calendar_random_lots")
+        first = self.client.get(url, {"day": day}).json()
+        rows = first["lots"]
+        for page in range(2, first["pages"] + 1):
+            rows.extend(self.client.get(url, {"day": day, "page": page}).json()["lots"])
+        self.assertEqual(len(rows), first["total"])
+        return rows
+
+    def test_rago_sale_links_do_not_override_the_roster_in_either_catalog(self):
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))
         self.assertEqual({r["lot_number"] for r in manifest}, {str(n) for n in range(100, 325)})
         expected = {}
         for entry in manifest:
             lot = watch_lot(source=entry["source"], source_lot_id=entry["source_lot_id"],
                             lot_number=entry["lot_number"], auction_house="Rago Arts and Auction Center",
-                            artist="Off-roster artist", artist_watchlist_name="", sale_title="", sale_url="",
+                            artist="Joan Miró" if not expected else "Off-roster artist", artist_watchlist_name="", sale_title="", sale_url="",
                             event_at=SALE_START, random_lot=True)
             expected[lot.pk] = entry
         outsider = watch_lot(artist="Off-roster artist", artist_watchlist_name="", event_at=SALE_START,
@@ -47,10 +56,15 @@ class CalendarDayCatalogLinkTests(TestCase):
         context = response.context
         for calendar in ("calendar_sales_data", "oliver_calendar_sales_data"):
             groups = context[calendar]["2026-12-03"]
-            self.assertEqual([(g["lot_count"], g["sale_url"]) for g in groups], [(225, SALE_URL)])
+            self.assertEqual([(g["lot_count"], g["sale_url"]) for g in groups], [(1, SALE_URL)])
         data = context["calendar_data"]["2026-12-03"]
-        self.assertEqual({row["id"] for row in data}, set(expected))
-        for row in data:
+        self.assertEqual([row["id"] for row in data], [next(iter(expected))])
+        random = self.random_cards("2026-12-03")
+        self.assertEqual(len(random), 225)
+        self.assertIn(outsider.pk, {r["id"] for r in random})
+        combined = data + [r for r in random if r["id"] != outsider.pk]
+        self.assertCountEqual([row["id"] for row in combined], expected)
+        for row in combined:
             entry = expected[row["id"]]
             self.assertTrue(row["oliver_house"])
             self.assertEqual(row["rago_lot_url"], f"{SALE_URL}/{row['lot_number']}")
@@ -58,8 +72,6 @@ class CalendarDayCatalogLinkTests(TestCase):
             if entry.get("artprice_artist_url"):
                 self.assertEqual(row["artist_artprice_url"], entry["artprice_artist_url"])
             self.assertEqual(row["sale_artprice_links"], entry.get("artprice_links", []))
-        response = self.client.get(reverse("auction_calendar_random_lots"), {"day": "2026-12-03"})
-        self.assertEqual(response.json()["lots"], [])
 
     def test_soulis_print_selection_and_links_preserve_other_lots_in_the_session(self):
         manifest = json.loads(SOULIS.manifest.read_text(encoding="utf-8"))
@@ -72,7 +84,8 @@ class CalendarDayCatalogLinkTests(TestCase):
         for entry in manifest:
             lot = watch_lot(
                 source=entry["source"], source_lot_id=entry["source_lot_id"], lot_number=entry["lot_number"],
-                event_at=SOULIS.start, auction_house="Soulis Auctions", artist="Off-roster", artist_watchlist_name="",
+                event_at=SOULIS.start, auction_house="Soulis Auctions",
+                artist="Joan Miró" if not expected else "Off-roster", artist_watchlist_name="",
                 sale_url="", sale_title="", random_lot=True,
             )
             expected[lot.pk] = entry
@@ -90,19 +103,20 @@ class CalendarDayCatalogLinkTests(TestCase):
         response = self.client.get(reverse("auction_calendar"), {"day": day, "view": "oliver"})
         data = response.context["calendar_data"][day]
         scoped = {row["id"]: row for row in data if row["oliver_house"]}
-        self.assertEqual(set(scoped), set(expected))
-        self.assertEqual({row["id"] for row in data}, set(expected) | {tracked.pk})
+        self.assertEqual(set(scoped), {next(iter(expected))})
+        self.assertEqual({row["id"] for row in data}, set(scoped) | {tracked.pk})
         self.assertNotIn("soulis_lot_url", next(row for row in data if row["id"] == tracked.pk))
         for scope in ("calendar_sales_data", "oliver_calendar_sales_data"):
             groups = [g for g in response.context[scope][day] if g["sale_url"] == SOULIS.url]
-            self.assertEqual([(g["lot_count"], g["sale_title"]) for g in groups], [(len(manifest), SOULIS.title)])
-        for pk, row in scoped.items():
+            self.assertEqual([(g["lot_count"], g["sale_title"]) for g in groups], [(1, SOULIS.title)])
+        random = self.random_cards(day)
+        self.assertCountEqual([r["id"] for r in random], (set(expected) - set(scoped)) | {saved.pk})
+        self.assertNotIn("soulis_lot_url", next(r for r in random if r["id"] == saved.pk))
+        for row in [*scoped.values(), *(r for r in random if r["id"] != saved.pk)]:
+            pk = row["id"]
             self.assertEqual(row["soulis_lot_url"], expected[pk]["lot_url"])
             self.assertEqual(urlsplit(row["soulis_lot_url"]).netloc, "us.bidspirit.com")
             self.assertEqual(row["numbering_baseline"], 300)
-        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()
-        self.assertEqual([row["id"] for row in random["lots"]], [saved.pk])
-        self.assertNotIn("soulis_lot_url", random["lots"][0])
         self.assertEqual(list(existing.values()), before)
 
     def test_jeschke_prints_use_invaluable_and_exclude_unselected_lots(self):
@@ -127,21 +141,24 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertIsNone(JESCHKE.lot("Drouot", first["source_lot_id"], JESCHKE.start))
         self.assertIsNone(JESCHKE.lot("Invaluable", first["source_lot_id"], CAZA.start))
         tracked = calendar_tracked_credit()
-        self.assertTrue(is_regular_catalog_lot(uncredited, tracked))
+        self.assertFalse(is_regular_catalog_lot(uncredited, tracked))
+        listed = watch_lot(**sale, source_lot_id=manifest[1]["source_lot_id"],
+                           lot_number=manifest[1]["lot_number"], artist="Joan Miró")
         self.assertFalse(is_regular_catalog_lot(unrelated, tracked))
         day = "2026-12-12"
         response = self.client.get(reverse("auction_calendar"), {"day": day, "view": "catalog"})
         group, = response.context["calendar_sales_data"][day]
-        self.assertEqual((group["sale_url"], group["sale_title"], group["lot_count"]), (JESCHKE.url, JESCHKE.title, 2))
+        self.assertEqual((group["sale_url"], group["sale_title"], group["lot_count"]), (JESCHKE.url, JESCHKE.title, 1))
         self.assertEqual(response.context["oliver_calendar_sales_data"][day], [])
         data = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()
-        rows = {row["id"]: row for row in data["lots"]}
-        self.assertEqual(set(rows), {uncredited.pk, off_roster.pk})
+        self.assertEqual([row["id"] for row in data["lots"]], [listed.pk])
+        self.assertEqual(response.context["random_lots_count"], 3)
+        rows = {row["id"]: row for row in self.random_cards(day)}
+        self.assertEqual(set(rows), {uncredited.pk, off_roster.pk, unrelated.pk})
         self.assertEqual(rows[uncredited.pk]["lot_url"], first["lot_url"])
         self.assertEqual(rows[off_roster.pk]["lot_url"], last["lot_url"])
-        self.assertEqual({row["sale_url"] for row in rows.values()}, {JESCHKE.url})
-        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()
-        self.assertEqual([row["id"] for row in random["lots"]], [unrelated.pk])
+        for lot in (uncredited, off_roster):
+            self.assertEqual(rows[lot.pk]["sale_url"], JESCHKE.url)
 
     def test_caza_prints_share_one_sale_in_both_calendars(self):
         sale = {"source": "Invaluable", "auction_house": "Caza Sikes", "event_at": CAZA.start,
@@ -178,17 +195,18 @@ class CalendarDayCatalogLinkTests(TestCase):
         day = "2026-12-08"
         for view in ("catalog", "oliver"):
             response = self.client.get(reverse("auction_calendar"), {"day": day, "view": view})
-            row, = response.context["calendar_data"][day]
-            self.assertEqual((row["id"], row["artist_source"]), (lot.pk, source_credit))
-            self.assertEqual([d["artist"] for d in row["designs"]], [
-                "Suzuki, Harunobu", "Utagawa, Hiroshige I", "Kitagawa, Utamaro", "Utagawa, Kunisada I", "Tokuriki, Tomikichirō",
-            ])
-            slugs = ["12869/harunobu-suzuki", "13564/hiroshige-ando", "29054/utamaro-kitagawa",
-                     "66633/kunisada-i", "66132/tomikichiro-tokuriki"]
-            self.assertEqual([d["url"] for d in row["designs"]], [
-                f"https://www.artprice.com/artist/{slug}/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
-                for slug in slugs
-            ])
+            self.assertEqual(response.context["calendar_data"][day], [])
+        row, = self.random_cards(day)
+        self.assertEqual((row["id"], row["artist_source"]), (lot.pk, source_credit))
+        self.assertEqual([d["artist"] for d in row["designs"]], [
+            "Suzuki, Harunobu", "Utagawa, Hiroshige I", "Kitagawa, Utamaro", "Utagawa, Kunisada I", "Tokuriki, Tomikichirō",
+        ])
+        slugs = ["12869/harunobu-suzuki", "13564/hiroshige-ando", "29054/utamaro-kitagawa",
+                 "66633/kunisada-i", "66132/tomikichiro-tokuriki"]
+        self.assertEqual([d["url"] for d in row["designs"]], [
+            f"https://www.artprice.com/artist/{slug}/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
+            for slug in slugs
+        ])
 
     def test_simpson_links_follow_existing_cards_in_the_catalog_and_random_lots(self):
         entries = json.loads(SIMPSON.manifest.read_text(encoding="utf-8"))
@@ -210,7 +228,7 @@ class CalendarDayCatalogLinkTests(TestCase):
         regular = self.client.get(reverse("auction_calendar_day_lots"), day).json()["lots"]
         all_artists = self.client.get(reverse("auction_calendar_day_lots"), {**day, "artists": "all"}).json()["lots"]
         random = self.client.get(reverse("auction_calendar_random_lots"), day).json()["lots"]
-        for rows, ids in ((regular, {tracked, unrelated.pk}), (all_artists, {tracked, saved, unrelated.pk}),
+        for rows, ids in ((regular, {tracked, unrelated.pk}), (all_artists, {tracked, unrelated.pk}),
                           (random, {saved})):
             self.assertEqual({row["id"] for row in rows}, ids)
             for row in rows:
@@ -253,7 +271,7 @@ class CalendarDayCatalogLinkTests(TestCase):
         random = self.client.get(reverse("auction_calendar_random_lots"), day).json()["lots"]
         for rows, ids in (
             (regular, set(expected) - {random_id}),
-            (all_saved, set(expected) | {unrelated.pk}),
+            (all_saved, set(expected) - {random_id}),
             (random, {random_id, unrelated.pk}),
         ):
             self.assertEqual({row["id"] for row in rows}, ids)
@@ -309,7 +327,7 @@ class CalendarDayCatalogLinkTests(TestCase):
         regular = self.client.get(reverse("auction_calendar_day_lots"), day).json()["lots"]
         all_saved = self.client.get(reverse("auction_calendar_day_lots"), {**day, "artists": "all"}).json()["lots"]
         random = self.client.get(reverse("auction_calendar_random_lots"), day).json()["lots"]
-        for rows, ids in ((regular, set(expected) - random_ids), (all_saved, set(expected)), (random, random_ids)):
+        for rows, ids in ((regular, set(expected) - random_ids), (all_saved, set(expected) - random_ids), (random, random_ids)):
             self.assertEqual({row["id"] for row in rows}, ids)
             for row in rows:
                 self.assertEqual((row["weschlers_lot_url"], row["url"]), expected[row["id"]])
@@ -342,7 +360,7 @@ class CalendarDayCatalogLinkTests(TestCase):
         day = {"day": "2026-12-12"}
         for route, params, ids in (
             ("auction_calendar_day_lots", day, {tracked}),
-            ("auction_calendar_day_lots", {**day, "artists": "all"}, set(expected)),
+            ("auction_calendar_day_lots", {**day, "artists": "all"}, {tracked}),
             ("auction_calendar_random_lots", day, set(expected) - {tracked}),
         ):
             page = self.client.get(reverse(route), params).json()

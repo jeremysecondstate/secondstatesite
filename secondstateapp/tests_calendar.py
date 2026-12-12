@@ -1076,13 +1076,15 @@ class AuctionCalendarViewTests(TestCase):
         )
         self.client.force_login(self.staff)
 
-        # The unknown and invalid artist fixtures are visible in the saved-lots view.
+        # Unknown and invalid artists are accessible only via Random Lots.
         response = self.client.get(reverse("auction_calendar"), {"month": "2026-07", "artists": "all"})
 
         details = {item["id"]: item for item in response.context["calendar_data"]["2026-07-25"]}
+        self.assertEqual(set(details), {linked_lot.pk})
         self.assertEqual(details[linked_lot.pk]["artist_artprice_url"], imported_url)
-        self.assertEqual(details[unlinked_lot.pk]["artist_artprice_url"], "")
-        self.assertEqual(details[invalid_lot.pk]["artist_artprice_url"], "")
+        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": "2026-07-25"}).json()
+        self.assertEqual({row["id"]: row["artist_artprice_url"] for row in random["lots"]},
+                         {unlinked_lot.pk: "", invalid_lot.pk: ""})
         self.assertContains(response, 'link.target = "_blank"')
         self.assertContains(response, 'link.rel = "noopener noreferrer"')
         self.assertContains(response, 'className = "lot-artist"')

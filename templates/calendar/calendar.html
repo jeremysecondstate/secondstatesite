@@ -25,9 +25,7 @@
     <div>
       <p class="calendar-kicker">Artist Watchlist</p>
       <h1 id="calendar-title">Auction Calendar</h1>
-      <p>{% if all_saved_artists %}Showing all saved lots.{% else %}Showing lots by tracked artists.{% endif %} Times use {{ timezone_label }}.
-        <a id="calendar-artist-scope" href="{% if all_saved_artists and request.GET.view == 'research' %}{% querystring artists=None lot=None look=None view='catalog' %}{% elif all_saved_artists %}{% querystring artists=None %}{% else %}{% querystring artists='all' %}{% endif %}">{% if all_saved_artists %}Show tracked artists{% else %}Show all saved lots{% endif %}</a>
-      </p>
+      <p>Showing lots by tracked artists. Find other lots in each day’s Random Lots. Times use {{ timezone_label }}.</p>
     </div>
     <div class="calendar-sync-note" title="Lots synchronized from the desktop Artist Watchlist">
       <span class="sync-dot" aria-hidden="true"></span>
@@ -64,11 +62,11 @@
       <div class="calendar-toolbar">
         <div>
           <h2>{{ month_title }}</h2>
-          <p id="calendar-scope-description">Choose a day to see every auction and its suggested lots.</p>
+          <p id="calendar-scope-description">Choose a day to see auctions with tracked artists.</p>
         </div>
         <nav class="month-nav" aria-label="Calendar month navigation">
-          <a href="?month={{ previous_month }}{% if all_saved_artists %}&amp;artists=all{% endif %}" aria-label="Previous month">← Previous</a>
-          <a href="?month={{ next_month }}{% if all_saved_artists %}&amp;artists=all{% endif %}" aria-label="Next month">Next →</a>
+          <a href="?month={{ previous_month }}" aria-label="Previous month">← Previous</a>
+          <a href="?month={{ next_month }}" aria-label="Next month">Next →</a>
         </nav>
       </div>
 
@@ -119,14 +117,14 @@
                   {% if day.lot_count %}
                     <a
                       class="day-catalog-link"
-                      href="?month={{ month_value }}&amp;day={{ day.iso }}&amp;view=catalog{% if all_saved_artists %}&amp;artists=all{% endif %}"
+                      href="?month={{ month_value }}&amp;day={{ day.iso }}&amp;view=catalog"
                       aria-label="Jeremy’s Catalog for {{ day.date|date:'l, F j, Y' }}"
                     >Jeremy’s Catalog <span aria-hidden="true">→</span></a>
                   {% endif %}
                   <a
                     class="day-random-lots-link"
                     data-calendar-scope="all"
-                    href="?month={{ month_value }}&amp;day={{ day.iso }}&amp;view=catalog&amp;collection=random{% if all_saved_artists %}&amp;artists=all{% endif %}"
+                    href="?month={{ month_value }}&amp;day={{ day.iso }}&amp;view=catalog&amp;collection=random"
                     aria-label="Random Lots for {{ day.date|date:'l, F j, Y' }}, {{ day.random_lots_count }} saved lot{{ day.random_lots_count|pluralize }}"
                   >Random Lots <span>{{ day.random_lots_count }}</span></a>
                 </div>
@@ -216,8 +214,8 @@
           <button id="day-gallery-next" type="button" aria-label="Next day with watched lots">Next day →</button>
         </div>
         <nav class="month-nav day-gallery-month-nav" aria-label="Catalog month navigation">
-          <a href="?month={{ previous_month }}{% if all_saved_artists %}&amp;artists=all{% endif %}">← Previous month</a>
-          <a href="?month={{ next_month }}{% if all_saved_artists %}&amp;artists=all{% endif %}">Next month →</a>
+          <a href="?month={{ previous_month }}">← Previous month</a>
+          <a href="?month={{ next_month }}">Next month →</a>
         </nav>
         <button id="day-gallery-browser-launch" class="day-gallery-browser-launch" type="button">Research this day →</button>
       </div>
@@ -380,8 +378,8 @@
       </div>
       <div class="research-workspace-navigation" aria-label="Research lot navigation">
         <button id="research-back-to-gallery" class="research-back" type="button">← Calendar views</button>
-        <label class="research-day-label" for="research-day-select">Watched day</label>
-        <select id="research-day-select" aria-label="Choose watched day"></select>
+        <label class="research-day-label" for="research-day-select">Sale day</label>
+        <select id="research-day-select" aria-label="Choose sale day"></select>
         <a class="research-tray-link" href="{% url 'auction_email_tray' %}">Email Tray · <span data-email-tray-count>{{ email_selected_count }}</span></a>
         <a class="research-tray-link" href="{% url 'auction_research_queue' %}">LiveArt Queue · <span data-research-queue-count>{{ research_queue_count }}</span></a>
         <span id="research-workspace-count" aria-live="polite"></span>
@@ -659,6 +657,8 @@
     const lots = inOliverScope() ? (data[day] || []).filter((lot) => lot.oliver_house === true) : (data[day] || []);
     if (activeView !== "research" || typeof retainedResearchId === "undefined"
       || !retainedResearchId || retainedResearchLot?.id !== retainedResearchId) return lots;
+    // An explicit Random Lots dossier is never part of the day’s watched lot array.
+    if (retainedResearchLot.random_research) return day === retainedResearchLot.calendar_day ? [retainedResearchLot] : lots;
     return lots.map((lot) => lot.id === retainedResearchLot.retained_listing.canonical_id ? retainedResearchLot : lot);
   };
   let researchLook = "dossier";
@@ -770,7 +770,7 @@
     node.className = className;
     node.dataset.calendarPriceLotId = String(lot.id);
     node.dataset.calendarPriceKind = kind;
-    if (lot.research_url && lot.calendar_day) node.collectionPriceLot = lot;
+    if (lot.random_research || (lot.research_url && lot.calendar_day)) node.collectionPriceLot = lot;
     applyCurrencyPrice(node, lot, kind);
     parent.appendChild(node);
   };
@@ -788,11 +788,15 @@
       lot.usd_status = window.CalendarCurrency.hasUnavailablePrices(lot) ? "unavailable" : "ready";
     });
   };
+  const randomPriceLot = (day) => {
+    const lot = activeView === "research" && dayLots(day)[0];
+    return lot?.random_research ? lot : null;
+  };
   const refreshCurrencyPrices = (day) => {
     // Update price nodes only: research editors and cached drafts keep their DOM and focus.
     [document, ...researchLotCache.values()].forEach(refreshCurrencyNodes);
     if (day !== selectedDay) return;
-    const state = currencyDays.get(day)?.state;
+    const state = currencyDays.get(randomPriceLot(day)?.id ?? day)?.state;
     const unavailable = dayLots(day).some(window.CalendarCurrency.hasUnavailablePrices);
     currencyStatus.hidden = state !== "loading" && !unavailable;
     currencyMessage.textContent = state === "loading"
@@ -813,20 +817,22 @@
   };
 
   const loadCurrencyPrices = async (day, {force = false} = {}) => {
-    const lots = data[day] || [];
-    const previous = currencyDays.get(day);
+    const randomLot = randomPriceLot(day);
+    const lots = randomLot ? [randomLot] : data[day] || [];
+    const cacheKey = randomLot?.id ?? day;
+    const previous = currencyDays.get(cacheKey);
     if (previous?.state === "loading") { refreshCurrencyPrices(day); return previous.promise; }
     if (!force && previous && Date.now() - previous.loadedAt < 5 * 60 * 1000) {
       refreshCurrencyPrices(day);
       return;
     }
     if (!lots.some(window.CalendarCurrency.hasForeignPrices)) {
-      currencyDays.set(day, {state: "ready", loadedAt: Date.now()});
+      currencyDays.set(cacheKey, {state: "ready", loadedAt: Date.now()});
       refreshCurrencyPrices(day);
       return;
     }
     const state = {state: "loading", loadedAt: 0};
-    currencyDays.set(day, state);
+    currencyDays.set(cacheKey, state);
     lots.forEach((lot) => { lot.usd_status = "loading"; lot.usd_prices = null; });
     refreshCurrencyPrices(day);
     const controller = new AbortController();
@@ -834,7 +840,11 @@
     state.promise = (async () => {
       try {
         const params = new URLSearchParams({day});
-        if (new URLSearchParams(window.location?.search).get("artists") === "all") params.set("artists", "all");
+        if (randomLot) {
+          params.set("view", "research");
+          params.set("collection", "random");
+          params.set("lot", String(randomLot.id));
+        }
         const url = "{% url 'auction_calendar_usd_prices' %}?" + params;
         const response = await fetch(url, {credentials: "same-origin", signal: controller.signal,
           headers: {"Accept": "application/json"}});
@@ -3677,8 +3687,12 @@
   const nextGalleryDay = () => galleryDays.find((day) => day > selectedDay && scopedDayCount(day));
 
   const renderResearchDays = () => {
+    const random = Boolean(dayLots()[0]?.random_research);
+    researchBack.textContent = random ? "← Random Lots" : "← Calendar views";
+    researchDaySelect.disabled = random;
     researchDaySelect.replaceChildren();
-    galleryDays.filter((day) => scopedDayCount(day) || day === selectedDay).forEach((day) => {
+    const days = random ? [selectedDay] : galleryDays.filter((day) => scopedDayCount(day) || day === selectedDay);
+    days.forEach((day) => {
       const option = document.createElement("option");
       option.value = day;
       option.textContent = formatCalendarDay(day, {month: "short", day: "numeric", year: "numeric"});
@@ -3905,7 +3919,7 @@
       + (galleryOrganization.house ? ` · Selected house: ${galleryOrganization.house}` : "")
       + (galleryFilter.startsWith("house:") ? ` · Selected: ${galleryFilter.slice(6)}` : galleryFilter === "tray" ? " · Email Tray selected" : galleryFilter === "qualifying" ? " · Bid Research selected" : galleryFilter === "bidboards" ? " · Bid Boards selected" : galleryOrganization.house ? "" : " · All houses selected");
     const choices = [
-      {key: "all", label: "All lots", count: countedLots.length},
+      {key: "all", label: "All watched lots", count: countedLots.length},
       {key: "tray", label: "Email Tray", count: countedLots.filter((lot) => lot.email_tray_selected || lot.retained_saved_work?.some((work) => work.email_tray_selected)).length},
       {key: "bidboards", label: "Bid Boards", count: countedLots.filter(lotHasBidBoardResearch).length},
       {key: "qualifying", label: "Bid Research", count: countedLots.filter(lotHasBidResearch).length},
@@ -3975,13 +3989,16 @@
       const url = new URL(saved.research_url, window.location.origin);
       url.searchParams.set("lot", String(lot.id));
       url.searchParams.set("look", look);
+      const current = new URLSearchParams(window.location.search);
+      for (const key of ["collection_page", "collection_sort", "collection_house", "collection_artist"]) {
+        if (current.has(key)) url.searchParams.set(key, current.get(key));
+      }
       return url.href;
     }
     const url = new URL(window.location.pathname, window.location.origin);
     url.search = new URLSearchParams({
       view: "research", day: selectedDay, lot: String(lot.id), look,
     }).toString();
-    if (new URLSearchParams(window.location.search).get("artists") === "all") url.searchParams.set("artists", "all");
     if (inOliverScope()) url.searchParams.set("scope", "oliver");
     if (galleryHideAttributed) url.searchParams.set("hide_attributed", "1");
     writeGalleryOrganization(url);
@@ -4099,7 +4116,7 @@
     open.append(...galleryImage(lot));
     if (bidResearch) appendText(open, "span", "bid-research-dossier", "Gallery Dossier ↗");
     visual.appendChild(open);
-    appendText(visual, "span", "day-gallery-lot-number", lot.lot_number ? `LOT ${lot.lot_number}` : "WATCHED LOT");
+    appendText(visual, "span", "day-gallery-lot-number", lot.lot_number ? `LOT ${lot.lot_number}` : card.dataset.randomLotId ? "RANDOM LOT" : "WATCHED LOT");
     const emailButton = document.createElement("button");
     emailButton.type = "button";
     emailButton.className = "day-gallery-email";
@@ -4311,12 +4328,14 @@
       : "Auction Calendar / Choose a date";
     const houses = new Set(lots.map(galleryHouseName));
     const availableHouses = activeView === "oliver" ? new Set([...oliverHouseNames, ...houses]) : houses;
-    gallerySummary.textContent = `${lots.length} total lot${lots.length === 1 ? "" : "s"} this day · `
+    gallerySummary.textContent = `${lots.length} watched lot${lots.length === 1 ? "" : "s"} this day · `
       + (activeView === "oliver" ? `${houses.size} of ${availableHouses.size} auction houses with lots`
         : `${houses.size} auction house${houses.size === 1 ? "" : "s"}`);
     galleryPrevious.disabled = !previousGalleryDay();
     galleryNext.disabled = !nextGalleryDay();
-    galleryBrowserLaunch.disabled = !lots.length;
+    const randomOnlyCount = activeView === "catalog" && data[selectedDay]?.length === 0 ? randomLotsByDay[selectedDay] : 0;
+    galleryBrowserLaunch.disabled = !lots.length && !randomOnlyCount;
+    galleryBrowserLaunch.textContent = randomOnlyCount ? `Random Lots (${randomOnlyCount}) →` : "Research this day →";
     if (activeView === "oliver" && galleryOrganization.house && !availableHouses.has(galleryOrganization.house)) {
       galleryOrganization.house = "";
     }
@@ -4715,7 +4734,7 @@
     researchTitle.textContent = selectedDay
       ? formatCalendarDay(selectedDay, {weekday: "long", month: "long", day: "numeric", year: "numeric"})
       : "Research workspace";
-    researchSubtitle.textContent = lots.length
+    researchSubtitle.textContent = lots[0]?.random_research ? "Random Lots · Research for the selected lot" : lots.length
       ? `${lots.length} watched lot${lots.length === 1 ? "" : "s"} · Collect sources, compare sales, and set conditional bid ceilings`
       : "Choose a day with watched lots in Jeremy’s Calendar or Jeremy’s Catalog.";
     researchPrevious.disabled = lots.length < 2 || researchIndex <= 0;
@@ -4939,7 +4958,10 @@
 
   lotBrowserLaunch.addEventListener("click", () => openLotBrowser());
   researchLaunch.addEventListener("click", () => openResearchWorkspace());
-  galleryBrowserLaunch.addEventListener("click", () => openResearchWorkspace());
+  galleryBrowserLaunch.addEventListener("click", () => {
+    if (dayLots().length) openResearchWorkspace();
+    else document.getElementById("random-lots-open").click();
+  });
   lotBrowserClose.addEventListener("click", closeLotBrowser);
   lotBrowserPrevious.addEventListener("click", () => moveLotBrowser(-1));
   lotBrowserNext.addEventListener("click", () => moveLotBrowser(1));
@@ -4976,7 +4998,11 @@
   const updateCalendarLocation = ({push = false} = {}) => {
     if (restoringHistory) return;
     const url = new URL(window.location.href);
-    if (activeView !== "catalog") {
+    url.searchParams.delete("artists");
+    const researchLot = activeView === "research" ? dayLots()[researchIndex] : null;
+    if (researchLot?.random_research) {
+      url.searchParams.set("collection", "random");
+    } else if (activeView !== "catalog") {
       url.searchParams.delete("collection");
       url.searchParams.delete("collection_sort");
     }
@@ -5000,8 +5026,7 @@
     else url.searchParams.delete("scope");
     if (activeView === "research") {
       url.searchParams.set("look", researchLook);
-      const lot = dayLots()[researchIndex];
-      if (lot) url.searchParams.set("lot", String(lot.id));
+      if (researchLot) url.searchParams.set("lot", String(researchLot.id));
       else url.searchParams.delete("lot");
     } else {
       url.searchParams.delete("look");
@@ -5010,18 +5035,6 @@
     const state = window.history.state && typeof window.history.state === "object" ? window.history.state : {};
     if (push) window.history.pushState({...state, researchEntry: true}, "", url);
     else window.history.replaceState(state, "", url);
-    const artistScopeLink = document.getElementById("calendar-artist-scope");
-    if (artistScopeLink) {
-      const toggleUrl = new URL(url);
-      if (toggleUrl.searchParams.get("artists") === "all") {
-        toggleUrl.searchParams.delete("artists");
-        if (toggleUrl.searchParams.get("view") === "research") {
-          toggleUrl.searchParams.set("view", inOliverScope() ? "oliver" : "catalog");
-          ["lot", "look", "scope"].forEach((key) => toggleUrl.searchParams.delete(key));
-        }
-      } else toggleUrl.searchParams.set("artists", "all");
-      artistScopeLink.href = toggleUrl;
-    }
     document.querySelectorAll(".month-nav a").forEach((link) => {
       const monthUrl = new URL(link.href);
       writeGalleryOrganization(monthUrl);
@@ -5057,7 +5070,7 @@
     const oliver = activeView === "oliver-calendar";
     document.getElementById("calendar-scope-description").textContent = oliver
       ? "Auctions and suggested lots from Oliver’s auction houses."
-      : "Choose a day to see every auction and its suggested lots.";
+      : "Choose a day to see auctions with tracked artists.";
     const grid = document.querySelector(".calendar-grid");
     grid.setAttribute("aria-label", `${grid.dataset.monthLabel}${oliver ? " Oliver’s" : " Jeremy’s"} auction calendar`);
     dayButtons.forEach((button) => {
@@ -5113,7 +5126,6 @@
     dayStatus.hidden = false;
     dayRetry.hidden = true;
     const params = new URLSearchParams({day});
-    if (new URLSearchParams(window.location.search).get("artists") === "all") params.set("artists", "all");
     if (researchLotId) { params.set("view", "research"); params.set("lot", String(researchLotId)); }
     const timeout = setTimeout(() => controller.abort(), 45000);
     request.promise = fetch("{% url 'auction_calendar_day_lots' %}?" + params, {
@@ -5197,7 +5209,7 @@
     }
     updateCalendarLocation({push});
     galleryCatalog.randomLots?.syncView(activeView, selectedDay, randomLotsByDay[selectedDay], title.textContent);
-    if (selectedDay && Object.hasOwn(data, selectedDay)) refreshCurrencyPrices(selectedDay);
+    if (selectedDay && Object.hasOwn(data, selectedDay)) loadCurrencyPrices(selectedDay);
   };
 
   calendarViewToggle.addEventListener("click", () => setCalendarView("calendar"));
@@ -5218,8 +5230,9 @@
   researchBack.addEventListener("click", () => {
     if (window.history.state?.researchEntry) window.history.back();
     else {
-      setCalendarView(inOliverScope() ? "oliver" : "catalog");
-      document.getElementById("day-gallery-title").focus({preventScroll: true});
+      const random = dayLots()[0]?.random_research;
+      setCalendarView(!random && inOliverScope() ? "oliver" : "catalog");
+      document.getElementById(random ? "random-lots-title" : "day-gallery-title").focus({preventScroll: true});
     }
   });
   window.addEventListener("popstate", () => restoreCalendarLocation());
@@ -5267,7 +5280,6 @@
         restoringHistory = false;
         updateCalendarLocation();
       }
-      if (validDay) loadCurrencyPrices(day);
     }, params.get("view") === "research" ? Number(params.get("lot")) : 0);
   };
   const openCalendarDayLink = (event) => {
@@ -5277,7 +5289,6 @@
     const destination = new URL(link.href);
     const params = destination.searchParams;
     if (destination.origin !== window.location.origin || destination.pathname !== window.location.pathname
-      || params.get("artists") !== new URLSearchParams(window.location.search).get("artists")
       || !["catalog", "oliver"].includes(params.get("view"))
       || !dayButtons.some((button) => button.dataset.calendarDay === params.get("day"))) return;
     event.preventDefault();
@@ -5403,7 +5414,7 @@
 
     if (!sales.length) {
       appendText(salesList, "li", "selected-sale-empty", activeView === "oliver-calendar"
-        ? "No auctions from Oliver’s auction houses on this date." : "No auctions on this date.");
+        ? "No auctions from Oliver’s auction houses on this date." : "No auctions with tracked artists on this date.");
       return;
     }
 
@@ -5439,6 +5450,14 @@
     if (!lots.length) {
       appendText(list, "p", "sidebar-empty", activeView === "oliver-calendar"
         ? "No lots from Oliver’s auction houses on this date." : "No suggested lots on this date.");
+      if (activeView === "calendar" && randomLotsByDay[selectedDay]) {
+        const link = document.createElement("a");
+        link.href = `?day=${selectedDay}&view=catalog&collection=random`;
+        link.className = "day-random-lots-link";
+        link.textContent = `Random Lots (${randomLotsByDay[selectedDay]}) →`;
+        link.addEventListener("click", openCalendarDayLink);
+        list.appendChild(link);
+      }
       return;
     }
 
@@ -5608,7 +5627,6 @@
       openRequestedSavedBoard();
     });
   } else {
-    if (startingDay) loadCurrencyPrices(startingDay);
     openRequestedSavedBoard();
   }
 })();

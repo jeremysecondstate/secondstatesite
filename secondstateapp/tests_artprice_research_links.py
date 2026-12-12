@@ -71,9 +71,9 @@ class CalendarArtpriceResearchLinkTests(TestCase):
             artist_watchlist_name="", watchlist_artist=None,
         )
 
-        response = self.client.get(reverse("auction_calendar"), {"month": "2026-07", "artists": "all"})
-
-        detail = response.context["calendar_data"]["2026-07-25"][0]
+        response = self.client.get(reverse("auction_calendar"), {"day": "2026-07-25", "view": "research", "lot": lot.pk})
+        self.assertEqual(response.context["calendar_data"]["2026-07-25"], [])
+        detail = response.context["retained_research_lot"]
         self.assertEqual(detail["artist_artprice_url"], "")
         self.assertEqual(detail["artprice_search_scope"], "title")
         self.assertIn("keyword=New%20Artist", detail["artist_artprice_search_url"])

@@ -4,6 +4,8 @@ LIVEART_STANDALONE_RUN_V1
 
 Process only Jeremy's explicit selections in SecondState's **LiveArt Queue** after he manually says **“Process my LiveArt queue.”** Checking a Calendar checkbox only saves a selection. It does not launch research. Periodic scheduling stays **PAUSED**. A timer, an old backlog, a previous priority list, a new auction date, or an empty queue never authorizes research.
 
+Only artists in `docs/invaluable-bulk-artists.md` qualify for the main Calendar and Catalog. All other lots, including uncredited work, stay in their Pacific sale day’s **Random Lots**. Research queued lots by their saved IDs in either collection. Keep their original credits and placement intact.
+
 ## Operating contract
 
 | Setting | Requirement |

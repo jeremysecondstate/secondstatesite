@@ -249,7 +249,55 @@ test("an in-flight day request can switch to Random Lots, retry and return witho
   assert.equal(requests.length, 2);
 });
 
-test("modified clicks, downloads, other pages and changes to artist scope follow native links", () => {
+test("legacy artist scope parameters disappear from navigation, including days with only Random Lots", () => {
+  const p = page({[dayA]: [lot(1, true)], [dayB]: []});
+  p.setLocation(p.window.location.href + "&artists=all");
+  p.randomLotsByDay[dayB] = 12;
+  p.run('setCalendarView("calendar")');
+  for (const {href} of [p.window.location, ...p.monthLinks, ...p.catalogLinks, ...p.randomLinks]) {
+    assert.equal(new URL(href).searchParams.has("artists"), false);
+  }
+  delete p.dayCounts[dayB];
+  p.run(`showDay("${dayB}")`);
+  assert.deepEqual(p.sidebarIds(), []);
+  assert.equal(p.researchLaunch.hidden, true);
+  assert.match(p.list.textContent, /Random Lots \(12\)/);
+  p.galleryCatalog.randomLots = {syncView(view, day, count) { p.panel = [view, day, count]; }};
+  assert.equal(follow(p.randomLinks[1]).prevented, true);
+  assert.deepEqual(p.panel, ["catalog", dayB, 12]);
+  assert.deepEqual(p.galleryIds, []);
+  assert.equal(new URL(p.window.location.href).searchParams.get("collection"), "random");
+});
+
+test("a Random Lots dossier stays isolated and returns to the same date and collection page", () => {
+  const p = page({[dayA]: [lot(1, true)], [dayB]: [lot(2, true)]}, "research");
+  p.retainedResearchLot = lot(99, true, {random_research: true, calendar_day: dayA});
+  p.retainedResearchId = 99;
+  p.randomLotsByDay[dayA] = 40;
+  p.setLocation(p.window.location.href + "&lot=99&artists=all&collection_page=2");
+  p.researchDaySelect = new Element();
+  p.run(between("  const galleryDays =", "  const updateGalleryEmailButton ="));
+  p.run('setCalendarView("research")');
+  assert.deepEqual(p.researchIds, [99]);
+  assert.equal(p.run(`dayLots("${dayB}")[0].id`), 2);
+  assert.equal(p.researchDaySelect.disabled, true);
+  assert.equal(p.researchDaySelect.value, dayA);
+  assert.match(p.researchBack.textContent, /Random Lots/);
+  assert.equal(new URL(p.window.location.href).searchParams.has("artists"), false);
+  assert.equal(new URL(p.window.location.href).searchParams.get("collection"), "random");
+  p.researchBack.events.click();
+  assert.deepEqual(p.galleryIds, [1]);
+  const url = new URL(p.window.location.href);
+  assert.equal(url.searchParams.get("day"), dayA);
+  assert.equal(url.searchParams.get("collection"), "random");
+  assert.equal(url.searchParams.get("collection_page"), "2");
+  assert.equal(url.searchParams.has("lot"), false);
+  p.run('setCalendarView("oliver-calendar")');
+  assert.deepEqual(p.sidebarIds(), [1]);
+  assert.equal(new URL(p.window.location.href).searchParams.has("collection"), false);
+});
+
+test("modified clicks, downloads and other pages follow native links", () => {
   const p = page({[dayA]: [lot(1, true)]});
   const link = p.catalogLinks[0];
   for (const option of ["ctrlKey", "altKey", "shiftKey", "metaKey", "defaultPrevented"]) {
@@ -257,7 +305,7 @@ test("modified clicks, downloads, other pages and changes to artist scope follow
   }
   assert.equal(follow(link, {button: 1}).prevented, undefined);
   const original = link.href;
-  for (const href of [original + "&artists=all", original.replace(dayA, dayB),
+  for (const href of [original.replace(dayA, dayB),
     original.replace("secondstate.art", "example.com"), original.replace("/calendar/", "/other/")]) {
     link.href = href;
     assert.equal(follow(link).prevented, undefined);

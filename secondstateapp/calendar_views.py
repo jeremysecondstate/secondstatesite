@@ -8,7 +8,7 @@ import os
 import re
 import secrets
 import unicodedata
-from collections import Counter, defaultdict
+from collections import defaultdict
 from copy import copy
 from datetime import date, datetime, time, timedelta, timezone as datetime_timezone
 from decimal import Decimal, InvalidOperation
@@ -40,6 +40,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from catalogapp.artprice_artist_links import artist_identity_key
 from catalogapp.bookmark_watchlist import DEFAULT_ALLOWED_DOMAINS
+from catalogapp.tracked_artists import CALENDAR_ROSTER, calendar_artist_keys, is_calendar_artist, is_tracked_credit
 
 from .artprice_image_store import saved_artprice_image_url, store_saved_artprice_image
 from .artprice_max_bid import (
@@ -65,7 +66,7 @@ from .bid_board_snapshot import saved_board_summary, uses_max_bid_label
 from .calendar_arrival import published_lot_arrival, sale_arrival_estimate, sale_numbering_baseline
 from .calendar_catalog_scope import (
     calendar_tracked_credit, clear_regular_random_flags, is_regular_catalog_lot,
-    regular_catalog_artist_filter, regular_catalog_record,
+    calendar_survivors, regular_catalog_artist_filter,
 )
 from .calendar_december_sessions import published_december_session
 from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
@@ -153,7 +154,14 @@ def _utc_bounds(start_date: date, end_date: date, zone: ZoneInfo) -> tuple[datet
 
 
 def _artist_label(lot: AuctionWatchLot) -> str:
-    return lot.artist_watchlist_name or lot.artist or "Unknown artist"
+    # A saved search can name an unrelated creator. Never let it hide the
+    # credited contributor that placed the lot in this collection.
+    credit, watch = lot.artist, lot.artist_watchlist_name
+    if watch and credit != watch:
+        keys = calendar_artist_keys()
+        if is_calendar_artist(credit, watch, keys) != is_tracked_credit(watch, keys):
+            return credit or "Unknown artist"
+    return watch or credit or "Unknown artist"
 
 
 def _calendar_house_label(lot: AuctionWatchLot) -> str:
@@ -337,7 +345,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         for design in (caza or {}).get("designs", ())
     ]
     artist_artprice_url, artist_invaluable_url = research_urls(source_artist)
-    if lot.watchlist_artist_id and lot.watchlist_artist.artprice_url:
+    if (lot.watchlist_artist_id and lot.watchlist_artist.artprice_url
+            and (not lot.artist_watchlist_name or source_artist == lot.artist_watchlist_name)):
         try:
             artist_artprice_url = _validated_artist_artprice_url(lot.watchlist_artist.artprice_url)
         except ValueError:
@@ -420,7 +429,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "artist_artprice_url": artist_artprice_url,
         "artist_invaluable_url": artist_invaluable_url,
         "artist_liveart_url": liveart_url(source_artist),
-        **artprice_research_links(lot.artist_watchlist_name or lot.artist, lot.title, artist_artprice_url),
+        **artprice_research_links(source_artist, lot.title, artist_artprice_url),
         "artprice_url": lot.artprice_url,
         "artprice_update_url": action_url("auction_lot_artprice_link"),
         "artprice_analysis_url": action_url("auction_lot_artprice_analysis"),
@@ -579,13 +588,11 @@ def _calendar_requested_date(day_value):
     return None
 
 
-def _calendar_display_lots(request, *, day_bounds=None):
-    lots = AuctionWatchLot.objects.filter(superseded_by__isnull=True)
-    if day_bounds:
-        lots = lots.filter(event_at__gte=day_bounds[0], event_at__lt=day_bounds[1])
-    if request.GET.get("artists") == "all":
-        return lots
-    return lots.filter(regular_catalog_artist_filter(request, day_bounds=day_bounds))
+def _calendar_display_lots(request, *, day_bounds=None, random=False):
+    """Partition dated survivors, regardless of import path or historical audit flags."""
+    lots = calendar_survivors(day_bounds)
+    artists = regular_catalog_artist_filter(request, day_bounds=day_bounds)
+    return lots.exclude(artists) if random else lots.filter(artists)
 
 
 def _with_catalog_details(lots):
@@ -612,6 +619,22 @@ def _day_lot_data(request, selected_day, zone, selected_lot_ids, research_queue_
     lots = _calendar_display_lots(request, day_bounds=(day_start, day_end))
     lots = _with_catalog_details(lots).order_by("event_at", "auction_house", "artist", "id")
     rows, retained = _catalog_rows(request, lots, zone, selected_lot_ids, research_queue_state)
+    requested = request.GET.get("lot", "")
+    if (request.GET.get("view") == "research" and re.fullmatch(r"[1-9][0-9]{0,17}", requested)
+            and retained is None and not any(row["id"] == int(requested) for row in rows)):
+        # Old queue links may name an off-list lot or its saved predecessor.
+        # Send just its dossier separately, never expand the main day's data.
+        target = calendar_survivors((day_start, day_end)).filter(
+            Q(pk=requested) | Q(superseded_lots__pk=requested)
+        ).order_by().distinct()
+        survivor = _with_catalog_details(target).first()
+        if survivor and not is_regular_catalog_lot(survivor, calendar_tracked_credit()):
+            cards, retained = _catalog_rows(request, [survivor], zone, selected_lot_ids, research_queue_state)
+            if survivor.pk == int(requested):
+                retained = cards[0]
+            if retained:
+                retained["random_research"] = True
+                retained["calendar_day"] = selected_day.isoformat()
     return {"day": selected_day.isoformat(), "lots": rows, "retained_research_lot": retained}
 
 
@@ -633,14 +656,6 @@ def _random_lot_manifest():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-@lru_cache(maxsize=1)
-def _random_lot_membership():
-    identities = Q(random_lot=True)
-    for source, ids in _random_lot_manifest()["source_lot_ids"].items():
-        identities |= Q(source=source, source_lot_id__in=ids)
-    return identities
-
-
 def _calendar_lot_image(lot):
     image = _calendar_image_url(lot.image_url)
     if image or lot.auction_house != "Kiefer" or not re.fullmatch(r"[0-9]{4}", lot.lot_number):
@@ -657,51 +672,11 @@ def _calendar_lot_image(lot):
     return ""
 
 
-def _saved_random_lots(*fields, day_bounds=None, merged_only=False):
-    """Follow each audit identity to its current survivor, including later merges."""
-    tracked = calendar_tracked_credit()
-    lots = AuctionWatchLot.objects.order_by().only(
-        "id", "source", "source_lot_id", "superseded_by", "artist", "artist_watchlist_name", "event_at", *fields,
-    )
-    if day_bounds:
-        # A saved listing can move to another day when its survivor is corrected.
-        # Follow all replacement links, then apply the date to the terminal lots.
-        lots = lots.filter(
-            Q(superseded_by__isnull=False) | Q(event_at__gte=day_bounds[0], event_at__lt=day_bounds[1])
-        )
-    pending = lots.filter(_random_lot_membership())
-    if merged_only:
-        pending = pending.filter(superseded_by__isnull=False)
-    seen = set()
-    visible = []
-    while True:
-        replacements = set()
-        for lot in pending:
-            seen.add(lot.pk)
-            if lot.superseded_by_id:
-                replacements.add(lot.superseded_by_id)
-            elif not is_regular_catalog_lot(lot, tracked):
-                visible.append(lot)
-        replacements -= seen
-        if not replacements:
-            return visible
-        pending = lots.filter(pk__in=replacements)
-
-
 def _random_lots_by_day(zone, catalog_artist_filter):
-    grouped = list(AuctionWatchLot.objects.filter(_random_lot_membership()).order_by().values(
+    grouped = calendar_survivors().exclude(catalog_artist_filter).order_by().values(
         sale_day=TruncDate("event_at", tzinfo=zone),
-    ).annotate(total=Count("pk", filter=Q(superseded_by__isnull=True) & ~catalog_artist_filter),
-               merged=Count("superseded_by")))
-    counts = Counter({row["sale_day"].isoformat(): row["total"] for row in grouped if row["sale_day"] and row["total"]})
-    if any(row["merged"] for row in grouped):
-        # Direct members were counted in SQL. Only merged identities can add
-        # a formerly unrelated survivor on a different Calendar day.
-        legacy = _random_lot_manifest()["source_lot_ids"]
-        for lot in _saved_random_lots("source", "source_lot_id", "random_lot", "event_at", merged_only=True):
-            if lot.event_at and not lot.random_lot and lot.source_lot_id not in legacy.get(lot.source, ()):
-                counts[timezone.localdate(lot.event_at, zone).isoformat()] += 1
-    return dict(counts)
+    ).annotate(total=Count("pk"))
+    return {row["sale_day"].isoformat(): row["total"] for row in grouped}
 
 
 def _random_artist_order(label):
@@ -782,7 +757,8 @@ def auction_calendar_random_lots(request):
         fields.extend(("artist", "artist_watchlist_name"))
     if estimate_sort:
         fields.extend(("currency", "estimate_low", "estimate_high"))
-    lots = _saved_random_lots(*fields, day_bounds=day_bounds)
+    collection = _calendar_display_lots(request, day_bounds=day_bounds, random=True)
+    lots = list(collection.order_by().only(*fields))
     day_total = len(lots)
     facets = None
     if house or artist or include_facets:
@@ -818,9 +794,7 @@ def auction_calendar_random_lots(request):
         return JsonResponse({"error": "This page is outside the collection."}, status=404)
 
     ids = [lot.pk for lot in page]
-    page_lots = AuctionWatchLot.objects.filter(superseded_by__isnull=True, pk__in=ids)
-    if day_bounds:
-        page_lots = page_lots.filter(event_at__gte=day_bounds[0], event_at__lt=day_bounds[1])
+    page_lots = collection.filter(pk__in=ids)
     cards = []
     if prices_only:
         prices = {row["id"]: row for row in _catalog_usd_prices(page_lots, convert=convert)}
@@ -833,7 +807,7 @@ def auction_calendar_random_lots(request):
         for card in cards:
             card["image_url"] = card["images"][0] if card["images"] else ""
             day = card["calendar_day"]
-            params = {"view": "research", "day": day, "lot": card["id"], "look": "dossier", "artists": "all"}
+            params = {"view": "research", "day": day, "lot": card["id"], "look": "dossier", "collection": "random"}
             card["research_url"] = f"{reverse('auction_calendar')}?{urlencode(params)}" if day else ""
     payload = {"total": pages.count, "page": page.number, "pages": pages.num_pages, "lots": cards}
     if facets is not None:
@@ -874,7 +848,16 @@ def auction_calendar_usd_prices(request):
         return JsonResponse({"error": "Choose a valid calendar day (YYYY-MM-DD)."}, status=400)
 
     day_start, day_end = _utc_bounds(selected_day, selected_day + timedelta(days=1), _calendar_zone())
-    lots = _calendar_display_lots(request, day_bounds=(day_start, day_end))
+    if request.GET.get("collection") == "random" and request.GET.get("view") == "research":
+        requested = request.GET.get("lot", "")
+        if not re.fullmatch(r"[1-9][0-9]{0,17}", requested):
+            return JsonResponse({"error": "Choose a lot for this dossier."}, status=400)
+        survivors = _calendar_display_lots(request, day_bounds=(day_start, day_end), random=True)
+        lots = AuctionWatchLot.objects.filter(pk=requested).filter(
+            Q(pk__in=survivors) | Q(superseded_by__in=survivors)
+        )
+    else:
+        lots = _calendar_display_lots(request, day_bounds=(day_start, day_end))
     return JsonResponse({"day": day_value, "lots": _catalog_usd_prices(lots)})
 
 
@@ -900,10 +883,9 @@ def _calendar_revision():
 def _calendar_overview(request, selected_month, month_weeks, now_local, zone, extra_day):
     revision = _calendar_revision()
     if revision is not None:
-        roster = (Path(settings.BASE_DIR) / "docs" / "artist-links.html").stat()
-        all_artists = request.GET.get("artists") == "all"
+        roster = CALENDAR_ROSTER.stat()
         key = (f"{revision}:{roster.st_mtime_ns}:{roster.st_size}:{zone}:{now_local.date()}:"
-               f"{selected_month}:{all_artists}:{extra_day}")
+               f"{selected_month}:{extra_day}")
         overview = _month_overviews.get(key)
         if overview is not None:
             return overview
@@ -1060,6 +1042,8 @@ def _calendar_overview(request, selected_month, month_weeks, now_local, zone, ex
         initial_day = now_local.date().isoformat()
     elif in_month_days:
         initial_day = in_month_days[0].isoformat()
+    elif random_days := sorted(day for day in random_lots_by_day if day.startswith(selected_month.isoformat()[:7])):
+        initial_day = now_local.date().isoformat() if now_local.date().isoformat() in random_days else random_days[0]
     elif visible_upcoming_groups:
         initial_day = visible_upcoming_groups[0]["date_iso"]
     else:
@@ -1104,20 +1088,7 @@ def _calendar_overview(request, selected_month, month_weeks, now_local, zone, ex
 def auction_calendar(request):
     zone = _calendar_zone()
     now_local = timezone.localtime(timezone.now(), zone)
-    # Previously saved dossier/queue links can point directly to an artist who
-    # has left the roster. Keep that explicit lot accessible in the saved view.
-    requested_lot = request.GET.get("lot", "")
     requested_date = _calendar_requested_date(request.GET.get("day", ""))
-    if (request.GET.get("view") == "research" and request.GET.get("artists") != "all"
-            and requested_date and re.fullmatch(r"[0-9]{1,18}", requested_lot)):
-        day_start, day_end = _utc_bounds(requested_date, requested_date + timedelta(days=1), zone)
-        target = AuctionWatchLot.objects.select_related("superseded_by").filter(
-            pk=requested_lot, event_at__gte=day_start, event_at__lt=day_end,
-        ).first()
-        if target and not is_regular_catalog_lot(target.superseded_by or target, calendar_tracked_credit()):
-            params = request.GET.copy()
-            params["artists"] = "all"
-            return redirect(f"{reverse('auction_calendar')}?{params.urlencode()}")
     # A shared research link can name its day without a separate month parameter.
     selected_month = _month_start(
         request.GET.get("month") or (request.GET.get("day") or "")[:7],
@@ -1125,7 +1096,7 @@ def auction_calendar(request):
     )
     month_weeks = month_calendar.Calendar(firstweekday=0).monthdatescalendar(selected_month.year, selected_month.month)
     extra_day = None
-    if (requested_date and request.GET.get("collection") == "random"
+    if (requested_date and (request.GET.get("collection") == "random" or request.GET.get("view") == "research")
             and not month_weeks[0][0] <= requested_date <= month_weeks[-1][-1]):
         extra_day = requested_date
     overview = _calendar_overview(request, selected_month, month_weeks, now_local, zone, extra_day)
@@ -1144,7 +1115,7 @@ def auction_calendar(request):
     retained_research_lot = None
     if starting_day:
         count = calendar_day_counts.get(starting_day, {}).get("lots", 0)
-        if count == 0:
+        if count == 0 and view != "research":
             calendar_data[starting_day] = []
         elif view in {"catalog", "research", "oliver"} or count <= CALENDAR_INLINE_SIDEBAR_LIMIT:
             detail = _day_lot_data(request, date.fromisoformat(starting_day), zone, selected_lot_ids, research_queue_state)
@@ -1163,7 +1134,6 @@ def auction_calendar(request):
         "oliver_house_count": len(oliver_house_names()),
         "oliver_house_names": list(oliver_house_names()),
         "random_lots_count": overview["random_lots_by_day"].get(starting_day, 0),
-        "all_saved_artists": request.GET.get("artists") == "all",
         "email_batch": active_email_batch,
         "email_selected_count": len(selected_lot_ids),
         "research_queue_count": len(research_queue_state),
@@ -2975,38 +2945,14 @@ def _sync_authorized(request) -> bool:
     return bool(expected and provided and secrets.compare_digest(expected, provided))
 
 
-def _effective_random_member_ids(lots, regular_ids):
-    """Resolve membership inherited from saved provider listings merged into these survivors."""
-    legacy = _random_lot_manifest()["source_lot_ids"]
-    members = set()
-    pending = {}
-    for lot in lots:
-        if lot.superseded_by_id is not None or lot.pk in regular_ids:
-            continue
-        if lot.random_lot or lot.source_lot_id in legacy.get(lot.source, ()):
-            members.add(lot.pk)
-        else:
-            pending[lot.pk] = lot.pk
-    while pending:
-        descendants = {}
-        for pk, parent, source, identity, saved in AuctionWatchLot.objects.filter(
-            superseded_by_id__in=pending,
-        ).order_by().values_list("pk", "superseded_by_id", "source", "source_lot_id", "random_lot"):
-            canonical = pending[parent]
-            if saved or identity in legacy.get(source, ()):
-                members.add(canonical)
-            else:
-                descendants[pk] = canonical
-        pending = {pk: canonical for pk, canonical in descendants.items() if canonical not in members}
-    return members
-
-
 def _random_lot_receipt(lot, zone, tracked):
+    regular = is_regular_catalog_lot(lot, tracked)
     return {
         "id": lot.pk, "source": lot.source, "source_lot_id": lot.source_lot_id,
         "calendar_day": timezone.localdate(lot.event_at, zone).isoformat() if lot.event_at else "",
         "superseded_by_id": lot.superseded_by_id,
-        "regular_catalog": is_regular_catalog_lot(lot, tracked),
+        "regular_catalog": regular,
+        "random_lot": bool(lot.event_at and lot.superseded_by_id is None and not regular),
     }
 
 
@@ -3016,11 +2962,11 @@ def _random_lot_receipt(lot, zone, tracked):
 def auction_calendar_random_lot_membership(request):
     if not _sync_authorized(request):
         return JsonResponse({"ok": False, "error": "Unauthorized."}, status=401)
-    verify_only = request.method == "GET"
-    if verify_only:
+    if request.method == "GET":
         if not request.GET:
             return JsonResponse({"ok": True, "schema_version": 1, "max_batch": RANDOM_LOTS_BATCH,
-                                 "create_mode": RANDOM_LOTS_CREATE_MODE, "exclusive_catalogs": True})
+                                 "create_mode": RANDOM_LOTS_CREATE_MODE, "exclusive_catalogs": True,
+                                 "artist_roster": CALENDAR_ROSTER.name})
         records = [request.GET.dict()]
     else:
         try:
@@ -3035,7 +2981,6 @@ def auction_calendar_random_lot_membership(request):
             return JsonResponse({"ok": False, "error": "Request body must be valid JSON."}, status=400)
         if not isinstance(payload, dict) or not isinstance(payload.get("verify_only", False), bool):
             return JsonResponse({"ok": False, "error": "Expected a JSON object and boolean verify_only."}, status=400)
-        verify_only = payload.get("verify_only", False)
         records = payload.get("lots")
     if not isinstance(records, list) or not 1 <= len(records) <= RANDOM_LOTS_BATCH:
         return JsonResponse({"ok": False, "error": f"Supply between 1 and {RANDOM_LOTS_BATCH} lots."}, status=400)
@@ -3051,33 +2996,21 @@ def auction_calendar_random_lot_membership(request):
             return JsonResponse({"ok": False, "error": "Choose a valid calendar day (YYYY-MM-DD)."}, status=400)
         expected[pk] = record
     zone = _calendar_zone()
-    with transaction.atomic():
-        lots = AuctionWatchLot.objects.filter(pk__in=expected).only(
-            "pk", "source", "source_lot_id", "event_at", "superseded_by", "random_lot", "artist", "artist_watchlist_name",
-        ).order_by("pk")
-        if not verify_only:
-            lots = lots.select_for_update()
-        by_id = {lot.pk: lot for lot in lots}
-        receipts = []
-        tracked = calendar_tracked_credit()
-        for pk, record in expected.items():
-            lot = by_id.get(pk)
-            if lot is None:
-                return JsonResponse({"ok": False, "error": "Calendar lot no longer exists.", "id": pk}, status=409)
-            row = _random_lot_receipt(lot, zone, tracked)
-            if lot.superseded_by_id or any(row[k] != record[k] for k in ("source", "source_lot_id", "calendar_day")):
-                return JsonResponse({"ok": False, "error": "Recheck the current source, survivor and sale day.", "lot": row}, status=409)
-            receipts.append(row)
-        regular_ids = {row["id"] for row in receipts if row["regular_catalog"]}
-        members = _effective_random_member_ids(by_id.values(), regular_ids)
-        added = set() if verify_only else expected.keys() - members - regular_ids
-        if not verify_only:
-            clear_regular_random_flags(regular_ids)
-        if added:
-            AuctionWatchLot.objects.filter(pk__in=added).update(random_lot=True)
-        for row in receipts:
-            row["membership_added"] = row["id"] in added
-            row["random_lot"] = row["membership_added"] or row["id"] in members
+    # Dated survivors already have exactly one destination. A legacy POST
+    # verifies the whole batch without changing audit flags or saved work.
+    by_id = AuctionWatchLot.objects.only(
+        "pk", "source", "source_lot_id", "event_at", "superseded_by", "artist", "artist_watchlist_name",
+    ).in_bulk(expected)
+    receipts = []
+    tracked = calendar_tracked_credit()
+    for pk, record in expected.items():
+        lot = by_id.get(pk)
+        if lot is None:
+            return JsonResponse({"ok": False, "error": "Calendar lot no longer exists.", "id": pk}, status=409)
+        row = _random_lot_receipt(lot, zone, tracked)
+        if lot.superseded_by_id or any(row[k] != record[k] for k in ("source", "source_lot_id", "calendar_day")):
+            return JsonResponse({"ok": False, "error": "Recheck the current source, survivor and sale day.", "lot": row}, status=409)
+        receipts.append({**row, "membership_added": False})
     return JsonResponse({"ok": True, "lots": receipts})
 
 
@@ -3254,24 +3187,17 @@ def _create_random_lots(prepared, zone):
     artists = AuctionWatchArtist.objects.filter(normalized_name__in=artist_keys).values_list("normalized_name", "pk")
     artist_ids = dict(artists)
     rows = []
-    lots = []
     tracked = calendar_tracked_credit()
     for source, identity, defaults, _name, artist_key in prepared:
         # A concurrent sync can insert the source identity after the audit's
         # latest census. The unique constraint and get_or_create preserve that row.
-        regular = regular_catalog_record(source, identity, defaults["event_at"], defaults["artist"],
-                                         defaults["artist_watchlist_name"], tracked)
+        regular = tracked(defaults["artist"], defaults["artist_watchlist_name"])
         lot, created = AuctionWatchLot.objects.select_for_update().get_or_create(
             source=source, source_lot_id=identity,
             defaults={**defaults, "watchlist_artist_id": artist_ids.get(artist_key), "random_lot": not regular},
         )
-        lots.append(lot)
         receipt = _random_lot_receipt(lot, zone, tracked)
-        rows.append({**receipt, "created": created, "membership_added": created and not receipt["regular_catalog"]})
-    regular_ids = {row["id"] for row in rows if row["regular_catalog"]}
-    members = _effective_random_member_ids(lots, regular_ids)
-    for row in rows:
-        row["random_lot"] = row["id"] in members
+        rows.append({**receipt, "created": created, "membership_added": created and receipt["random_lot"]})
     return JsonResponse({
         "ok": True, "mode": RANDOM_LOTS_CREATE_MODE, "received": len(rows),
         "created": sum(row["created"] for row in rows), "updated": 0, "lots": rows,

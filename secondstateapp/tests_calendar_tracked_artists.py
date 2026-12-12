@@ -1,12 +1,12 @@
 from datetime import datetime, timezone
 from unittest.mock import patch
-from bs4 import BeautifulSoup
 
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from catalogapp.artprice_artist_links import artist_identity_key
+from catalogapp.tracked_artists import CALENDAR_ROSTER, tracked_artist_names
 from . import calendar_views
 from .models import AuctionWatchArtist, AuctionWatchLot
 
@@ -22,7 +22,7 @@ class CalendarTrackedArtistsTests(TestCase):
             ("After Picasso, Pablo", "", True),
             ("(after) PICASSO, Pablo", "", True),
             ("nach Pablo Picasso", "", True),
-            ("Nach Wassily Kandinsky", "", True),
+            ("Nach Wassily Kandinsky", "", False),
             ("nach Unbekannt", "Pablo Picasso", False),
             ("Georges Test and Sonia Delaunay", "", True),
             ("D’après plusieurs artistes, de Dürer à Dufy", "Albrecht Dürer", True),
@@ -30,7 +30,7 @@ class CalendarTrackedArtistsTests(TestCase):
             ("ROBERTO SEBASTIAN MATTA", "Roberto Matta", True),
             ("After Roberto Sebastián Matta", "", True),
             ("Inspired by Roberto Sebastián Matta", "Roberto Matta", False),
-            ("Joseph Beuys (German, 1921-1986)", "", True),
+            ("Joseph Beuys (German, 1921-1986)", "", False),
             ("After Henri Matisse (French 1869–1954)", "", True),
             ("Arman Vahanyan (American, 1930-2000)", "Arman", False),
             ("Joseph Beuys (exhibition catalogue, 1970)", "", False),
@@ -39,6 +39,9 @@ class CalendarTrackedArtistsTests(TestCase):
             ("Arman Vahanyan", "Arman Vahanyan", False),
             ("Inspired by Edgar Degas and Sonia Delaunay", "Edgar Degas", False),
             ("Style of Keith Haring", "Keith Haring", False),
+            ("D’après plusieurs artistes, de Dürer à Dufy", "Pablo Picasso", False),
+            ("", "Joan Miró", False),
+            ("Andy Warhol", "Unrelated Creator", True),
             ("", "", False),
         ]:
             number = str(len(cls.visible) + len(cls.other) + 1)
@@ -57,6 +60,22 @@ class CalendarTrackedArtistsTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.staff)
+
+    def test_every_roster_artist_qualifies_across_sources_regardless_of_import_flags(self):
+        names = sorted(set(tracked_artist_names(CALENDAR_ROSTER).values()))
+        event = datetime(2026, 12, 4, 18, tzinfo=timezone.utc)
+        AuctionWatchLot.objects.bulk_create([
+            AuctionWatchLot(source=("Invaluable", "Drouot", "Other")[index % 3], source_lot_id=f"all-{index}",
+                            event_at=event, artist=name, random_lot=True)
+            for index, name in enumerate(names)
+        ])
+        outside = AuctionWatchLot.objects.create(source="Other", source_lot_id="unexpected",
+                                                 artist="Joseph Beuys", event_at=event)
+        params = {"day": "2026-12-04", "artists": "all"}
+        data = self.client.get(reverse("auction_calendar_day_lots"), params).json()
+        self.assertCountEqual([row["artist_source"] for row in data["lots"]], names)
+        random = self.client.get(reverse("auction_calendar_random_lots"), params).json()
+        self.assertEqual([row["id"] for row in random["lots"]], [outside.pk])
 
     def test_day_scope_does_not_restrict_later_month_queries(self):
         other_day = AuctionWatchLot.objects.create(
@@ -86,17 +105,18 @@ class CalendarTrackedArtistsTests(TestCase):
             self.assertTrue(row["research_queue_selected"])
             self.assertIn("no-store", refreshed["Cache-Control"])
             all_saved = self.client.get(url, {**params, "artists": "all"})
-            self.assertEqual(all_saved.context["synced_lot_count"], len(self.visible | self.other))
-            self.assertEqual(build.call_count, 2)
+            self.assertEqual(all_saved.context["synced_lot_count"], len(self.visible))
+            self.assertEqual(build.call_count, 1)
             AuctionWatchLot.objects.filter(pk=pk).update(artist="Unknown", artist_watchlist_name="")
             revision.return_value = "sample-2"
             changed = self.client.get(url, params)
             self.assertEqual(changed.context["synced_lot_count"], len(self.visible) - 1)
-            self.assertEqual(build.call_count, 3)
+            self.assertEqual(build.call_count, 2)
 
     @patch("secondstateapp.calendar_views.timezone.now", return_value=datetime(2026, 12, 1, tzinfo=timezone.utc))
     def test_default_and_all_saved_use_same_scope_across_views(self, _now):
-        for scope, expected in [({}, self.visible), ({"artists": "all"}, self.visible | self.other)]:
+        expected = self.visible
+        for scope in ({}, {"artists": "all"}):
             with self.subTest(scope=scope):
                 params = {"day": self.day, **scope}
                 month = self.client.get(reverse("auction_calendar"), {**params, "view": "catalog"})
@@ -105,23 +125,32 @@ class CalendarTrackedArtistsTests(TestCase):
                 self.assertEqual(sum(sale["lot_count"] for sale in month.context["upcoming_groups"]), len(expected))
                 inline = month.context["calendar_data"][self.day]
                 self.assertEqual({row["id"] for row in inline}, expected)
+                self.assertNotIn("Unrelated Creator", {row["artist_source"] for row in inline})
                 for endpoint in ("auction_calendar_day_lots", "auction_calendar_usd_prices"):
                     response = self.client.get(reverse(endpoint), params)
                     self.assertEqual({row["id"] for row in response.json()["lots"]}, expected)
-                self.assertContains(month, "Show tracked artists" if scope else "Show all saved lots")
+                self.assertNotContains(month, "Show all saved lots")
+                self.assertEqual(month.context["random_lots_count"], len(self.other))
+                for extra in ({}, {"prices": "usd"}):
+                    random = self.client.get(reverse("auction_calendar_random_lots"), {**params, **extra}).json()
+                    self.assertEqual({row["id"] for row in random["lots"]}, self.other)
         self.assertEqual(AuctionWatchLot.objects.count(), len(self.visible | self.other))
 
     def test_saved_research_link_to_an_untracked_lot_opens_its_dossier(self):
         lot_id = min(self.other)
-        page = self.client.get(reverse("auction_calendar"), {
-            "day": self.day, "view": "research", "lot": lot_id, "look": "dossier",
-        }, follow=True)
-        self.assertTrue(page.context["all_saved_artists"])
-        self.assertEqual(page.wsgi_request.GET["lot"], str(lot_id))
-        self.assertIn(lot_id, [row["id"] for row in page.context["calendar_data"][self.day]])
-        scope_link = BeautifulSoup(page.content, "html.parser").select_one("#calendar-artist-scope")["href"]
-        tracked = self.client.get(reverse("auction_calendar") + scope_link)
-        self.assertEqual(tracked.status_code, 200)
-        self.assertFalse(tracked.context["all_saved_artists"])
-        self.assertEqual(tracked.wsgi_request.GET["view"], "catalog")
-        self.assertNotIn(lot_id, [row["id"] for row in tracked.context["calendar_data"][self.day]])
+        for scope in ({}, {"collection": "random"}, {"artists": "all"}):
+            params = {"day": self.day, "view": "research", "lot": lot_id, "look": "dossier", **scope}
+            page = self.client.get(reverse("auction_calendar"), params)
+            self.assertEqual(page.status_code, 200)
+            day = self.client.get(reverse("auction_calendar_day_lots"), params).json()
+            for dossier in (day["retained_research_lot"], page.context["retained_research_lot"]):
+                self.assertEqual(dossier["id"], lot_id)
+                self.assertTrue(dossier["random_research"])
+            for lots in (day["lots"], page.context["calendar_data"][self.day]):
+                self.assertEqual({row["id"] for row in lots}, self.visible)
+        prices = self.client.get(reverse("auction_calendar_usd_prices"), {
+            "day": self.day, "collection": "random", "view": "research", "lot": lot_id,
+        }).json()
+        self.assertEqual([row["id"] for row in prices["lots"]], [lot_id])
+        other_day = self.client.get(reverse("auction_calendar_day_lots"), {**params, "day": "2026-12-04"}).json()
+        self.assertIsNone(other_day["retained_research_lot"])

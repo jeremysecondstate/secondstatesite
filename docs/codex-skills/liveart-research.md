@@ -7,6 +7,8 @@ description: "Research the current lots in SecondState's LiveArt Queue, includin
 
 Work in `C:/dev/secondstatesite`. **Invoking this skill means start researching the current LiveArt Queue immediately.** Ordinary requests to process the queue work too; no exact wording, confirmation or separate launch step is required. Editing or configuring the skill does not start research.
 
+Only artists in `docs/invaluable-bulk-artists.md` qualify for the main Calendar and Catalog. All other lots, including uncredited work, stay in their Pacific sale day’s **Random Lots**. Research queued lots by their saved IDs in either collection. Keep their original credits and placement intact.
+
 ## Start with the current queue
 
 Open SecondState's live **LiveArt Queue**, read the currently queued lots and their instructions, and begin the first lot in queue order. Those selections are the work list. An empty queue means there is nothing to research. Finish the selected work and stop. Follow Jeremy's later instructions if he adds work or changes scope.

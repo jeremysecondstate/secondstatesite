@@ -38,9 +38,9 @@ class CalendarRandomLotsTests(TestCase):
                               auction_house="Base Zero", lot_number="1",
                               event_at=datetime(2026, 11, 26, 17, tzinfo=timezone.utc))
         tracked = watch_lot(source="Drouot", source_lot_id="36113097", random_lot=True, event_at=after_midnight_utc)
-        watch_lot(source="Drouot", source_lot_id=aguttes.source_lot_id, event_at=after_midnight_utc,
+        other_source = watch_lot(source="Drouot", source_lot_id=aguttes.source_lot_id, event_at=after_midnight_utc,
                   artist="Unrelated", artist_watchlist_name="")
-        watch_lot(source_lot_id="unrelated-outside-roster", artist="Outside roster",
+        unflagged = watch_lot(source_lot_id="unrelated-outside-roster", artist="Outside roster",
                   artist_watchlist_name="", event_at=after_midnight_utc)
 
         selected_day = {"day": "2026-11-23", "house": "Unrelated house", "hide_attributed": "1"}
@@ -48,16 +48,17 @@ class CalendarRandomLotsTests(TestCase):
         self.assertEqual(response.status_code, 200)
         data = response.json()
         self.assertEqual(data["day"], "2026-11-23")
-        self.assertEqual((data["total"], data["page"], data["pages"]), (1, 1, 1))
-        self.assertEqual([row["id"] for row in data["lots"]], [aguttes.pk])
+        self.assertEqual((data["total"], data["page"], data["pages"]), (3, 1, 1))
+        random_ids = {aguttes.pk, other_source.pk, unflagged.pk}
+        self.assertEqual({row["id"] for row in data["lots"]}, random_ids)
         next_sale = self.client.get(self.url, {"day": "2026-11-26"}).json()
         self.assertEqual([row["id"] for row in next_sale["lots"]], [base_zero.pk])
         empty_day = self.client.get(self.url, {"day": "2026-11-24"}).json()
         self.assertEqual(empty_day["day"], "2026-11-24")
         self.assertEqual((empty_day["total"], empty_day["pages"], empty_day["lots"]), (0, 1, []))
         all_dates = self.client.get(self.url).json()
-        self.assertEqual([row["id"] for row in all_dates["lots"]], [aguttes.pk, base_zero.pk])
-        first = data["lots"][0]
+        self.assertEqual({row["id"] for row in all_dates["lots"]}, random_ids | {base_zero.pk})
+        first = next(row for row in data["lots"] if row["id"] == aguttes.pk)
         self.assertEqual(first["calendar_day"], "2026-11-23")
         self.assertEqual(first["auction_house"], "Aguttes")
         self.assertEqual(first["title"], aguttes.title)
@@ -68,7 +69,8 @@ class CalendarRandomLotsTests(TestCase):
         self.assertEqual(query["day"], ["2026-11-23"])
         self.assertEqual(query["lot"], [str(aguttes.pk)])
         self.assertEqual(query["view"], ["research"])
-        self.assertEqual(query["artists"], ["all"])
+        self.assertEqual(query["collection"], ["random"])
+        self.assertNotIn("artists", query)
 
         daily = self.client.get(reverse("auction_calendar_day_lots"), {"day": "2026-11-23"}).json()
         visible_ids = {row["id"] for row in daily["lots"]}
@@ -87,7 +89,9 @@ class CalendarRandomLotsTests(TestCase):
         row, = self.client.get(self.url, day).json()["lots"]
         dossier = self.client.get(row["research_url"])
         self.assertEqual(dossier.status_code, 200)
-        self.assertEqual([card["id"] for card in dossier.context["calendar_data"][day["day"]]], [lot.pk])
+        self.assertEqual(dossier.context["calendar_data"][day["day"]], [])
+        self.assertEqual(dossier.context["retained_research_lot"]["id"], lot.pk)
+        self.assertEqual(dossier.context["initial_day"], day["day"])
         for action in ("email_tray_update_url", "research_queue_update_url"):
             with self.subTest(action=action):
                 result = self.client.post(row[action], {"selected": "true"})
@@ -95,15 +99,32 @@ class CalendarRandomLotsTests(TestCase):
                 self.assertTrue(result.json()["selected"])
 
         saved, = self.client.get(self.url, day).json()["lots"]
-        regular, = self.client.get(reverse("auction_calendar_day_lots"), {**day, "artists": "all"}).json()["lots"]
+        detail = self.client.get(row["research_url"]).context["retained_research_lot"].copy()
+        self.assertTrue(detail.pop("random_research"))
         self.assertTrue(saved["email_tray_selected"])
         self.assertTrue(saved["research_queue_selected"])
         self.assertEqual(saved["research_queue_status"], "queued")
         self.assertEqual(saved["images"], [lot.image_url])
-        for field, value in regular.items():
+        for field, value in detail.items():
             with self.subTest(field=field):
                 self.assertEqual(saved[field], value)
         self.assertEqual(self.client.get(reverse("auction_calendar_day_lots"), day).json()["lots"], [])
+
+    def test_retained_dossier_uses_current_random_day_without_restoring_the_old_listing(self):
+        survivor = watch_lot(source_lot_id="off-list-survivor", artist="Other artist", artist_watchlist_name="")
+        child = watch_lot(source_lot_id="saved-predecessor", superseded_by=survivor, won_by_us=True,
+                          event_at=datetime(2026, 7, 24, 18, tzinfo=timezone.utc))
+        params = {"day": "2026-07-25", "view": "research", "lot": child.pk, "collection": "random"}
+        response = self.client.get(reverse("auction_calendar"), params)
+        self.assertEqual(response.context["calendar_data"][params["day"]], [])
+        retained = response.context["retained_research_lot"]
+        self.assertEqual(retained["id"], child.pk)
+        self.assertTrue(retained["random_research"])
+        self.assertEqual(retained["calendar_day"], params["day"])
+        self.assertEqual(retained["retained_listing"]["canonical_id"], survivor.pk)
+        prices = self.client.get(reverse("auction_calendar_usd_prices"), params).json()
+        self.assertEqual([row["id"] for row in prices["lots"]], [child.pk])
+        self.assertEqual([row["id"] for row in self.client.get(self.url).json()["lots"]], [survivor.pk])
 
     def test_saved_card_keeps_its_verified_house_image_for_the_regular_renderer(self):
         watch_lot(source="Drouot", source_lot_id="35868096", auction_house="Kiefer", lot_number="2917",
@@ -185,7 +206,7 @@ class CalendarRandomLotsTests(TestCase):
         later = datetime(2026, 7, 26, 17, tzinfo=timezone.utc)
         watch_lot(source_lot_id="facet-other-day", random_lot=True,
                   artist_watchlist_name="", artist="Other artist", auction_house="Other house", event_at=later)
-        watch_lot(source_lot_id="facet-unsaved", artist_watchlist_name="", artist="Unsaved artist")
+        watch_lot(source_lot_id="facet-regular", artist_watchlist_name="", artist="Joan Miró")
 
         response = self.client.get(self.url, params).json()
         self.assertEqual((response["day_total"], response["total"], response["pages"]), (28, 28, 2))

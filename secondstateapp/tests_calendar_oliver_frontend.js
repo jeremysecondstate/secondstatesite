@@ -319,6 +319,57 @@ test("a zero-count Oliver house stays selected with no lot cards and All houses 
   assert.equal(context.galleryFilters.children[0].getAttribute("aria-pressed"), "true");
 });
 
+test("an empty watched catalog can open Random Lots without promoting a saved lot", () => {
+  const p = page({[dayA]: []}, "catalog");
+  for (const name of ["galleryDate", "gallerySummary", "galleryPrevious", "galleryNext", "galleryBrowserLaunch"]) {
+    p[name] = new Element();
+  }
+  p.document.getElementById("day-gallery-title").firstChild = new Element();
+  p.previousGalleryDay = p.nextGalleryDay = () => undefined;
+  p.randomLotsByDay = {[dayA]: 27};
+  let opened = 0;
+  p.document.getElementById("random-lots-open").click = () => { opened++; };
+  p.run(declaration("renderGalleryCatalog"));
+  p.run(between('  galleryBrowserLaunch.addEventListener("click"', '  lotBrowserClose.addEventListener("click"'));
+  p.run("renderGalleryCatalog()");
+  assert.equal(p.gallerySummary.textContent, "0 watched lots this day · 0 auction houses");
+  assert.equal(p.galleryFilters.children[0].children[1].textContent, "0");
+  assert.equal(p.galleryBrowserLaunch.disabled, false);
+  assert.match(p.galleryBrowserLaunch.textContent, /Random Lots \(27\)/);
+  p.galleryBrowserLaunch.click();
+  assert.equal(opened, 1);
+  assert.deepEqual(p.ids("dayLots()"), []);
+  p.activeView = "oliver";
+  p.run("renderGalleryCatalog()");
+  assert.equal(p.galleryBrowserLaunch.disabled, true);
+  assert.doesNotMatch(p.galleryBrowserLaunch.textContent, /Random Lots/);
+});
+
+test("a random dossier requests its own price without filling the watched day's cache", async () => {
+  const watched = lot(1, "Phillips", true, {currency: "EUR", estimate_low: 10});
+  const saved = lot(2, "Other", false, {currency: "EUR", estimate_low: 20, random_research: true, calendar_day: dayA});
+  const requests = [];
+  const p = page({[dayA]: [watched]}, "research");
+  Object.assign(p, {retainedResearchId: saved.id, retainedResearchLot: saved, currencyDays: new Map(),
+    AbortController, setTimeout, clearTimeout, fetch: async url => {
+      const params = new URLSearchParams(url.split("?")[1]);
+      requests.push(Object.fromEntries(params));
+      const item = params.has("lot") ? saved : watched;
+      return {ok: true, json: async () => ({day: dayA, lots: [{id: item.id}]})};
+    }});
+  p.window.location.search = "?artists=all";
+  p.run(["randomPriceLot", "applyCurrencyQuotes", "loadCurrencyPrices"].map(declaration).join("\n"));
+  await p.run("loadCurrencyPrices(selectedDay)");
+  assert.equal(saved.usd_prices.id, saved.id);
+  assert.equal(watched.usd_prices, undefined);
+  p.activeView = "catalog";
+  await p.run("loadCurrencyPrices(selectedDay)");
+  assert.equal(watched.usd_prices.id, watched.id);
+  p.activeView = "research";
+  await p.run("loadCurrencyPrices(selectedDay)");
+  assert.deepEqual(requests, [{day: dayA, view: "research", collection: "random", lot: "2"}, {day: dayA}]);
+});
+
 test("Oliver previous and next days skip dates containing only unrelated houses", () => {
   const context = page({
     [dayA]: [lot(1, "Phillips", true)],
@@ -526,7 +577,7 @@ test("browser Back from Oliver research restores the artist selection and Oliver
 
 test("switching Oliver, research and regular Calendar reuses the same gallery and correct lot set", () => {
   const context = page({[dayA]: [lot(1, "Other", false), lot(2, "Phillips", true)]}, "catalog");
-  for (const name of ["calendarLayout", "researchWorkspace", "researchTitle", "researchDaySelect",
+  for (const name of ["calendarLayout", "researchWorkspace", "researchTitle", "researchDaySelect", "researchBack",
     "auctionCalendar", "calendarPageShell", "calendarViewToggle", "catalogViewToggle",
     "oliverViewToggle"]) context[name] = new Element();
   context.sidebarRenderedDay = "";

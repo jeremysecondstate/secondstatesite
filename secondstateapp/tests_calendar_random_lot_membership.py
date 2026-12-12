@@ -38,6 +38,7 @@ class RandomLotMembershipTests(TestCase):
         self.assertEqual((capabilities["create_mode"], capabilities["schema_version"], capabilities["max_batch"]),
                          (self.create_mode, 1, 100))
         self.assertIs(capabilities["exclusive_catalogs"], True)
+        self.assertEqual(capabilities["artist_roster"], "invaluable-bulk-artists.md")
         for payload in ({}, {"lots": [], "verify_only": True}, {"lots": [{}]},
                         {"lots": [{}], "verify_only": "false"}, {"lots": [{}] * 101}):
             self.assertEqual(self.post(self.membership, payload).status_code, 400)
@@ -48,14 +49,14 @@ class RandomLotMembershipTests(TestCase):
         original = outside.synced_at
         rows = [self.row(outside), self.row(another)]
         before = self.client.get(self.membership, rows[0], **self.headers).json()["lots"][0]
-        self.assertFalse(before["random_lot"])
+        self.assertTrue(before["random_lot"])
         self.assertFalse(before["membership_added"])
         for wrong in ({"calendar_day": "2026-07-26"}, {"source": "another provider"}, {"source_lot_id": "wrong"}):
             self.assertEqual(self.post(self.membership, {"lots": [rows[0], rows[1] | wrong]}).status_code, 409)
             self.assertFalse(AuctionWatchLot.objects.filter(random_lot=True).exists())
-        for expected_added in (True, False):
+        for _ in range(2):
             result = self.post(self.membership, {"lots": rows}).json()["lots"]
-            self.assertEqual([x["membership_added"] for x in result], [expected_added, expected_added])
+            self.assertEqual([x["membership_added"] for x in result], [False, False])
             self.assertTrue(all(x["random_lot"] for x in result))
         readers = self.post(self.membership, {"lots": rows, "verify_only": True}).json()["lots"]
         self.assertTrue(all(x["random_lot"] and not x["membership_added"] for x in readers))
@@ -115,24 +116,24 @@ class RandomLotMembershipTests(TestCase):
                             artist_watchlist_name="Joan Miró")
         unsaved = watch_lot(source_lot_id="not-filed", artist="Photographer", artist_watchlist_name="")
         self.assertEqual({row["id"] for row in self.client.get(reverse("auction_calendar_day_lots"),
-                         {"day": self.day}).json()["lots"]}, {tracked.pk, mixed.pk})
-        expected = {tracked.pk: (True, False), mixed.pk: (True, False),
-                    subject.pk: (False, True), unsaved.pk: (False, False)}
+                         {"day": self.day}).json()["lots"]}, {tracked.pk})
+        expected = {tracked.pk: (True, False), mixed.pk: (False, True),
+                    subject.pk: (False, True), unsaved.pk: (False, True)}
         requested = [self.row(lot) for lot in (tracked, mixed, subject)]
-        for added in (True, False):
+        for _ in range(2):
             results = self.post(self.membership, {"lots": requested}).json()["lots"]
             self.assertEqual([(r["id"], r["regular_catalog"], r["random_lot"], r["membership_added"])
                               for r in results],
-                             [(tracked.pk, True, False, False), (mixed.pk, True, False, False),
-                              (subject.pk, False, True, added)])
+                             [(tracked.pk, True, False, False), (mixed.pk, False, True, False),
+                              (subject.pk, False, True, False)])
         verify = self.post(self.membership, {"lots": [*requested, self.row(unsaved)], "verify_only": True}).json()
         self.assertEqual({row["id"]: (row["regular_catalog"], row["random_lot"]) for row in verify["lots"]}, expected)
         self.assertTrue(all(not row["membership_added"] for row in verify["lots"]))
         tracked.refresh_from_db()
         self.assertFalse(tracked.random_lot)
-        self.assertEqual([row["id"] for row in self.gallery(self.day)["lots"]], [subject.pk])
+        self.assertEqual({row["id"] for row in self.gallery(self.day)["lots"]}, {mixed.pk, subject.pk, unsaved.pk})
         counts = self.client.get(reverse("auction_calendar"), {"day": self.day}).context
-        self.assertEqual((counts["calendar_day_counts"][self.day]["lots"], counts["random_lots_count"]), (2, 1))
+        self.assertEqual((counts["calendar_day_counts"][self.day]["lots"], counts["random_lots_count"]), (1, 3))
         census = self.client.get(reverse("calendar_reconciliation"),
                                  {"ids": ",".join(str(pk) for pk in expected)}, **self.headers).json()
         self.assertEqual({row["id"]: row["regular_catalog"] for row in census["lots"]},
@@ -184,7 +185,7 @@ class RandomLotMembershipTests(TestCase):
                          {"day": self.day}).json()["lots"]], [lot.pk])
         self.assertEqual(self.gallery(self.day)["total"], 0)
 
-    def test_sync_changes_catalog_without_restoring_cleared_membership_or_disturbing_saved_work(self):
+    def test_credit_change_routes_lot_back_to_random_without_disturbing_saved_work(self):
         lot = watch_lot(source="Drouot", source_lot_id="credit-changed", artist="Local artist",
                         artist_watchlist_name="", random_lot=True,
                         artprice_url="https://www.artprice.com/artist/1/local/lots/pasts")
@@ -214,11 +215,11 @@ class RandomLotMembershipTests(TestCase):
 
         self.assertEqual(self.post(self.sync, {"lots": [source | {"artist": "Local artist"}]}).status_code, 200)
         receipt, = self.client.get(self.membership, self.row(lot), **self.headers).json()["lots"]
-        self.assertEqual((receipt["regular_catalog"], receipt["random_lot"]), (False, False))
-        remaining, = self.gallery(self.day)["lots"]
-        self.assertEqual(remaining["id"], neighbor.pk)
-        self.assertTrue(remaining["email_tray_selected"] and remaining["research_queue_selected"])
-        for added in (True, False):
+        self.assertEqual((receipt["regular_catalog"], receipt["random_lot"]), (False, True))
+        remaining = self.gallery(self.day)["lots"]
+        self.assertEqual({row["id"] for row in remaining}, {lot.pk, neighbor.pk})
+        self.assertTrue(all(row["email_tray_selected"] and row["research_queue_selected"] for row in remaining))
+        for _ in range(2):
             receipt, = self.post(self.membership, {"lots": [self.row(lot)]}).json()["lots"]
             self.assertEqual((receipt["regular_catalog"], receipt["random_lot"], receipt["membership_added"]),
-                             (False, True, added))
+                             (False, True, False))

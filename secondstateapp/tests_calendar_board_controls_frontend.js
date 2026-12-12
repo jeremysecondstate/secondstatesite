@@ -267,10 +267,11 @@ test("retained board and research links follow the current owner after switching
 test("Random Lots cards use the saved owner's dossier, Email Tray and retained board controls", async () => {
   const regular = lot(20);
   const saved = lot(21, {calendar_day: "2026-11-04",
-    research_url: "/calendar/?view=research&day=2026-11-04&lot=21&look=dossier&artists=all",
+    research_url: "/calendar/?view=research&day=2026-11-04&lot=21&look=dossier&collection=random",
     email_tray_update_url: "/email/21", retained_saved_work: [lot(22, {saved_bid_board: board("25")})]});
   const p = page(regular);
   useResearchNavigation(p);
+  p.window.location.search = "?collection=random&collection_page=3&collection_sort=artist&collection_house=phillips&artists=all";
   Object.assign(p, {saved, URLSearchParams, syncLotInstances() {}, artpriceEditorInstances: new Map(), updateEmailTrayCount() {}});
   p.run(block("  const refreshGalleryLot =", "  const appendLotBrowserMedia =")
     + block("  const updateGalleryEmailButton =", "  const galleryPrice ="));
@@ -282,7 +283,11 @@ test("Random Lots cards use the saved owner's dossier, Email Tray and retained b
   assert.deepEqual(selections(card).map(control => control.dataset.researchQueueLotId), ["21"]);
   for (const selector of [".day-gallery-open", ".day-gallery-quick-look", ".lot-board-provenance"]) {
     const destination = new URL(card.querySelector(selector).href);
-    assert.equal(destination.searchParams.get("artists"), "all");
+    assert.equal(destination.searchParams.has("artists"), false);
+    assert.equal(destination.searchParams.get("collection"), "random");
+    assert.equal(destination.searchParams.get("collection_page"), "3");
+    assert.equal(destination.searchParams.get("collection_sort"), "artist");
+    assert.equal(destination.searchParams.get("collection_house"), "phillips");
     assert.equal(destination.searchParams.get("lot"), selector === ".lot-board-provenance" ? "22" : "21");
   }
   const star = card.querySelector(".day-gallery-email");

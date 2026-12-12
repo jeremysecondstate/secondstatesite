@@ -12,6 +12,8 @@ Check the four named Invaluable bulk searches in `C:/dev/secondstatesite/docs/ar
 
 Keep this task and its active or replacement chat titled exactly `Invaluable Worker`. This chat also handles Jeremy's direct Invaluable-related requests; scheduled checks are limited to the workflow below. Run scheduled checks every hour. 
 
+Use `docs/invaluable-bulk-artists.md` as the sole artist list for the main Calendar and Catalog across both owners and all providers. Preserve source credits and qualifiers. Validate the full search scope, then check each surviving lot on its Pacific sale date. Only a credit matching a listed artist belongs in the main view. Every other saved lot, including uncredited work, belongs exclusively in that day’s **Random Lots**. Search hits and other lots in the same sale confer no eligibility.
+
 ## Collect, validate and sync
 
 1. Read the bookmarks file afresh. Select exactly `BULK-1A`, `BULK-1B`, `BULK-2A` and `BULK-2B`; ignore archived bulk links and individual searches. Repair a missing or invalid named bookmark from the maintained source when its intended URL can be verified; continue collecting the other valid searches while resolving it. Record any unresolved search without substituting an older list. Preserve the original artist, Prints/Drawings/Mixed Media and keyword filters, including repeated URL encoding. Count and record the artists in each named URL; the fresh file defines the search scope.

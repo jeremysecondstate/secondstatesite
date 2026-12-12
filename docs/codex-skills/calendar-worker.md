@@ -15,6 +15,8 @@ Treat routine access, inspection, research, troubleshooting and repairs needed f
 
 Work in `C:/dev/secondstatesite`.
 
+For both Jeremy and Oliver, only lots credited to artists in `docs/invaluable-bulk-artists.md` belong in the main Calendar and Catalog. Keep every other surviving lot, including uncredited work, exclusively in **Random Lots** on its Pacific sale day. Check day and month totals, filters, artist and house lists, and cards. No sale, bookmark, saved selection or URL parameter can expand the artist list.
+
 Read and follow the [Calendar Worker brief](C:/dev/secondstatesite/docs/sched-tasks-codex/calendar-sched-task/calendar-worker.md) afresh for each invocation. It defines continuity, checkpointing, review scope, local fixes, verification, and reporting boundaries.
 
 Apply its [Duplicate-lot review](C:/dev/secondstatesite/docs/sched-tasks-codex/calendar-sched-task/calendar-worker.md#duplicate-lot-review) to duplicates across sources, including artist-prefixed titles and verified auction-house name variants. Identify the same lot in the same sale using source evidence; matching artwork titles or images alone are insufficient. Remove only the redundant Calendar display through verified, reversible supersession, preserving source records, links and access to saved work.

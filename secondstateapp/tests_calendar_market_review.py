@@ -59,8 +59,8 @@ class CalendarMarketReviewTests(TestCase):
         row = self.get(ids=str(self.lot.pk)).json()["lots"][0]
         self.assertEqual(row["attribution_label"], "After")
         self.assertEqual(self.post(self.plan(status="clear")).status_code, 200)
-        cards = self.client.get(reverse("auction_calendar_day_lots"),
-                                {"day": self.today.isoformat(), "artists": "all"}).json()["lots"]
+        cards = self.client.get(reverse("auction_calendar_random_lots"),
+                                {"day": self.today.isoformat()}).json()["lots"]
         card = next(card for card in cards if card["id"] == self.lot.pk)
         self.assertEqual(card["attribution_label"], "After")
         self.assertEqual(card["market_review_status"], "clear")

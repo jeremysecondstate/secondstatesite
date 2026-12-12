@@ -15,6 +15,8 @@ Treat routine access, inspection, research, troubleshooting and repairs needed f
 
 Work in `C:/dev/secondstatesite`. Use the single master bookmarks file `docs/artist-links.html`; the maintained brief selects its four current Invaluable bulk searches.
 
+Use `docs/invaluable-bulk-artists.md` as the sole artist list for the main Calendar and Catalog across both owners and all providers. Preserve source credits and qualifiers. Validate the full search scope, then check each surviving lot on its Pacific sale date. Only a credit matching a listed artist belongs in the main view. Every other saved lot, including uncredited work, belongs exclusively in that day’s **Random Lots**. Search hits and other lots in the same sale confer no eligibility.
+
 For automation settings and memory, use a nonempty `CODEX_HOME` if set; otherwise use `C:/Users/WS 7950X/.codex`. Resolve `automations/<id>` using the automation ID in the current invocation, including after recreation. An unset environment variable does not mean the automation configuration is unavailable. A preserved checkpoint may refer to an older automation ID; retain its evidence and failure history while using the current invocation's configuration.
 
 Read and follow the [Invaluable Worker brief](C:/dev/secondstatesite/docs/sched-tasks-codex/invaluable-sched-task/invaluable-worker.md) afresh for each invocation. It defines the search scope, fresh-browser evidence, validation, Calendar synchronization, recovery, and reporting requirements. Read its linked collector guide before collection.
