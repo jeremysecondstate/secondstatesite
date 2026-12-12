@@ -12,6 +12,18 @@ from .tests_calendar import watch_lot
 
 
 class ArtistResearchRegistryTests(SimpleTestCase):
+    def test_takahashi_print_history_matches_the_credited_artist(self):
+        url = "https://www.artprice.com/artist/83732/hiroaki-takahashi/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
+        for credit in (
+            "Hiroaki Takahashi", "Takahashi (Hiroaki) Shotei",
+            "Hiroaki Takahashi (Shōtei), published by S. Watanabe",
+        ):
+            with self.subTest(credit=credit):
+                self.assertEqual(artist_research_urls(credit)[0], url)
+        for credit in ("Rikio Takahashi", "Hiroaki Takahashi & Koitsu Ishiwata"):
+            with self.subTest(credit=credit):
+                self.assertNotEqual(artist_research_urls(credit)[0], url)
+
     def test_all_supplied_artists_resolve_from_project_bookmarks(self):
         artists = {
             "Adolph Gottlieb": "11716", "Gottlieb": "11716", "ARMAN": "788",

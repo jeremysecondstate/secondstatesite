@@ -47,6 +47,8 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Utagawa Hiroshige", "Ando Hiroshige"),
         ("Utagawa Hiroshige I", "Ando Hiroshige"),
         ("Tuschiya Koitsu", "Tsuchiya Koitsu"),
+        ("Takahashi (Hiroaki) Shotei", "Hiroaki Takahashi"),
+        ("Hiroaki Takahashi (Shōtei), published by S. Watanabe", "Hiroaki Takahashi"),
     )
 }
 

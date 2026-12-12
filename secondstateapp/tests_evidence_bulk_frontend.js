@@ -133,6 +133,39 @@ function workbench(candidates, selected = []) {
   });
 }
 
+test("Visual Search results requiring artist review wait for a choice, then keep it across refreshes", () => {
+  const p = workbench([]);
+  const review = artprice(1, {requires_artist_review: true, selected: true, sale_identity: "sale-A"});
+  const standard = artprice(2, {selected: true});
+  const another = artprice(3, {requires_artist_review: true, selected: true});
+  Object.assign(p, {
+    renderAnalysis() {}, describeSources: () => "", sourceMeta: {}, readDraft: () => null,
+    draftRestored: false, loadPromise: null, sourceRefreshVersion: 0,
+    preview: {saved: false, candidates: [review, standard], selected_ids: [review.id, standard.id]},
+  });
+  p.run(["candidateSelectionKey", "restoreEvidenceSelection", "populateAssumptions", "applyAnalysis", "receiveAnalysis"]
+    .map(declaration).join("\n"));
+  p.run("applyAnalysis(preview)");
+  assert.deepEqual(p.selected(), [standard.id]);
+  assert.match(p.group("artprice_html").querySelector(".liveart-review-warning").textContent, /Check the artist/);
+  const checkbox = p.group("artprice_html").querySelector('input[type="checkbox"]');
+  assert.equal(checkbox.checked, false);
+  assert.equal(checkbox.disabled, false);
+  checkbox.checked = true;
+  checkbox.dispatch("change");
+  const chosen = p.drafts.at(-1).data;
+  const refreshed = {...review, id: "artprice:updated"};
+  p.preview.candidates = [refreshed, standard, another];
+  p.run("receiveAnalysis({refresh_pending: true}); receiveAnalysis(preview)");
+  assert.deepEqual(p.selected(), [refreshed.id, standard.id]);
+  p.draftRestored = false;
+  p.readDraft = () => chosen;
+  p.run("applyAnalysis(preview)");
+  assert.deepEqual(p.selected(), [refreshed.id, standard.id]);
+  p.run('applyAnalysis({...preview, saved: true, selected_ids: ["artprice:3"]})');
+  assert.deepEqual(p.selected(), [another.id]);
+});
+
 test("Select all spans every page, respects the shared 25-sale cap, and stages one draft without a request", () => {
   const candidates = [liveart(1), liveart(2), ...Array.from({length: 37}, (_, i) => artprice(i + 1))];
   const original = JSON.stringify(candidates);

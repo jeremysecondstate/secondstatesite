@@ -1392,6 +1392,23 @@
         && (candidate.credible === true || needsManualReview(candidate));
     };
 
+    // Keep deliberate choices across source changes. Only new, unambiguous
+    // Artprice sales can join an existing selection by default.
+    const restoreEvidenceSelection = (previous, previousIds) => {
+      const keys = new Set(previous.filter((candidate) => previousIds.has(String(candidate.id))).map(candidateSelectionKey));
+      const known = new Set(previous.filter(isArtpriceCandidate).map(candidateSelectionKey));
+      selectedIds = new Set(currentCandidates
+        .filter((candidate) => canSelectCandidate(candidate) && keys.has(candidateSelectionKey(candidate)))
+        .map((candidate) => String(candidate.id)));
+      for (const candidate of currentCandidates) {
+        if (selectedIds.size >= 25) break;
+        if (isArtpriceCandidate(candidate) && candidate.selected && !candidate.requires_artist_review
+            && canSelectCandidate(candidate) && !known.has(candidateSelectionKey(candidate))) {
+          selectedIds.add(String(candidate.id));
+        }
+      }
+    };
+
     const candidateGroupItems = (type) => currentCandidates.filter((candidate) => type === "other"
       ? !["exact_work", "related_work", "artprice_html", "liveart_web", "auction_archive"].includes(candidate.match_type)
       : candidate.match_type === type);
@@ -1406,7 +1423,7 @@
           || selectedIds.size >= 25 || selectedCount === eligible.length;
         toolbar.querySelector('[data-bulk-action="deselect"]').disabled = disabled
           || !items.some((candidate) => selectedIds.has(String(candidate.id)));
-        toolbar.querySelector(".research-candidate-bulk-note").textContent = `${selectedCount} of ${eligible.length} selected · ${selectedIds.size}/25 total across sources · applies to all pages`;
+        toolbar.querySelector(".research-candidate-bulk-note").textContent = `${selectedCount} of ${eligible.length} eligible selected · ${selectedIds.size}/25 total across sources · applies to all pages`;
       });
     };
 
@@ -1537,11 +1554,13 @@
         copy.textContent = checkbox.disabled ? `Excluded — ${exclusionReason || "sale evidence is ineligible"}` : "Use in resale bid";
         const copyAndWarning = document.createElement("span");
         copyAndWarning.appendChild(copy);
-        if (!checkbox.disabled && needsManualReview(candidate)) {
+        if (!checkbox.disabled && (candidate.requires_artist_review || needsManualReview(candidate))) {
           const warning = document.createElement("small");
           warning.className = "liveart-review-warning";
           const reasons = Array.isArray(candidate.exclusion_reasons) ? candidate.exclusion_reasons : [];
-          warning.textContent = `Review catalogue before including: ${reasons.slice(0, 2).join("; ") || "artwork match is uncertain"}.`;
+          warning.textContent = candidate.requires_artist_review
+            ? "Check the artist and artwork before including this Visual Search result."
+            : `Review catalogue before including: ${reasons.slice(0, 2).join("; ") || "artwork match is uncertain"}.`;
           copyAndWarning.appendChild(warning);
         }
         label.append(checkbox, copyAndWarning);
@@ -1887,7 +1906,7 @@
       const sourceSummary = currentAnalysis.source_summary || {};
       const artpriceCandidates = currentCandidates.filter((candidate) => candidate.provider === "Artprice" || candidate.match_type === "artprice_html");
       const artpriceSoldCount = Number(sourceSummary.artprice_sold_count ?? artpriceCandidates.length);
-      const artpriceEligibleCount = Number(sourceSummary.artprice_eligible_count ?? artpriceCandidates.filter((candidate) => candidate.credible && candidate.hammer_usd !== null && candidate.hammer_usd !== undefined).length);
+      const artpriceEligibleCount = Number(sourceSummary.artprice_eligible_count ?? artpriceCandidates.filter(canSelectCandidate).length);
       const artpriceSelectedCount = Number(sourceSummary.artprice_selected_count ?? artpriceCandidates.filter((candidate) => selectedIds.has(String(candidate.id))).length);
       const artpriceUsedCount = Number(sourceSummary.artprice_included_count ?? artpriceSelectedCount);
       const artpriceFilenames = Array.isArray(sourceSummary.artprice_source_filenames)
@@ -1896,7 +1915,7 @@
       const ingestionNote = document.createElement("p");
       ingestionNote.className = "liveart-ingestion-note";
       ingestionNote.textContent = artpriceSoldCount
-        ? `Saved Artprice HTML sales history ingested: ${artpriceSoldCount} unique sold record${artpriceSoldCount === 1 ? "" : "s"}${artpriceFilenames.length ? ` from ${artpriceFilenames.join(", ")}` : ""}. ${artpriceEligibleCount} eligible for automatic selection, ${artpriceSelectedCount} selected; ${artpriceUsedCount} unique Artprice sale${artpriceUsedCount === 1 ? "" : "s"} used in ${currentAnalysis.saved === false ? "this bid preview" : "the saved resale bids"}.`
+        ? `Artprice found ${artpriceSoldCount} unique sold record${artpriceSoldCount === 1 ? "" : "s"}${artpriceFilenames.length ? ` in ${artpriceFilenames.join(", ")}` : ""}. ${artpriceEligibleCount} eligible for selection, ${artpriceSelectedCount} selected. ${artpriceUsedCount} unique Artprice sale${artpriceUsedCount === 1 ? "" : "s"} used in ${currentAnalysis.saved === false ? "this bid preview" : "the saved resale bids"}.`
         : "No saved Artprice HTML sales history is available for this lot's resale bids.";
       const summary = document.createElement("dl");
       summary.className = "artprice-analysis-summary-grid";
@@ -1915,7 +1934,7 @@
         fileBreakdown.className = "liveart-source-breakdown";
         sourceSummary.artprice_sources.forEach((source) => {
           const row = document.createElement("li");
-          row.textContent = `${source.filename}: ${source.ingested_count} ingested, ${source.eligible_count} eligible for automatic selection, ${source.selected_count} selected, ${source.included_count} used.`;
+          row.textContent = `${source.filename} · ${source.ingested_count} imported, ${source.eligible_count} eligible for selection, ${source.selected_count} selected, ${source.included_count} used.`;
           fileBreakdown.appendChild(row);
         });
         savedResults.appendChild(fileBreakdown);
@@ -2096,6 +2115,11 @@
       if (analysis) {
         currentCandidates = Array.isArray(analysis.candidates) ? analysis.candidates : [];
         selectedIds = new Set((Array.isArray(analysis.selected_ids) ? analysis.selected_ids : []).map(String));
+        if (analysis.saved === false) {
+          for (const candidate of currentCandidates) {
+            if (candidate.requires_artist_review) selectedIds.delete(String(candidate.id));
+          }
+        }
         researchRetrievedAt = analysis.retrieved_at || "";
         hasResearch = true;
         subjectNeedsChoice = false;
@@ -2119,14 +2143,9 @@
         if (draft && Array.isArray(draft.candidates)) {
           const sameBaseline = draft.baseUpdatedAt === (analysis?.updated_at || "");
           const draftIds = new Set((draft.selectedIds || []).map(String));
-          const selectedKeys = new Set(draft.candidates.filter((candidate) => draftIds.has(String(candidate.id))).map(candidateSelectionKey));
-          const previousArtprice = new Set(draft.candidates.filter(isArtpriceCandidate).map(candidateSelectionKey));
           const currentArtprice = currentCandidates.filter(isArtpriceCandidate);
           if (sameBaseline || draft.researchId) currentCandidates = [...draft.candidates.filter((candidate) => !isArtpriceCandidate(candidate)), ...currentArtprice];
-          selectedIds = new Set(currentCandidates.filter((candidate) => canSelectCandidate(candidate) && selectedKeys.has(candidateSelectionKey(candidate))).map((candidate) => String(candidate.id)));
-          currentArtprice.forEach((candidate) => {
-            if (selectedIds.size < 25 && candidate.selected && !previousArtprice.has(candidateSelectionKey(candidate))) selectedIds.add(String(candidate.id));
-          });
+          restoreEvidenceSelection(draft.candidates, draftIds);
           currentResearchId = draft.researchId || "";
           researchRetrievedAt = draft.retrievedAt || "";
           hasResearch = Boolean(draft.hasResearch);
@@ -2222,7 +2241,7 @@
           .filter((candidate) => canSelectCandidate(candidate)
             && ((isArtpriceCandidate(candidate) || candidate.entry_method === "manual_web") && previousArtpriceIds.has(candidateSelectionKey(candidate))
               ? selectedArtpriceIds.has(candidateSelectionKey(candidate))
-              : responseSelectedIds.has(String(candidate.id)) || candidate.selected))
+              : !candidate.requires_artist_review && (responseSelectedIds.has(String(candidate.id)) || candidate.selected)))
           .map((candidate) => String(candidate.id)));
         currentResearchId = payload.research_id || "";
         researchRetrievedAt = payload.retrieved_at || "";
@@ -2356,19 +2375,9 @@
       loaded = true;
       applyAnalysis(analysis);
       if (pending) {
-        const oldArtpriceIds = new Set(pending.candidates.filter(isArtpriceCandidate).map(candidateSelectionKey));
-        const previousSelection = new Set(pending.candidates
-          .filter((candidate) => pending.selectedIds.has(String(candidate.id))).map(candidateSelectionKey));
         const artpriceCandidates = currentCandidates.filter(isArtpriceCandidate);
         currentCandidates = [...pending.candidates.filter((candidate) => !isArtpriceCandidate(candidate)), ...artpriceCandidates];
-        selectedIds = new Set(currentCandidates
-          .filter((candidate) => canSelectCandidate(candidate)
-            && previousSelection.has(candidateSelectionKey(candidate)))
-          .map((candidate) => String(candidate.id)));
-        artpriceCandidates.forEach((candidate) => {
-          const identifier = String(candidate.id);
-          if (selectedIds.size < 25 && candidate.selected && !oldArtpriceIds.has(candidateSelectionKey(candidate))) selectedIds.add(identifier);
-        });
+        restoreEvidenceSelection(pending.candidates, pending.selectedIds);
         currentResearchId = pending.researchId;
         researchRetrievedAt = pending.retrievedAt;
         hasResearch = pending.hasResearch || currentCandidates.length > 0;
@@ -2590,16 +2599,20 @@
 
     const grid = document.createElement("div");
     grid.className = "artprice-analysis-grid";
-    const htmlField = addInput("artprice_html", "Saved Artprice pages", {
+    const pageOptions = {
       type: "file",
       accept: ".html,.htm,.zip,text/html,application/zip",
       multiple: true,
-      required: true,
       wide: true,
-    });
+    };
+    const htmlField = addInput("artprice_html", "Artist sales history (HTML or ZIP)", pageOptions);
+    const visualField = addInput("artprice_visual_html", "Artprice Visual Search results (HTML or ZIP)", pageOptions);
+    const pageInputs = [fields.artprice_html, fields.artprice_visual_html];
     const htmlHint = document.createElement("small");
-    htmlHint.textContent = "Choose up to 10 pages, with 5 MB per HTML page and 25 MB total. For more reliable photos, add the matching _files folder or upload the page and folder together as a ZIP.";
-    htmlField.appendChild(htmlHint);
+    htmlHint.id = `${fields.artprice_html.id}-hint`;
+    htmlHint.textContent = "For Visual Search, save the results grid after searching Artprice with an image. Use either box or both. Choose up to 10 pages, with 5 MB per HTML page and 25 MB total.";
+    visualField.appendChild(htmlHint);
+    pageInputs.forEach((input) => input.setAttribute("aria-describedby", `${htmlHint.id} ${input.getAttribute("aria-describedby")}`));
     const companionField = addInput("artprice_companion", "Artwork photo folder (optional)", {
       type: "file",
       wide: true,
@@ -2609,7 +2622,7 @@
     companionInput.webkitdirectory = true;
     if (!supportsCompanionFolder) companionField.hidden = true;
     const companionHint = document.createElement("small");
-    companionHint.textContent = "Choose the _files folder created next to the HTML by Save Page As. Photos from Artprice can stop loading when the page is uploaded on its own.";
+    companionHint.textContent = "For reliable photos, choose the _files folder saved with one HTML page, or upload each page and its folder together as a ZIP.";
     const clearCompanion = document.createElement("button");
     clearCompanion.type = "button";
     clearCompanion.className = "archive-source-remove";
@@ -2696,7 +2709,7 @@
         value: maxBidDefaults.premium_max,
       }),
     ];
-    grid.append(htmlField, companionField);
+    grid.append(htmlField, visualField, companionField);
 
     const advanced = document.createElement("details");
     advanced.className = "artprice-analysis-advanced";
@@ -2874,7 +2887,7 @@
       const sourceResultsSummary = document.createElement("h4");
       sourceResultsSummary.textContent = "Source ledger";
       sourceResults.append(sourceResultsSummary, results);
-      intro.textContent = "Save related Artprice HTML sources for this lot. Extracted records remain linked to their files; overlapping sales are counted once. Uploaded scripts are never run.";
+      intro.textContent = "Each sale stays linked to its source files. Overlapping sales count once. Uploaded scripts are never run.";
       sourcePanel.append(artpriceHeading, intro, form, status);
       (options.sourceLedgerTarget || sourcePanel).appendChild(sourceResults);
       advanced.hidden = true;
@@ -3398,7 +3411,7 @@
         const analysis = payload.analysis || null;
         artpriceAnalysisCache.set(String(lot.id), analysis);
         syncLotInstances(artpriceAnalysisInstances, lot.id, analysis);
-        fields.artprice_html.value = "";
+        pageInputs.forEach((input) => { input.value = ""; });
         companionInput.value = "";
         clearCompanion.hidden = true;
         setStatus(payload.message || "Artprice analysis updated.", "success");
@@ -3417,10 +3430,10 @@
       updateMethodFields();
       setStatus("");
     });
-    fields.artprice_html.addEventListener("change", () => {
-      fields.artprice_html.setCustomValidity("");
+    pageInputs.forEach((input) => input.addEventListener("change", () => {
+      pageInputs.forEach((field) => field.setCustomValidity(""));
       setStatus("");
-    });
+    }));
     companionInput.addEventListener("change", () => {
       clearCompanion.hidden = !companionInput.files.length;
       setStatus("");
@@ -3446,10 +3459,15 @@
       const template = document.createElement("template");
       template.innerHTML = await page.text();
       const images = new Map();
-      for (const tile of template.content.querySelectorAll('div[id^="lot-"]')) {
-        if (!/^lot-[0-9]+$/.test(tile.id)) continue;
-        for (const image of tile.querySelectorAll(".lot-img img[src]")) {
-          if (image.closest('div[id^="lot-"]') !== tile) continue;
+      const tiles = 'div[id^="lot-"], .ai-result-card';
+      for (const tile of template.content.querySelectorAll(tiles)) {
+        const visual = tile.classList.contains("ai-result-card");
+        if (!visual && !/^lot-[0-9]+$/.test(tile.id)) continue;
+        const artwork = visual
+          ? 'a.ai-result-card__main[href*="/visual-search/lot/"] .ai-result-card__image img[src]'
+          : ".lot-img img[src]";
+        for (const image of tile.querySelectorAll(artwork)) {
+          if (image.closest(tiles) !== tile) continue;
           const src = image.getAttribute("src");
           if (/[?#]/.test(src)) continue;
           let path;
@@ -3474,28 +3492,26 @@
       event.preventDefault();
       if (busy) return;
       if (!validateAssumptions()) return;
-      const files = Array.from(fields.artprice_html.files || []);
-      if (!files.length) {
-        fields.artprice_html.setCustomValidity("Choose a saved Artprice HTML page or ZIP.");
-        fields.artprice_html.reportValidity();
-        return;
+      const invalidPage = (input, message) => {
+        input.setCustomValidity(message);
+        input.reportValidity();
+      };
+      const files = [];
+      let bytes = 0;
+      for (const input of pageInputs) {
+        for (const file of input.files) {
+          if (!/\.(html?|zip)$/i.test(file.name)) return invalidPage(input, "Every file must end in .html, .htm, or .zip.");
+          if (/\.html?$/i.test(file.name) && file.size > 5 * 1024 * 1024) {
+            return invalidPage(input, "Each saved HTML file must be 5 MB or smaller.");
+          }
+          files.push(file);
+          bytes += file.size;
+          if (files.length > 10 || bytes > 25 * 1024 * 1024) {
+            return invalidPage(input, "Choose up to 10 files totaling 25 MB or less across both boxes.");
+          }
+        }
       }
-      fields.artprice_html.setCustomValidity("");
-      if (files.length > 10 || files.reduce((total, file) => total + file.size, 0) > 25 * 1024 * 1024) {
-        fields.artprice_html.setCustomValidity("Choose up to 10 files totaling 25 MB or less.");
-        fields.artprice_html.reportValidity();
-        return;
-      }
-      if (files.some((file) => /\.html?$/i.test(file.name) && file.size > 5 * 1024 * 1024)) {
-        fields.artprice_html.setCustomValidity("Each saved HTML file must be 5 MB or smaller.");
-        fields.artprice_html.reportValidity();
-        return;
-      }
-      if (files.some((file) => !/\.(html?|zip)$/i.test(file.name))) {
-        fields.artprice_html.setCustomValidity("Every file must end in .html, .htm, or .zip.");
-        fields.artprice_html.reportValidity();
-        return;
-      }
+      if (!files.length) return invalidPage(pageInputs[0], "Choose a saved Artprice HTML page or ZIP in either box.");
       const formData = buildAssumptionData("add_sources");
       files.forEach((file) => formData.append("artprice_html", file, file.name));
       const folderFiles = Array.from(companionInput.files || []);
@@ -3503,7 +3519,7 @@
         setBusy(true);
         try {
           const images = await selectedCompanionImages(files, folderFiles);
-          const total = [...files, ...images.values()].reduce((bytes, file) => bytes + file.size, 0);
+          const total = [...images.values()].reduce((sum, file) => sum + file.size, bytes);
           if (total > 25 * 1024 * 1024) throw new Error("Choose up to 25 MB of Artprice pages and photos.");
           if (files.length + images.size > 100) throw new Error("Upload the HTML and its _files folder together as a ZIP for this many photos.");
           for (const [path, file] of images) {

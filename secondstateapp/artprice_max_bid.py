@@ -21,6 +21,8 @@ from typing import Any
 from html.parser import HTMLParser
 from urllib.parse import unquote, urlsplit
 
+from bs4 import BeautifulSoup, Tag
+
 
 PRELOADED_STATE_MARKER = "window.__PRELOADED_STATE__"
 REACT_STORE_NAME = "artpriceStore"
@@ -33,6 +35,9 @@ MAX_PREMIUM_ROWS = 101
 MONEY_QUANTUM = Decimal("0.01")
 PERCENT_QUANTUM = Decimal("0.01")
 _MONEY_CLEAN_RE = re.compile(r"[^\d.\-]")
+_VISUAL_LOT_PATH = re.compile(r"/visual-search/lot/([0-9]+)/?")
+VISUAL_LOT_URL_PREFIX = "https://www.artprice.com/visual-search/lot/"
+_VISUAL_USD = re.compile(r"(?:US\$|\$|USD)\s*([0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)(?:\.[0-9]{1,2})?")
 
 
 class ArtpriceAnalysisError(ValueError):
@@ -430,11 +435,63 @@ def _artprice_lot_url(value: Any) -> str | None:
                 return None
         elif not candidate.startswith("/") or candidate.startswith("//"):
             return None
+        if match := _VISUAL_LOT_PATH.fullmatch(parsed.path):
+            # The saved page also includes a search-specific survey query.
+            return VISUAL_LOT_URL_PREFIX + match[1]
         if not re.match(r"^/artist/\d+/", parsed.path):
             return None
     except ValueError:
         return None
     return candidate if parsed.scheme else f"https://www.artprice.com{candidate}"
+
+
+def visual_sale_cards(soup: BeautifulSoup) -> Iterable[tuple[str, str, Tag, Tag]]:
+    """Pair each Visual Search adjudication with its own validated lot link."""
+    for card in soup.select(".ai-result-card"):
+        if not card.select_one(".ai-result-card__badge--adjudication"):
+            continue
+        link = card.select_one("a.ai-result-card__main[href]")
+        url = _artprice_lot_url(link["href"]) if link else None
+        if url and url.startswith(VISUAL_LOT_URL_PREFIX):
+            yield url.removeprefix(VISUAL_LOT_URL_PREFIX), url, card, link
+
+
+def _visual_text(node: Tag, name: str) -> str:
+    field = node.select_one(".ai-result-card__" + name)
+    return " ".join(field.get_text(" ", strip=True).split()) if field else ""
+
+
+def _visual_fields(card: Tag, kind: str) -> dict[str, str]:
+    return {
+        _visual_text(row, kind + "-label").casefold(): _visual_text(row, kind + "-value")
+        for row in card.select(".ai-result-card__" + kind)
+    }
+
+
+def _visual_lot_dicts(html_text: str) -> Iterable[dict[str, Any]]:
+    """Visual Search renders sale cards outside the React store's lot entities."""
+    for identifier, url, card, link in visual_sale_cards(BeautifulSoup(html_text, "html.parser")):
+        prices = _visual_fields(card, "price")
+        hammer = prices.get("hammer price", "")
+        amount = money_to_decimal(hammer) if _VISUAL_USD.fullmatch(hammer) else None
+        if amount is None or amount <= 0:
+            continue
+        fields = _visual_fields(card, "field")
+        estimates = re.split(r"\s*[-–—]\s*", prices.get("estimate", ""))
+        estimation = {}
+        if len(estimates) <= 2 and all(_VISUAL_USD.fullmatch(value) for value in estimates):
+            estimation = dict(zip(("low", "high"), estimates))
+        # Multi-day sales report a start and end. Use the closing date for recency.
+        sale_date = re.split(r"\s+[-–—]\s+", fields.get("date of sale", ""))[-1]
+        image = link.select_one(".ai-result-card__image img[src]")
+        yield {
+            "id": identifier, "url": url, "price": amount, "estimation": estimation,
+            "title": _visual_text(link, "work"),
+            "artistOrAssociation": _visual_text(link, "artist"),
+            "saleDtStart": sale_date, "auctioneerName": fields.get("auction house"),
+            "technique": fields.get("medium"), "dimension": fields.get("dimensions"),
+            "imageUrl": image["src"] if image else None,
+        }
 
 
 def _lot_location(lot: Mapping[str, Any]) -> str | None:
@@ -569,6 +626,17 @@ def _normalize_results(lots: Iterable[Mapping[str, Any]], *, saved_comparables: 
 def _normalize_page_results(html_text: str, state: Mapping[str, Any]) -> list[AuctionResult]:
     if PRELOADED_STATE_MARKER not in html_text:
         active_ids = _react_page_data(html_text)[1]
+        entities = state.get("dbEntities")
+        has_lots = isinstance(entities, Mapping) and bool(entities.get("lots"))
+        if active_ids is None and "visualSearch" in state and (
+            not has_lots or "VisualSearch::Search::" in html_text
+        ):
+            if "ai-result-card" not in html_text:
+                raise ArtpriceAnalysisError(
+                    "No Visual Search results were saved. Wait for the Artprice results grid to load, "
+                    "then save the page again."
+                )
+            return _normalize_results(_visual_lot_dicts(html_text))
         return _normalize_results(_react_lot_dicts(state, active_ids))
     return _normalize_results(find_lot_dicts(state))
 

@@ -41,7 +41,7 @@ from catalogapp.bookmark_watchlist import DEFAULT_ALLOWED_DOMAINS
 
 from .artprice_image_store import saved_artprice_image_url, store_saved_artprice_image
 from .artprice_max_bid import (
-    ArtpriceAnalysisError, _artprice_image_url, _artprice_lot_url,
+    VISUAL_LOT_URL_PREFIX, ArtpriceAnalysisError, _artprice_image_url, _artprice_lot_url,
     analyze_artprice_comparables, artprice_html_comparables, artprice_sale_identity,
     is_saved_artprice_image_url, merge_artprice_sources,
 )
@@ -1403,6 +1403,7 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
             "id": hashlib.sha256(html_bytes).hexdigest(),
             "filename": filename,
             "currency": currency,
+            "visual_search": (comparables[0].get("provider_url") or "").startswith(VISUAL_LOT_URL_PREFIX),
             "comparables": comparables,
             "uploaded_at": timezone.now().isoformat(),
         })
@@ -1607,7 +1608,9 @@ def _artprice_candidates(lot: AuctionWatchLot) -> list[dict]:
     if analysis is None:
         return []
     currency = str(analysis.currency or "").strip().upper()
-    legacy_source = _stored_artprice_sources(analysis)[0]
+    sources = _stored_artprice_sources(analysis)
+    legacy_source = sources[0]
+    visual_sources = {source["id"] for source in sources if source.get("visual_search")}
     candidates = []
     seen_ids = set()
     for comparable in analysis.comparables if isinstance(analysis.comparables, list) else []:
@@ -1639,6 +1642,13 @@ def _artprice_candidates(lot: AuctionWatchLot) -> list[dict]:
         # is useful review context, never an eligibility requirement.
         artist_conflict = bool(
             artist and calendar_artist and not liveart_artist_names_match(artist, calendar_artist)
+        )
+        # A visual similarity search can return other artists and collaborations.
+        # Keep them available for manual use. An overlapping standard search
+        # still carries the user's original choice of evidence.
+        source_ids = comparable.get("source_ids") or [legacy_source["id"]]
+        requires_review = set(source_ids) <= visual_sources and (
+            not artist or not calendar_artist or artist_conflict
         )
         source_url = _artprice_lot_url(comparable.get("provider_url"))
 
@@ -1700,7 +1710,8 @@ def _artprice_candidates(lot: AuctionWatchLot) -> list[dict]:
             "image_url": _artprice_image_url(comparable.get("image_url")),
             "source_filename": (comparable.get("source_filenames") or [analysis.source_filename])[0],
             "source_filenames": comparable.get("source_filenames") or [analysis.source_filename],
-            "source_ids": comparable.get("source_ids") or [legacy_source["id"]],
+            "source_ids": source_ids,
+            **({"requires_artist_review": True} if requires_review else {}),
             "match_type": "artprice_html",
             "status": "sold",
             "sale_date": str(comparable.get("sale_date") or ""),
@@ -1771,6 +1782,7 @@ def _selected_resale_ids(
         if (
             candidate.get("provider") == "Artprice"
             and identifier in allowed
+            and not candidate.get("requires_artist_review")
             and identifier not in selected
             and (initialize_artprice or identifier not in previous_artprice_ids)
             and len(selected) < MAX_SELECTED_RESALE_COMPS

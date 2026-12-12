@@ -9,7 +9,7 @@ from zlib import error as ZlibError
 
 from bs4 import BeautifulSoup
 
-from .artprice_max_bid import parse_auction_results
+from .artprice_max_bid import VISUAL_LOT_URL_PREFIX, parse_auction_results, visual_sale_cards
 from .calendar_images import MAX_SAVED_IMAGE_BYTES, prepare_saved_calendar_image
 
 
@@ -68,36 +68,45 @@ def _companion_image_path(page, src):
     return str(path)
 
 
+def _sale_image_sources(soup, visual):
+    if visual:
+        for provider_id, _, _, link in visual_sale_cards(soup):
+            for image in link.select(".ai-result-card__image img[src]"):
+                yield provider_id, image["src"]
+        return
+    for tile in soup.find_all("div", id=_LOT_ID):
+        for image in tile.select(".lot-img img[src]"):
+            if image.find_parent("div", id=_LOT_ID) is tile:
+                yield tile["id"][4:], image["src"]
+
+
 def _read_sale_images(page, html, read_image):
-    sold_ids = {sale.provider_id for sale in parse_auction_results(html)}
+    sales = parse_auction_results(html)
+    sold_ids = {sale.provider_id for sale in sales}
+    visual = (sales[0].provider_url or "").startswith(VISUAL_LOT_URL_PREFIX)
     images = {}
     decoded = {}
     decoded_size = 0
     soup = BeautifulSoup(html, "html.parser")
-    for tile in soup.find_all("div", id=_LOT_ID):
-        provider_id = tile["id"][4:]
+    for provider_id, src in _sale_image_sources(soup, visual):
         if provider_id not in sold_ids or provider_id in images:
             continue
-        for image in tile.select(".lot-img img[src]"):
-            if image.find_parent("div", id=_LOT_ID) is not tile:
+        path = _companion_image_path(page, src)
+        if path is None:
+            continue
+        if path not in decoded:
+            raw = read_image(path)
+            if raw is None:
                 continue
-            path = _companion_image_path(page, image["src"])
-            if path is None:
-                continue
-            if path not in decoded:
-                raw = read_image(path)
-                if raw is None:
-                    continue
-                try:
-                    jpeg = prepare_saved_calendar_image(base64.b64encode(raw).decode("ascii"))
-                except ValueError as exc:
-                    raise ValueError(f"The saved artwork image for Artprice sale {provider_id} is invalid.") from exc
-                decoded_size += len(jpeg)
-                if decoded_size > MAX_ARTPRICE_ARCHIVE_BYTES:
-                    raise ValueError("The saved Artprice artwork exceeds the total image size limit.")
-                decoded[path] = jpeg
-            images[provider_id] = decoded[path]
-            break
+            try:
+                jpeg = prepare_saved_calendar_image(base64.b64encode(raw).decode("ascii"))
+            except ValueError as exc:
+                raise ValueError(f"The saved artwork image for Artprice sale {provider_id} is invalid.") from exc
+            decoded_size += len(jpeg)
+            if decoded_size > MAX_ARTPRICE_ARCHIVE_BYTES:
+                raise ValueError("The saved Artprice artwork exceeds the total image size limit.")
+            decoded[path] = jpeg
+        images[provider_id] = decoded[path]
     return images
 
 
