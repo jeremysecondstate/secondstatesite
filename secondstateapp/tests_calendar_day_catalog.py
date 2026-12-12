@@ -277,6 +277,63 @@ class CalendarDayCatalogLinkTests(TestCase):
                 self.assertEqual((row["weschlers_lot_url"], row["url"]), expected[row["id"]])
                 self.assertNotIn("abell_lot_url", row)
 
+    def test_link_session_two_direct_bidding_pages_for_all_calendar_lots(self):
+        entries = json.loads((Path(__file__).parent / "data" / "link_gallery_20261212.json").read_text(encoding="utf-8"))
+        numbers = {*range(408, 416), 439, 440, 445, 446, 461, 474, 480, 486, 487, 491, 492, 493,
+                   *range(501, 518), 519, 520, 619, 659, 685}
+        self.assertCountEqual([entry["lot_number"] for entry in entries], map(str, numbers))
+        self.assertEqual(len({entry["lot_url"] for entry in entries}), len(numbers))
+        expected = {}
+        for entry in entries:
+            number = entry["lot_number"]
+            official = entry["lot_url"]
+            self.assertRegex(official, r"^https://www\.linkauctiongalleries\.com/auction-lot/[^/]+_[a-f0-9]{10}$")
+            token = official.rsplit("_", 1)[1]
+            is_random = number != "492"
+            lot = watch_lot(
+                source_lot_id=entry["source_lot_id"], auction_house="Link Auction Galleries",
+                event_at=datetime(2026, 12, 12, 8, tzinfo=CALENDAR_ZONE), lot_number=number,
+                lot_url=f"https://www.invaluable.com/auction-lot/print-{number}-c-{token}",
+                sale_url="https://www.invaluable.com/catalog/313VIH2KA1" if is_random else "",
+                artist="Off-roster artist" if is_random else "Salvador Dali", artist_watchlist_name="",
+                random_lot=is_random,
+            )
+            expected[lot.pk] = (official, lot.lot_url)
+            if not is_random:
+                tracked = lot.pk
+        day = {"day": "2026-12-12"}
+        for route, params, ids in (
+            ("auction_calendar_day_lots", day, {tracked}),
+            ("auction_calendar_day_lots", {**day, "artists": "all"}, set(expected)),
+            ("auction_calendar_random_lots", day, set(expected) - {tracked}),
+        ):
+            page = self.client.get(reverse(route), params).json()
+            rows = page["lots"]
+            for number in range(2, page.get("pages", 1) + 1):
+                rows.extend(self.client.get(reverse(route), {**params, "page": number}).json()["lots"])
+            self.assertCountEqual([row["id"] for row in rows], ids)
+            for row in rows:
+                self.assertEqual((row["link_lot_url"], row["url"]), expected[row["id"]])
+
+    def test_link_fuji_requires_matching_session_and_listing(self):
+        fuji = {
+            "source": "Invaluable", "source_lot_id": "207805396", "auction_house": "Link Auction Galleries",
+            "event_at": datetime(2026, 12, 12, 8, tzinfo=CALENDAR_ZONE), "lot_number": "619",
+            "sale_url": "https://www.invaluable.com/catalog/313VIH2KA1",
+            "lot_url": "https://www.invaluable.com/auction-lot/fuji-619-c-7d722813c8",
+        }
+        self.assertEqual(verified_house_bid_links(SimpleNamespace(**fuji)), {
+            "link_lot_url": "https://www.linkauctiongalleries.com/auction-lot/hiroaki-takahashi-japanese-1871-1944-fuji-from-mi_7d722813c8",
+        })
+        for mismatch in (
+            {"event_at": datetime(2026, 12, 11, 8, tzinfo=CALENDAR_ZONE)},
+            {"sale_url": "https://www.invaluable.com/catalog/other-session"},
+            {"source_lot_id": "207805269"}, {"lot_number": "492"},
+            {"lot_url": "https://www.invaluable.com/auction-lot/fuji-619-c-344cfcd380"},
+        ):
+            with self.subTest(mismatch=mismatch):
+                self.assertEqual(verified_house_bid_links(SimpleNamespace(**(fuji | mismatch))), {})
+
     def test_catalog_html_and_day_json_negotiate_gzip(self):
         lot = watch_lot()
         day = "2026-07-25"

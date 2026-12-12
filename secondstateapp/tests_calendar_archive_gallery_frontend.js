@@ -51,7 +51,8 @@ const appendText = (parent, tag, className, textContent) => {
   return parent.appendChild(child);
 };
 const makeGallery = new Function("document", "appendText", "externalLink",
-  `${template.slice(start, end)}\nreturn appendArchiveGallery;`)(document, appendText, () => new Element("a"));
+  `${template.slice(start, end)}\nreturn appendArchiveGallery;`)(document, appendText,
+    (href, className, textContent) => Object.assign(new Element("a"), {href, className, textContent}));
 const images = ["https://example.test/one.jpg", "https://example.test/two.jpg", "https://example.test/three.jpg"];
 
 function gallery() {
@@ -74,6 +75,17 @@ function key(target, value, options = {}) {
   target.dispatch("keydown", event);
   return event;
 }
+
+test("Link's direct lot and the original auction link remain available beneath the artwork", () => {
+  const direct = "https://www.linkauctiongalleries.com/auction-lot/hiroaki-takahashi-japanese-1871-1944-fuji-from-mi_7d722813c8";
+  const original = "https://www.invaluable.com/auction-lot/fuji-619-c-7d722813c8";
+  for (const url of [original, direct]) {
+    const figure = makeGallery({image_urls: images, url, link_lot_url: direct});
+    const links = figure.querySelectorAll("*").filter(el => el.tagName === "a");
+    assert.deepEqual(links.map(a => a.href), url === direct ? [direct] : [direct, original]);
+    assert.equal(links[0].textContent, "Link Lot ↗");
+  }
+});
 
 test("ordinary arrows, Home and End navigate supplied images within their boundaries", () => {
   const page = gallery();
