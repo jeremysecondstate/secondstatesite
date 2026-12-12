@@ -62,3 +62,10 @@ CAZA = FeaturedSale(
     "https://www.invaluable.com/catalog/RBZ4P1G6CQ",
     Path(__file__).with_name("data") / "caza_prints_20261208.json",
 )
+
+JESCHKE = FeaturedSale(
+    datetime(2026, 12, 12, 10, tzinfo=timezone.utc),
+    "Modern and Contemporary Art - Auction 162",
+    "https://www.invaluable.com/catalog/fr1ccb76vg",
+    Path(__file__).with_name("data") / "jeschke_prints_20261212.json",
+)

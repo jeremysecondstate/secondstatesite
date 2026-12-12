@@ -68,7 +68,7 @@ from .calendar_catalog_scope import (
     regular_catalog_artist_filter, regular_catalog_record,
 )
 from .calendar_december_sessions import published_december_session
-from .calendar_featured_sales import CAZA, SIMPSON, SOULIS
+from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
 from .calendar_house_bid_links import verified_house_bid_links
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
@@ -331,6 +331,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     soulis = SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at)
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
     caza = CAZA.lot(lot.source, lot.source_lot_id, lot.event_at)
+    jeschke = JESCHKE.lot(lot.source, lot.source_lot_id, lot.event_at)
     designs = [
         {**design, "url": research_urls(design["artist"], bookmarks_only=True)[0]}
         for design in (caza or {}).get("designs", ())
@@ -358,9 +359,13 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     display_lot_number = calendar_lot_number(lot)
     lot_url = _url(lot.lot_url)
     sale_url = _url(lot.sale_url) or (timed_catalog["catalog_url"] if timed_catalog else "")
-    featured_sale = next((sale for sale, entry in ((SOULIS, soulis), (RAGO, official), (CAZA, caza)) if entry), None)
+    featured_sale = next((sale for sale, entry in (
+        (SOULIS, soulis), (RAGO, official), (CAZA, caza), (JESCHKE, jeschke),
+    ) if entry), None)
     if not sale_url and featured_sale:
         sale_url = featured_sale.url
+    if not lot_url and jeschke:
+        lot_url = _url(jeschke["lot_url"])
     return {
         "id": lot.pk,
         "source": lot.source,
@@ -922,6 +927,7 @@ def _calendar_overview(request, selected_month, month_weeks, now_local, zone, ex
     def sale_for(lot):
         return (
             SOULIS.sale_for(lot) or RAGO.sale_for(lot) or CAZA.sale_for(lot, identity="sale:" + CAZA.url)
+            or JESCHKE.sale_for(lot, identity="sale:" + JESCHKE.url)
             or verified_sale(lot)
             or published_december_session(lot) or published_catalog(lot)
             or linked_catalogs.sale(lot) or published_invaluable_link(lot)

@@ -14,7 +14,7 @@ from django.urls import reverse
 from .tests_calendar import CALENDAR_ZONE, watch_lot
 from .calendar_house_bid_links import verified_house_bid_links
 from .calendar_rago import MANIFEST, SALE_START, SALE_URL
-from .calendar_featured_sales import CAZA, SIMPSON, SOULIS
+from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
 from .calendar_catalog_scope import calendar_tracked_credit, is_regular_catalog_lot
 
 
@@ -104,6 +104,44 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual([row["id"] for row in random["lots"]], [saved.pk])
         self.assertNotIn("soulis_lot_url", random["lots"][0])
         self.assertEqual(list(existing.values()), before)
+
+    def test_jeschke_prints_use_invaluable_and_exclude_unselected_lots(self):
+        manifest = json.loads(JESCHKE.manifest.read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest), 768)
+        self.assertEqual(len(JESCHKE.lots), len(manifest))
+        self.assertEqual({row["source"] for row in manifest}, {"Invaluable"})
+        first, last = manifest[0], manifest[-1]
+        sale = {
+            "event_at": JESCHKE.start, "auction_house": "Jeschke Jadi Auctions Berlin GmbH",
+            "sale_title": "", "sale_url": "", "artist_watchlist_name": "", "random_lot": True,
+        }
+        uncredited = watch_lot(**sale, source_lot_id=first["source_lot_id"], lot_number=first["lot_number"],
+                               artist="", lot_url="")
+        off_roster = watch_lot(**sale, source_lot_id=last["source_lot_id"], lot_number=last["lot_number"],
+                               artist="Off-roster printmaker", lot_url=last["lot_url"],
+                               image_url="https://image.invaluable.com/housePhotos/Jeschke/23/810123/H0123-L123.jpg")
+        unrelated = watch_lot(**sale, source_lot_id="outside-selection", artist="", medium="Painting")
+        watch_lot(**{**sale, "sale_url": "https://drouot.com/en/v/188842"}, source="Drouot",
+                  source_lot_id="36000001", lot_url="https://drouot.com/en/l/36000001-print",
+                  lot_number=last["lot_number"], artist="Joan Miró", superseded_by=off_roster, active=False)
+        self.assertIsNone(JESCHKE.lot("Drouot", first["source_lot_id"], JESCHKE.start))
+        self.assertIsNone(JESCHKE.lot("Invaluable", first["source_lot_id"], CAZA.start))
+        tracked = calendar_tracked_credit()
+        self.assertTrue(is_regular_catalog_lot(uncredited, tracked))
+        self.assertFalse(is_regular_catalog_lot(unrelated, tracked))
+        day = "2026-12-12"
+        response = self.client.get(reverse("auction_calendar"), {"day": day, "view": "catalog"})
+        group, = response.context["calendar_sales_data"][day]
+        self.assertEqual((group["sale_url"], group["sale_title"], group["lot_count"]), (JESCHKE.url, JESCHKE.title, 2))
+        self.assertEqual(response.context["oliver_calendar_sales_data"][day], [])
+        data = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()
+        rows = {row["id"]: row for row in data["lots"]}
+        self.assertEqual(set(rows), {uncredited.pk, off_roster.pk})
+        self.assertEqual(rows[uncredited.pk]["lot_url"], first["lot_url"])
+        self.assertEqual(rows[off_roster.pk]["lot_url"], last["lot_url"])
+        self.assertEqual({row["sale_url"] for row in rows.values()}, {JESCHKE.url})
+        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()
+        self.assertEqual([row["id"] for row in random["lots"]], [unrelated.pk])
 
     def test_caza_prints_share_one_sale_in_both_calendars(self):
         sale = {"source": "Invaluable", "auction_house": "Caza Sikes", "event_at": CAZA.start,
