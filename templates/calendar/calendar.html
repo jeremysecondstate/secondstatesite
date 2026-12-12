@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=random-lots-browse-20261128">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=artprice-photos-20261212">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=evidence-bulk-20261027">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=bid-research-20261118">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
@@ -513,6 +513,7 @@
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=published-pace-20261211"></script>
 <script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=random-lots-artist-search-20261128"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sale-images-20261118"></script>
+<script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=20261212"></script>
 <script src="{% static 'secondstateapp/liveart_manual_entry.js' %}?v=archive-fx-modes-20261028"></script>
 <script src="{% static 'secondstateapp/research_queue.js' %}?v=queue-20261118"></script>
 <script>
@@ -2610,8 +2611,38 @@
     const pageInputs = [fields.artprice_html, fields.artprice_visual_html];
     const htmlHint = document.createElement("small");
     htmlHint.id = `${fields.artprice_html.id}-hint`;
-    htmlHint.textContent = "For Visual Search, save the results grid after searching Artprice with an image. Use either box or both. Choose up to 10 pages, with 5 MB per HTML page and 25 MB total.";
+    htmlHint.textContent = "Save the results as a complete webpage. Visual Search photos usually live in a separate _files folder. Both boxes share a limit of 10 pages, 5 MB per HTML page and 25 MB total.";
     visualField.appendChild(htmlHint);
+    const photoFolder = window.ArtpricePhotoFolder;
+    const canConnect = photoFolder?.supported();
+    const folderBar = document.createElement("div");
+    folderBar.className = "artprice-photo-connection";
+    const connectFolder = document.createElement("button");
+    const disconnectFolder = document.createElement("button");
+    connectFolder.type = disconnectFolder.type = "button";
+    disconnectFolder.textContent = "Disconnect";
+    const folderState = document.createElement("small");
+    folderState.setAttribute("role", "status");
+    let reconnect = false;
+    const showConnection = (folder) => {
+      const active = folder?.permission === "granted";
+      reconnect = Boolean(folder);
+      connectFolder.hidden = active;
+      disconnectFolder.hidden = !folder;
+      connectFolder.textContent = folder ? "Reconnect Artprice folder" : "Connect Artprice folder";
+      folderState.textContent = active
+        ? "Automatic photos from " + folder.name + " · Only matching Visual Search artwork is attached."
+        : folder ? "Allow read access again to include photos from " + folder.name + "."
+        : "Allow read access to the folder where you save Artprice HTML pages, such as artprice-html. This browser will remember it and attach matching photos.";
+    };
+    const refreshConnection = async () => {
+      if (canConnect) showConnection(await photoFolder.status());
+    };
+    if (canConnect) {
+      showConnection(null);
+      folderBar.append(connectFolder, folderState, disconnectFolder);
+      visualField.appendChild(folderBar);
+    }
     pageInputs.forEach((input) => input.setAttribute("aria-describedby", `${htmlHint.id} ${input.getAttribute("aria-describedby")}`));
     const companionField = addInput("artprice_companion", "Artwork photo folder (optional)", {
       type: "file",
@@ -2622,7 +2653,7 @@
     companionInput.webkitdirectory = true;
     if (!supportsCompanionFolder) companionField.hidden = true;
     const companionHint = document.createElement("small");
-    companionHint.textContent = "For reliable photos, choose the _files folder saved with one HTML page, or upload each page and its folder together as a ZIP.";
+    companionHint.textContent = "For a single upload, choose the matching _files folder here or upload the HTML and folder together as a ZIP.";
     const clearCompanion = document.createElement("button");
     clearCompanion.type = "button";
     clearCompanion.className = "archive-source-remove";
@@ -3414,7 +3445,14 @@
         pageInputs.forEach((input) => { input.value = ""; });
         companionInput.value = "";
         clearCompanion.hidden = true;
-        setStatus(payload.message || "Artprice analysis updated.", "success");
+        const missing = action === "add_sources" && analysis?.comparables?.filter(record =>
+          record.provider_url?.startsWith("https://www.artprice.com/visual-search/lot/") && !record.image_url);
+        if (missing?.length) {
+          const absent = missing.length === 1 ? "1 Visual Search photo is missing." : missing.length + " Visual Search photos are missing.";
+          setStatus("Sales saved. " + absent + " Add the same page again with its matching _files folder or ZIP to restore photos without changing bids.", "warning");
+        } else {
+          setStatus(payload.message || "Artprice analysis updated.", "success");
+        }
         await liveart.refresh();
       } catch (error) {
         setStatus(error instanceof Error ? error.message : fallbackMessage, "error");
@@ -3432,8 +3470,25 @@
     });
     pageInputs.forEach((input) => input.addEventListener("change", () => {
       pageInputs.forEach((field) => field.setCustomValidity(""));
+      refreshConnection();
       setStatus("");
     }));
+    const changePhotoFolder = async (connect) => {
+      if (busy) return;
+      setBusy(true);
+      try {
+        showConnection(await (connect ? photoFolder.connect(reconnect) : photoFolder.disconnect()));
+        setStatus("");
+      } catch (error) {
+        if (error.name !== "AbortError") {
+          setStatus("Could not update the connection. Choose the parent folder containing the HTML pages. For one upload, use Artwork photo folder or a ZIP.", "error");
+        }
+      } finally {
+        setBusy(false);
+      }
+    };
+    connectFolder.addEventListener("click", () => changePhotoFolder(true));
+    disconnectFolder.addEventListener("click", () => changePhotoFolder(false));
     companionInput.addEventListener("change", () => {
       clearCompanion.hidden = !companionInput.files.length;
       setStatus("");
@@ -3445,45 +3500,68 @@
       setStatus("");
     });
 
-    const selectedCompanionImages = async (pages, folderFiles) => {
-      const available = new Map(folderFiles.map((file) => [file.webkitRelativePath, file]));
-      const folders = new Set(folderFiles.map((file) => file.webkitRelativePath.split("/")[0]));
-      const matching = pages.filter((file) => /\.html?$/i.test(file.name)
-        && folders.has(file.name.replace(/\.html?$/i, "_files")));
-      if (folders.size !== 1 || matching.length !== 1) {
-        throw new Error("Choose the _files folder that matches one selected Artprice HTML page.");
-      }
-      const page = matching[0];
+    const artworkPaths = (page, html, manual) => {
       const folder = page.name.replace(/\.html?$/i, "_files");
       // Template content stays inert. Only send photographs referenced by lot tiles.
       const template = document.createElement("template");
-      template.innerHTML = await page.text();
-      const images = new Map();
+      template.innerHTML = html;
+      const paths = new Set();
       const tiles = 'div[id^="lot-"], .ai-result-card';
       for (const tile of template.content.querySelectorAll(tiles)) {
         const visual = tile.classList.contains("ai-result-card");
-        if (!visual && !/^lot-[0-9]+$/.test(tile.id)) continue;
+        if (!visual && (!manual || !/^lot-[0-9]+$/.test(tile.id))) continue;
+        if (visual) {
+          if (!tile.querySelector(".ai-result-card__badge--adjudication")) continue;
+          const sold = Array.from(tile.querySelectorAll(".ai-result-card__price")).some(row =>
+            row.querySelector(".ai-result-card__price-label")?.textContent.trim().toLowerCase() === "hammer price"
+            && /^(?:US\$|\$|USD)\s*\d/.test(row.querySelector(".ai-result-card__price-value")?.textContent.trim() || ""));
+          if (!sold) continue;
+        }
         const artwork = visual
-          ? 'a.ai-result-card__main[href*="/visual-search/lot/"] .ai-result-card__image img[src]'
+          ? 'a.ai-result-card__main[href] .ai-result-card__image img[src]'
           : ".lot-img img[src]";
         for (const image of tile.querySelectorAll(artwork)) {
           if (image.closest(tiles) !== tile) continue;
+          if (visual && !/^(?:https:\/\/(?:www\.)?artprice\.com)?\/visual-search\/lot\/[0-9]+\/?(?:[?#].*)?$/.test(image.closest("a").getAttribute("href"))) continue;
           const src = image.getAttribute("src");
           if (/[?#]/.test(src)) continue;
           let path;
           try { path = decodeURIComponent(src).replace(/^\.\//, ""); }
           catch (_) { continue; }
-          const file = available.get(path);
-          if (!file || !path.startsWith(folder + "/") || /[\\:]/.test(path)
+          const name = path.split("/").pop();
+          if (!path.startsWith(folder + "/") || /[\\:]/.test(path)
               || /(^|\/)\.{1,2}(\/|$)/.test(path)
-              || (/\./.test(file.name) && !/\.(jpe?g|png|webp)$/i.test(file.name))
-              || /^img-non-dispo(?:\.|$)/i.test(file.name)) continue;
-          images.set(path, file);
+              || (/\./.test(name) && !/\.(jpe?g|png|webp)$/i.test(name))
+              || /^img-non-dispo(?:\.|$)/i.test(name) || (manual && !manual.has(path))) continue;
+          paths.add(path);
           break;
         }
       }
-      if (!images.size) {
-        throw new Error("No saved artwork photos matched this HTML. Use Save Page As with Webpage, Complete on the Artprice results page, then choose the HTML and its new _files folder.");
+      return [...paths];
+    };
+
+    const selectedCompanionImages = async (files, folderFiles) => {
+      const pages = files.filter(file => /\.html?$/i.test(file.name));
+      const manual = new Map(folderFiles.map(file => [file.webkitRelativePath, file]));
+      const folders = new Set(folderFiles.map(file => file.webkitRelativePath.split("/")[0]));
+      const folderFor = page => page.name.replace(/\.html?$/i, "_files");
+      const matches = pages.filter(page => folders.has(folderFor(page)));
+      if (manual.size && (folders.size !== 1 || matches.length !== 1)) {
+        throw new Error("Choose the _files folder that matches one selected Artprice HTML page.");
+      }
+      const images = new Map();
+      const automatic = canConnect && (await photoFolder.status())?.permission === "granted";
+      for (const page of pages) {
+        if (page === matches[0]) {
+          const paths = artworkPaths(page, await page.text(), manual);
+          if (!paths.length) throw new Error("No artwork matched this HTML. Choose the _files folder saved with the page.");
+          paths.forEach(path => images.set(path, manual.get(path)));
+        } else if (automatic) {
+          const html = await page.text();
+          if (!html.includes("ai-result-card") || pages.some(other => other !== page && folderFor(other) === folderFor(page))) continue;
+          const photos = await photoFolder.match(page, artworkPaths(page, html));
+          photos.forEach((file, path) => images.set(path, file));
+        }
       }
       return images;
     };
@@ -3515,7 +3593,7 @@
       const formData = buildAssumptionData("add_sources");
       files.forEach((file) => formData.append("artprice_html", file, file.name));
       const folderFiles = Array.from(companionInput.files || []);
-      if (folderFiles.length) {
+      if (folderFiles.length || canConnect) {
         setBusy(true);
         try {
           const images = await selectedCompanionImages(files, folderFiles);
@@ -3576,6 +3654,7 @@
       applyAnalysis(null);
     }
     return () => {
+      refreshConnection();
       loadAnalysis();
       liveart.load();
     };

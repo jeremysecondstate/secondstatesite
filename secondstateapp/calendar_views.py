@@ -47,7 +47,7 @@ from .artprice_max_bid import (
 )
 from .artprice_research_links import artprice_research_links
 from .artprice_saved_page import (
-    MAX_ARTPRICE_HTML_BYTES, read_artprice_companion_images, read_artprice_saved_page,
+    MAX_ARTPRICE_HTML_BYTES, _safe_member_name, read_artprice_companion_images, read_artprice_saved_page,
 )
 from .artist_research_registry import artist_liveart_url, artist_research_urls
 from .auction_email import (
@@ -1352,6 +1352,30 @@ def _read_artprice_upload(upload, companion_files=None) -> tuple[str, str, dict[
     return source_filename[-255:], html_text, images
 
 
+def _artprice_companions_by_page(uploads, paths, image_files):
+    """Match each photo folder to exactly one HTML page, leaving ZIPs self-contained."""
+    if len(paths) != len(image_files) or len(set(paths)) != len(paths):
+        raise _ArtpriceAnalysisRequestError("Select the saved HTML page's matching _files folder.")
+
+    pages_by_folder = defaultdict(list)
+    for upload in uploads:
+        page = Path(upload.name)
+        if page.suffix.casefold() in {".html", ".htm"}:
+            pages_by_folder[page.stem + "_files"].append(upload.name)
+
+    companions = defaultdict(dict)
+    for path, image in zip(paths, image_files):
+        folder, _, relative = path.partition("/")
+        pages = pages_by_folder.get(folder, [])
+        if (
+            len(pages) != 1 or not relative or not _safe_member_name(path)
+            or relative.rsplit("/", 1)[-1] != image.name
+        ):
+            raise _ArtpriceAnalysisRequestError("Select the saved HTML page's matching _files folder.")
+        companions[pages[0]][path] = image
+    return companions
+
+
 def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
     uploads = request.FILES.getlist("artprice_html")
     if not uploads:
@@ -1361,28 +1385,14 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
     image_files = request.FILES.getlist("artprice_companion_image")
     if sum(upload.size for upload in uploads + image_files) > MAX_ARTPRICE_UPLOAD_BYTES:
         raise _ArtpriceAnalysisRequestError("Upload at most 25 MB of Artprice files at a time.", status=413)
-    paths = request.POST.getlist("artprice_companion_path")
-    if len(paths) != len(image_files) or len(set(paths)) != len(paths):
-        raise _ArtpriceAnalysisRequestError("Select the saved HTML page's matching _files folder.")
-    companion_upload = None
-    if paths:
-        folders = {path.partition("/")[0] for path in paths}
-        matching = [
-            upload for upload in uploads
-            if Path(upload.name).suffix.casefold() in {".html", ".htm"}
-            and folders == {Path(upload.name).stem + "_files"}
-        ]
-        if len(matching) != 1:
-            raise _ArtpriceAnalysisRequestError("Select the saved HTML page's matching _files folder.")
-        companion_upload = matching[0]
-    companion_files = dict(zip(paths, image_files))
+    companions = _artprice_companions_by_page(
+        uploads, request.POST.getlist("artprice_companion_path"), image_files,
+    )
     sources = []
     pending_images = {}
     expanded_html_bytes = 0
     for upload in uploads:
-        filename, html_text, images = _read_artprice_upload(
-            upload, companion_files if upload is companion_upload else None,
-        )
+        filename, html_text, images = _read_artprice_upload(upload, companions.get(upload.name))
         html_bytes = html_text.encode("utf-8")
         expanded_html_bytes += len(html_bytes)
         if expanded_html_bytes > MAX_ARTPRICE_UPLOAD_BYTES:

@@ -98,7 +98,11 @@ Selecting **Email Tray** reveals **Send Email**. Its dialog confirms the current
 
 ### Archive research workflow
 
-Day Workbench sale rows and the saved-file source ledger show available artwork photographs. Click a thumbnail to enlarge it. Images from Artprice's protected links may expire. For lasting thumbnails, save the Artprice results as a complete webpage and choose the HTML under **Saved Artprice pages** and its matching `_files` directory under **Artwork photo folder**. You can also upload one ZIP containing the page and its folder. The site keeps only validated, staff-only artwork images matched to individual sold lots. Uploaded HTML is parsed as data, and uploaded scripts are never run.
+Day Workbench sale rows and the source ledger show available artwork photographs. Click a thumbnail to enlarge it. Save Artprice results as a complete webpage. Artist sales history can include remote image links that expire. Visual Search typically saves photos in the matching `_files` folder beside the HTML.
+
+In Gallery Dossier, select **Connect Artprice folder** in a supported desktop browser. Choose a dedicated parent folder such as `artprice-html` containing the HTML pages and their `_files` folders. The browser remembers a read-only folder handle. When you add a Visual Search HTML page, it checks that the saved copy matches byte for byte and attaches only referenced artwork from the corresponding folder. Use **Reconnect Artprice folder** if permission expires or **Disconnect** to forget the folder.
+
+For a single upload, select the matching `_files` directory under **Artwork photo folder** or upload a ZIP containing one page and its folder. Adding the identical HTML again with photos fills missing images without recalculating bids or changing selections. Photos are validated, matched to sold lots and stored for staff only. Uploaded scripts never run.
 
 To recover photos for an existing source, select the same HTML file and its artwork folder or upload the matching ZIP. The original HTML's content digest matches the saved source so the upload can update photo metadata while preserving source counts, selected sales, assumptions, saved calculations, and their timestamps. Existing LiveArt results can acquire photos on a new user-initiated search.
 

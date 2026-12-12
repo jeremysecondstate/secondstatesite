@@ -27,27 +27,95 @@ class Element {
     this.change();
   }
 }
-function uploadForm() {
+function uploadForm(photoFolder, tiles = [], response = {}) {
   const requests = [];
+  const status = [];
   const context = vm.createContext({
     idPrefix: "workbench-", lot: {id: 441}, maxBidMethodLabels: {}, maxBidDefaults: {}, requests,
-    document: {createElement: () => new Element()}, validateAssumptions: () => true,
+    window: {ArtpricePhotoFolder: photoFolder}, status,
+    document: {createElement: name => name === "template"
+      ? {content: {querySelectorAll: () => tiles}} : new Element()}, validateAssumptions: () => true,
     buildAssumptionData: action => { assert.equal(action, "add_sources"); return new URLSearchParams(); },
-    busy: false, setBusy() {}, setStatus() {}, updateActionState() {},
+    busy: false, setBusy() {}, setStatus(...args) { status.push(args); }, updateActionState() {},
     analyzeButton: {}, recalculateButton: {}, deleteButton: {}, csrfToken: "token",
     artpriceAnalysisCache: new Map(), artpriceAnalysisInstances: {}, syncLotInstances() {},
     liveart: {refresh() {}},
-    requestAnalysisJson(url, options) { requests.push(options.body); return {}; },
+    requestAnalysisJson(url, options) { requests.push(options.body); return response; },
   });
   const controls = block('const form = document.createElement("form");', 'const advanced = document.createElement("details");');
   const handlers = block("const postAnalysis =", 'recalculateButton.addEventListener("click"');
   return vm.runInContext(controls + handlers + `
     ({artist: fields.artprice_html, visual: fields.artprice_visual_html, folder: companionInput,
-      grid, requests, submit: () => form.submit({preventDefault() {}})})
+      grid, requests, status, connectFolder, disconnectFolder, folderState,
+      submit: () => form.submit({preventDefault() {}})})
   `, context);
 }
 const MB = 1024 * 1024;
 const file = (name, size = 1024) => ({name, size, toString: () => name});
+
+function visualTile(src, price = "$ 395", href = "/visual-search/lot/123") {
+  const tile = {
+    classList: {contains: name => name === "ai-result-card"},
+    querySelector: selector => selector.endsWith("badge--adjudication"),
+    querySelectorAll: selector => selector.endsWith("__price")
+      ? [{querySelector: label => ({textContent: label.endsWith("-label") ? "Hammer price" : price})}]
+      : [{getAttribute: () => src, closest: el => el === "a" ? {getAttribute: () => href} : tile}],
+  };
+  return tile;
+}
+
+test("connecting once attaches only the selected Visual Search pages' sold artwork", async () => {
+  let connection = null;
+  const pathsRead = [];
+  const folder = {
+    supported: () => true, status: async () => connection,
+    connect: async () => connection = {name: "artprice-html", permission: "granted"},
+    disconnect: async () => connection = null,
+    match: async (page, paths) => {
+      pathsRead.push([page.name, ...paths]);
+      return new Map(paths.map(path => [path, file(path.split("/")[1])]));
+    },
+  };
+  const p = uploadForm(folder, [
+    visualTile("./fuji_files/xl%281%29"), visualTile("./fuji_files/xl(2)", "Not sold"),
+    visualTile("./fuji_files/xl(3)", "$ 2,000", "https://example.com/visual-search/lot/987"),
+    visualTile("./fuji_files/../other.jpg"), visualTile("./fuji_files/logo.svg"),
+    visualTile("./village_files/xl"), visualTile("./different_files/xl"),
+  ]);
+  await p.connectFolder.click();
+  assert.equal(p.connectFolder.hidden, true);
+  assert.match(p.folderState.textContent, /artprice-html/);
+  const visual = name => ({...file(name), text: async () => "ai-result-card"});
+  p.visual.choose(visual("fuji.html"), visual("village.htm"));
+  p.artist.choose({...file("artist.html"), text: async () => "lot-123"});
+  await p.submit();
+  assert.deepEqual(pathsRead, [["fuji.html", "fuji_files/xl(1)"], ["village.htm", "village_files/xl"]]);
+  assert.deepEqual(p.requests[0].getAll("artprice_companion_path"), ["fuji_files/xl(1)", "village_files/xl"]);
+  assert.deepEqual(p.requests[0].getAll("artprice_companion_image"), ["xl(1)", "xl"]);
+  await p.disconnectFolder.click();
+  assert.equal(p.disconnectFolder.hidden, true);
+  p.visual.choose(visual("fuji.html"));
+  await p.submit();
+  assert.equal(p.requests[1].has("artprice_companion_image"), false);
+});
+
+test("a one-time folder takes precedence and missing photos have recovery instructions", async () => {
+  const page = {...file("fuji.html"), text: async () => "ai-result-card"};
+  const folder = {supported: () => true, status: async () => ({permission: "prompt"}),
+    match: () => assert.fail("Do not read an unauthorized directory")};
+  const p = uploadForm(folder, [visualTile("./fuji_files/xl")], {
+    analysis: {comparables: [{provider_url: "https://www.artprice.com/visual-search/lot/123"}]},
+  });
+  p.visual.choose(page);
+  await p.submit();
+  assert.equal(p.requests[0].has("artprice_companion_image"), false);
+  assert.match(p.status.at(-1)[0], /matching _files folder/);
+  assert.equal(p.status.at(-1)[1], "warning");
+  p.visual.choose(page);
+  p.folder.choose({...file("xl"), webkitRelativePath: "fuji_files/xl"});
+  await p.submit();
+  assert.deepEqual(p.requests[1].getAll("artprice_companion_path"), ["fuji_files/xl"]);
+});
 
 test("either Artprice input accepts HTML or ZIP, and combined selections post once and reset", async () => {
   for (const [artist, visual] of [[["artist.html"], []], [[], ["fuji.html"]], [["artist.htm"], ["fuji.html", "other.zip"]]]) {

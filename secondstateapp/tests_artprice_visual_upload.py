@@ -12,6 +12,7 @@ from django.urls import reverse
 from PIL import Image
 
 from .tests_artprice_react_store import react_store_html
+from .tests_artprice_saved_page import raster
 from .tests_artprice_visual import visual_card, visual_page
 from .tests_calendar import watch_lot
 
@@ -95,6 +96,66 @@ class ArtpriceVisualUploadTests(TestCase):
                     self.assertEqual(artwork.size, (48, 32))
             finally:
                 response.close()
+
+    def test_multiple_pages_keep_same_named_photos_in_their_own_folders(self):
+        fuji = visual_page(
+            visual_card("9142217", "$ 379"),
+            visual_card("42397404", "$ 2,100", image="./lake_files/xl"),
+        )
+        lake = visual_page(visual_card("333", "$ 800", image="./lake_files/xl"))
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=Path(folder) / "media"):
+            response = self.client.post(self.upload_url, {
+                "action": "add_sources",
+                "artprice_html": [
+                    SimpleUploadedFile("fuji.html", fuji.encode()),
+                    SimpleUploadedFile("lake.htm", lake.encode()),
+                ],
+                # Photo order deliberately differs from page order.
+                "artprice_companion_path": ["lake_files/xl", "fuji_files/xl"],
+                "artprice_companion_image": [
+                    SimpleUploadedFile("xl", raster("blue")),
+                    SimpleUploadedFile("xl", raster("red")),
+                ],
+            })
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()["analysis"]["source_count"], 2)
+            sales = {item["provider_id"]: item for item in self.preview()["candidates"]}
+            self.assertFalse(sales["42397404"].get("image_url"))
+            for identifier, channel in (("9142217", 0), ("333", 2)):
+                delivered = self.client.get(sales[identifier]["image_url"])
+                try:
+                    self.assertEqual(delivered.status_code, 200)
+                    with Image.open(BytesIO(b"".join(delivered.streaming_content))) as artwork:
+                        self.assertGreater(artwork.getpixel((1, 1))[channel], 250)
+                finally:
+                    delivered.close()
+
+    def test_one_bad_or_ambiguous_photo_path_rejects_the_whole_batch(self):
+        folder = self.enterContext(TemporaryDirectory())
+        self.enterContext(self.settings(MEDIA_ROOT=Path(folder) / "media"))
+        fuji = visual_page(visual_card("9142217")).encode()
+        lake = visual_page(visual_card("333", "$ 800", image="./lake_files/xl")).encode()
+        for filename, path, image_name in (
+            ("fuji.html", "fuji_files/xl(1)", "xl(1)"),
+            ("fuji.htm", "fuji_files/xl(1)", "xl(1)"),
+            ("lake.htm", "unrelated_files/xl", "xl"),
+            ("lake.htm", "lake_files/../fuji_files/xl", "xl"),
+            ("lake.htm", "lake_files/wrong-name", "xl"),
+            ("lake.htm", "fuji_files/xl", "xl"),
+        ):
+            with self.subTest(filename=filename, path=path):
+                response = self.client.post(self.upload_url, {
+                    "action": "add_sources",
+                    "artprice_html": [SimpleUploadedFile("fuji.html", fuji), SimpleUploadedFile(filename, lake)],
+                    "artprice_companion_path": ["fuji_files/xl", path],
+                    "artprice_companion_image": [
+                        SimpleUploadedFile("xl", raster("red")),
+                        SimpleUploadedFile(image_name, raster("blue")),
+                    ],
+                })
+                self.assertEqual(response.status_code, 400, response.content)
+                self.assertIn("matching _files folder", response.json()["error"])
+                self.assertIsNone(self.client.get(self.upload_url).json()["analysis"])
 
     def test_visual_and_artist_pages_share_a_sale_and_keep_ordinary_selection_behavior(self):
         self.upload(visual_page(

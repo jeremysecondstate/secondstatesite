@@ -1412,6 +1412,34 @@ body:has(.lot-browser[open]) {
   grid-column: 1 / -1;
 }
 
+.artprice-photo-connection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 12px;
+  align-items: center;
+  padding: 10px 0;
+  border-block: 1px solid var(--research-line, var(--calendar-line));
+}
+
+.artprice-photo-connection button {
+  border: 1px solid currentColor;
+  padding: 7px 10px;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: inherit;
+  cursor: pointer;
+}
+
+.artprice-photo-connection button:hover { text-decoration: underline; }
+.artprice-analysis-field .artprice-photo-connection small {
+  flex: 1 1 210px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.artprice-analysis-status.is-warning { color: var(--calendar-gold); }
+.research-workspace .artprice-analysis-status.is-warning { color: #82470b; }
+
 .artprice-analysis-advanced {
   margin-top: 10px;
   border: 1px solid var(--calendar-line);
