@@ -79,3 +79,47 @@ class CalendarArtistTests(TestCase):
         self.assertFalse(is_calendar_artist(group, "Andy Warhol", keys))
         self.assertFalse(is_calendar_artist(group, "", keys))
         self.assertTrue(is_calendar_artist("Andy Warhol", "Unknown artist", keys))
+
+    def test_named_portfolio_contributors_and_qualified_credits(self):
+        names = tracked_artist_names(CALENDAR_ROSTER)
+        for credit, expected in (
+            ("Arman, Boris Bucan, Corneille, José De Guimaraes And Luis Gordillo", "Arman"),
+            ("Allan Kaprow, Wolf Vostell, Panamarenko and other artists", "Panamarenko"),
+            ("Christo-Jeanne Claude, Paul Bogaret, Antonio Girbes", "Christo"),
+            ("Hiroshige, Shuntai, Toyokini I", "Hiroshige (1797)"),
+            ("Various Artists, including Roy Lichtenstein", "Roy Lichtenstein"),
+            ("Georg Baselitz and others, with a record sleeve by Andy Warhol", "Andy Warhol"),
+            ("Pablo Picasso (ink drawing); photographer uncredited", "Pablo Picasso"),
+            ("Joan Miró (bois gravés), Jacques Dupin (texte)", "Joan Miró"),
+            ("Valério Adami, D’après Joan Miró (reproductions)", "Joan Miró"),
+            ("D’après Pablo Picasso (catalogue), Christian Bérard", "Pablo Picasso"),
+            ("After Utagawa Hiroshige (reprint)", "Hiroshige (1797)"),
+            ("After Henri Matisse (collotype after his drawing)", "Henri Matisse"),
+            ("Henry Moore (sculptor, signatory and attributed photographer)", "Henry (1898) Moore"),
+            ("Gerhard Richter (catalogued as Gerard Richter)", "Gerhard Richter"),
+            ("Léonor Fini (catalogued as Léonord Fini)", "Leonor Fini"),
+            ("Alexandre CALDER", "Alexander (1898) Calder"),
+            ("After Sonia Delaunay-Terk", "Sonia Delaunay"),
+            ("HENRI MARIE RAYMOND DE TOULOUSE- LAUTREC-MONFA", "Henri de Toulouse-Lautrec"),
+            ("Antoni Tàpies Puig for Artika", "Antoni Tàpies"),
+            ("D’après Albert DURER", "Albrecht (1471) Dürer"),
+            ("D’après Yoshimoto Nara", "Yoshitomo Nara"),
+        ):
+            with self.subTest(credit=credit):
+                self.assertEqual(tracked_artist_match(credit, names), expected)
+                self.assertTrue(is_calendar_artist(credit, "", frozenset(names)))
+
+    def test_reference_lists_and_surname_first_names_do_not_supply_credits(self):
+        for credit in (
+            "Vahanyan, Arman", "Vahanyan, Arman, another artist",
+            "Arman Vahanyan, Boris Bucan, Corneille", "Jeanne-Claude",
+            "Hiroshige UTAGAWA, école de (XIXe siècle)", "École de Pablo Picasso",
+            "Uncredited posters for exhibitions of Kandinsky, Walasse Ting, Riopelle and René Char",
+            "Signed by Keith Haring; poster designer unspecified",
+            "Photographs of artists, including Roy Lichtenstein",
+            "Unidentified photographers (Yayoi Kusama installations)",
+            "Max Ernst (exhibition credit)", "Various artists (catalogued as Joan Miró)",
+            "Alexander Stirling Calder", "After Robert Delaunay", "Utagawa Hiroshige II (reprint)",
+        ):
+            with self.subTest(credit=credit):
+                self.assertFalse(is_calendar_artist(credit, "Arman", calendar_artist_keys()))

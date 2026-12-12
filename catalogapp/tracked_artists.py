@@ -21,7 +21,13 @@ _ALIASES = {
     "Leroy Neimann": ("LeRoy Neiman",),
     "John W Nieto": ("John Nieto",),
     "Friedensreich Hundertwasser": ("Friedrich Hundertwasser",),
-    "Albrecht Dürer": ("Albrecht Duerer",),
+    "Albrecht Dürer": ("Albrecht Duerer", "Albert Dürer"),
+    "Alexander (1898) Calder": ("Alexandre Calder",),
+    "Antoni Tàpies": ("Antoni Tàpies Puig",),
+    "Henri de Toulouse-Lautrec": ("Henri Marie Raymond de Toulouse-Lautrec-Monfa",),
+    "Sonia Delaunay": ("Sonia Delaunay-Terk",),
+    "Yoshitomo Nara": ("Yoshimoto Nara",),
+    "Christo": ("Christo-Jeanne Claude",),
     "Auguste Renoir": ("Pierre-Auguste Renoir", "August Renoir"),
     "Francisco de Goya": ("Goya",),
     "Giovanni Battista Piranesi": ("Giovanni Battista Piranèse", "Jean-Baptiste Piranèse"),
@@ -46,8 +52,12 @@ _END_QUALIFIER = re.compile(
 _CONTRIBUTORS = re.compile(r"\s*;\s*|\s+(?:and|et|und|&|\+|×|x|/|-|with|after\.?|d['’]après)\s+", re.I)
 _CREDIT_ROLE = re.compile(
     r"\s*\((?:lithographs?|etchings?|screenprints?|illus\.|as catalogued|signature attributed|"
-    r"(?:engraved|interpretive engraving) by [^()]+)\)$", re.I
+    r"ink drawing|bois gravés|reproductions?|reprint|catalogue|collotype after his drawing|"
+    r"sculptor, signatory and attributed photographer|catalogued as [^()]+|"
+    r"(?:engraved|interpretive engraving) by [^()]+)\)(?=$|[,;]|\s)", re.I
 )
+_PORTFOLIO_LEAD = re.compile(r"^various artists,?\s+including\s+", re.I)
+_SLEEVE_CREDIT = re.compile(r"^(?:a )?record sleeve by\s+", re.I)
 _GROUP_CREDIT = re.compile(r"(?:d['’]après )?plusieurs artistes,\s+de (\S+) à (\S+)", re.I)
 _NATIONALITY = (
     r"American|Argentine|Australian|Austrian|Belgian|Brazilian|British|Canadian|Chilean|Chinese|"
@@ -61,7 +71,8 @@ _LIFESPAN = re.compile(
 )
 _REFERENCE_ONLY = re.compile(
     r"\b(?:inspired by|(?:in (?:the )?)?(?:style|manner|taste) of|school of|circle of|follower of|"
-    r"homage to|hommage à|portrait of|subject of|depicting|dans (?:le style|la manière) de)\b", re.I
+    r"homage to|hommage à|portrait of|subject of|depicting|exhibitions? of|école de|"
+    r"dans (?:le style|la manière) de)\b", re.I
 )
 
 
@@ -127,13 +138,17 @@ def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
 @lru_cache(maxsize=32768)
 def _credit_keys(credit: str) -> tuple[str, ...]:
     def identity(value):
-        value = _LIFESPAN.sub("", _CREDIT_ROLE.sub("", value.strip()))
+        value = _LIFESPAN.sub("", _SLEEVE_CREDIT.sub("", value.strip()))
+        value = re.sub(r"\s+for Artika$", "", value, flags=re.I)
         return artist_identity_key(_END_QUALIFIER.sub("", _QUALIFIER.sub("", value)))
 
+    # Remove only known role notes before splitting a credit. A note can
+    # contain commas, "after" or "and" without naming another contributor.
+    credit = _PORTFOLIO_LEAD.sub("", _CREDIT_ROLE.sub("", credit.strip()))
     # An inspiration or subject clause can name several artists. Its scope
     # extends over those names even when they are joined by "and".
     parts = _REFERENCE_ONLY.split(credit, maxsplit=1)
-    if len(parts) == 2 and not parts[1].strip(" .,;-)"):
+    if len(parts) == 2 and not re.sub(r"^\s*\([^()]*\)$", "", parts[1]).strip(" .,;-)"):
         # "Picasso, Pablo (style of)" describes a reference as well.
         return ()
     credit = parts[0].rstrip(" ,;-(")
@@ -141,10 +156,14 @@ def _credit_keys(credit: str) -> tuple[str, ...]:
     keys = [identity(credit)] if len(contributors) > 1 else []
     for part in contributors:
         keys.append(identity(part))
-        # A comma also occurs in surname-first names. Only accept a component
-        # of a comma-separated list when it supplies a whole multi-word name.
+        # A two-part credit may be surname-first. In longer lists a mononym
+        # can lead the list or follow a full name, but "Vahanyan, Arman"
+        # must never qualify through the forename alone.
         if "," in part:
-            keys.extend(key for name in part.split(",") if " " in (key := identity(name)))
+            items = [identity(name) for name in part.split(",") if name.strip()]
+            for index, key in enumerate(items):
+                if " " in key or (len(items) >= 3 and (index == 0 or " " in items[index - 1])):
+                    keys.append(key)
     return tuple(dict.fromkeys(filter(None, keys)))
 
 
