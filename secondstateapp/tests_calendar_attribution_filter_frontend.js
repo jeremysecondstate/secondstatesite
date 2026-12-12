@@ -324,6 +324,27 @@ test("Show more paginates the filtered sequence while retaining original card in
   assert.equal(p.galleryMore.hidden, true);
 });
 
+test("Show more reuses visible cards and continues house groups unless the prior order changed", () => {
+  const lots = Array.from({length: 60}, (_, i) => lot(i, {auction_house: i < 32 ? "A" : "B"}));
+  const p = page(lots);
+  p.galleryCard = source => ({dataset: {galleryLotId: String(source.id)}, focus() { this.focused = true; }});
+  const cards = () => p.galleryGrid.children.filter(child => child.dataset.galleryLotId);
+  const headings = () => p.galleryGrid.children.filter(child => child.tag === "h3").map(child => child.textContent);
+  p.galleryGrid.querySelectorAll = cards;
+  p.run(between('  galleryMore.addEventListener("click"', '  galleryPrevious.addEventListener("click"'));
+  p.run('galleryOrganization.group = "house"; renderGalleryCards()');
+  const first = cards()[0];
+  p.galleryMore.events.click();
+  assert.equal(cards().length, 48);
+  assert.equal(cards()[0], first);
+  assert.deepEqual(headings(), ["A · 32 lots", "B · 28 lots"]);
+  [lots[0], lots[1]] = [lots[1], lots[0]];
+  p.galleryMore.events.click();
+  assert.deepEqual(cards().map(card => card.dataset.galleryLotId), lots.map(source => String(source.id)));
+  assert.deepEqual(headings(), ["A · 32 lots", "B · 28 lots"]);
+  assert.equal(cards()[48].focused, true);
+});
+
 test("attribution URL state survives month and research links independently of tray and artist filters", () => {
   const p = page([lot(1, {email_tray_selected: true})], "oliver");
   p.galleryHideAttributed = true;

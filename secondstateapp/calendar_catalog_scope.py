@@ -38,20 +38,26 @@ def is_regular_catalog_lot(lot, tracked):
                                            lot.artist, lot.artist_watchlist_name, tracked))
 
 
-def regular_catalog_artist_filter(request):
-    if not hasattr(request, "_calendar_artist_filter"):
-        # Use stored credits on survivors, including historical lots with no watchlist FK.
-        lots = AuctionWatchLot.objects.filter(superseded_by__isnull=True)
-        pairs = list(lots.order_by().values_list("artist", "artist_watchlist_name").distinct())
-        tracked = calendar_tracked_credit()
-        names = {label for pair in pairs for label in pair if tracked(label)}
-        qualified = {credit for credit, watch in pairs
-                     if credit not in names and regular_catalog_credit(credit, watch, tracked)}
-        request._calendar_artist_filter = (
-            Q(artist__in=names) | Q(artist_watchlist_name__in=names, artist__in=qualified)
-            | RAGO.catalog_filter() | SOULIS.catalog_filter() | CAZA.catalog_filter()
-        )
-    return request._calendar_artist_filter
+def regular_catalog_artist_filter(request, *, day_bounds=None):
+    if hasattr(request, "_calendar_artist_filter"):
+        return request._calendar_artist_filter
+    # Standalone day requests only need credits that occur on that local day.
+    # Only a complete filter may be reused for other dates on this request.
+    lots = AuctionWatchLot.objects.filter(superseded_by__isnull=True)
+    if day_bounds:
+        lots = lots.filter(event_at__gte=day_bounds[0], event_at__lt=day_bounds[1])
+    pairs = list(lots.order_by().values_list("artist", "artist_watchlist_name").distinct())
+    tracked = calendar_tracked_credit()
+    names = {label for pair in pairs for label in pair if tracked(label)}
+    qualified = {credit for credit, watch in pairs
+                 if credit not in names and regular_catalog_credit(credit, watch, tracked)}
+    result = (
+        Q(artist__in=names) | Q(artist_watchlist_name__in=names, artist__in=qualified)
+        | RAGO.catalog_filter() | SOULIS.catalog_filter() | CAZA.catalog_filter()
+    )
+    if not day_bounds:
+        request._calendar_artist_filter = result
+    return result
 
 
 def clear_regular_random_flags(regular_ids):

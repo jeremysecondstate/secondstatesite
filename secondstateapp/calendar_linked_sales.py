@@ -21,6 +21,7 @@ with (Path(__file__).with_name("data") / "invaluable_catalog_links.csv").open(en
         for row in csv.DictReader(_file)
     }
 
+_INVALUABLE_LOT_PATH = re.compile(r"/auction-lot/[^/]+-([0-9]+[a-zA-Z]?)-c-[a-fA-F0-9]{10}/?")
 _PHOTO = re.compile(r"(/housePhotos/[A-Za-z0-9_-]+/[0-9]+/[0-9]+/H[0-9]+)-[A-Za-z0-9_-]+\.(?i:jpg)")
 _LEMPERTZ_SESSIONS = {
     "/housePhotos/Lempertz/82/821482": (
@@ -61,10 +62,10 @@ def _drouot_catalog(lot):
 
 def _numbered_invaluable_lot(lot):
     number = lot.lot_number
-    if not re.fullmatch(r"[0-9]+[a-zA-Z]?", number or ""):
+    if not number or not number.isascii():
         return False
-    lot_path = _provider_path(lot.lot_url, _INVALUABLE_HOSTS)
-    return bool(re.fullmatch(rf"/auction-lot/[^/]+-(?i:{number})-c-[a-fA-F0-9]{{10}}/?", lot_path))
+    match = _INVALUABLE_LOT_PATH.fullmatch(_provider_path(lot.lot_url, _INVALUABLE_HOSTS))
+    return bool(match and match[1].lower() == number.lower())
 
 
 def invaluable_catalog_ref(url):

@@ -1,10 +1,11 @@
 from copy import deepcopy
 from datetime import datetime, timezone
 from types import SimpleNamespace
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from .sale_geography import sale_geography
+from .sale_geography import _index_sale_countries, sale_geography
 
 
 class SaleGeographyTests(SimpleTestCase):
@@ -86,6 +87,20 @@ class SaleGeographyTests(SimpleTestCase):
     def test_online_only_location_can_use_verified_house(self):
         self.assert_country("US", auction_house="Dennis Auction Service", location="Online only")
         self.assert_country("GB", auction_house="Britannica Auctions", location="online")
+
+    def test_same_day_sale_index_preserves_catalog_checks_and_registry_order(self):
+        shared = {"auction_house": "Unlisted Hôuse", "source": "Drouot", "date": "2026-12-12"}
+        url = "https://example.org/catalog"
+        index = _index_sale_countries([
+            {**shared, "country_code": "FR", "sale_urls": [url + "?session=1", url]},
+            {**shared, "country_code": "GB", "sale_urls": [url + "?session=2", url]},
+        ])
+        with patch("secondstateapp.sale_geography._SALE_COUNTRIES", index):
+            self.assert_country("FR", event_at=shared["date"], sale_url=url + "/")
+            self.assert_country("GB", event_at=shared["date"], sale_url=url + "?session=2")
+            self.assert_country("", event_at=shared["date"], sale_url=url + "?session=3")
+            self.assert_country("", event_at="2026-12-13", sale_url=url)
+            self.assert_country("", event_at=shared["date"], source="Invaluable", sale_url=url)
 
     def test_wilsons_fine_art_uses_verified_local_house_without_overriding_source(self):
         for source_lot_id, number in (("207602069", "1022"), ("207602701", "1032")):

@@ -7,10 +7,11 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
-from .calendar_linked_sales import LinkedCatalogs, published_invaluable_link
+from .calendar_linked_sales import LinkedCatalogs, _numbered_invaluable_lot, published_invaluable_link
 from .calendar_published_catalogs import published_catalog
 from .calendar_sales import verified_sale
 from .calendar_views import _group_lots, _sale_identity
+from .lot_presentation import artist_display_name
 from .models import AuctionBidBoardAnalysis, AuctionEmailBatch, AuctionEmailBatchItem, AuctionWatchLot
 from .research_queue_models import ResearchQueueItem
 from .tests_calendar import CALENDAR_ZONE, stored_analysis, watch_lot
@@ -39,6 +40,16 @@ def alyes_values(identity, **changes):
 class VerifiedTimedSaleGroupingTests(SimpleTestCase):
     def lot(self, identity="first", **changes):
         return AuctionWatchLot(**alyes_values(identity, **changes))
+
+    def test_invaluable_lot_path_requires_the_complete_number_and_optional_letter(self):
+        url = "https://www.invaluable.com/auction-lot/etching-1964-012a-c-Ab01234567/"
+        self.assertTrue(_numbered_invaluable_lot(self.lot(lot_number="012A", lot_url=url)))
+        for number in ("12A", "012", "012B", "012AA", "", "1964-012a"):
+            with self.subTest(number=number):
+                self.assertFalse(_numbered_invaluable_lot(self.lot(lot_number=number, lot_url=url)))
+        for invalid in (url.replace("invaluable.com", "example.com"), url.replace("Ab01", "Zb01"), url + "extra"):
+            with self.subTest(url=invalid):
+                self.assertFalse(_numbered_invaluable_lot(self.lot(lot_number="012A", lot_url=invalid)))
 
     def test_showplace_missing_link_requires_the_verified_house_day_photo_and_number(self):
         start = datetime(2027, 2, 16, 16, tzinfo=timezone.utc)
@@ -219,6 +230,24 @@ class TimedSaleCalendarViewTests(TestCase):
         clock = patch("secondstateapp.calendar_views.timezone.now", return_value=SALE_START - timedelta(days=1))
         clock.start()
         self.addCleanup(clock.stop)
+
+    def test_month_only_formats_visible_upcoming_artists_and_skips_off_day_models(self):
+        for index in range(11):
+            artist = "Banksy" if index == 10 else "Joan Miró"
+            watch_lot(
+                source_lot_id=f"sale-{index}", sale_url=f"https://www.invaluable.com/catalog/sale-{index}",
+                event_at=SALE_START + timedelta(minutes=index), artist=artist, artist_watchlist_name=artist,
+            )
+        with (
+            patch.object(AuctionWatchLot, "__init__", autospec=True, side_effect=AuctionWatchLot.__init__) as loaded,
+            patch("secondstateapp.calendar_views.artist_display_name", wraps=artist_display_name) as formatted,
+        ):
+            context = self.client.get(reverse("auction_calendar"), {"day": "2026-11-07", "artists": "all"}).context
+        loaded.assert_not_called()
+        self.assertEqual({call.args[0] for call in formatted.call_args_list}, {"Joan Miró"})
+        self.assertEqual(len(context["calendar_sales_data"]["2026-11-08"]), 11)
+        for scope in ("upcoming_groups", "oliver_upcoming_groups"):
+            self.assertEqual([sale["artists"] for sale in context[scope]], ["Miró, Joan"] * 10)
 
     def test_november_22_alyes_catalog_groups_linked_and_unlinked_lots_at_the_first_closing(self):
         day = "2026-11-22"

@@ -1,20 +1,47 @@
 import json
 import os
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import get_script_prefix, reverse, set_script_prefix
 
-from .calendar_views import _group_lots, _lot_json
+from . import artist_research_registry
+from .calendar_views import _catalog_rows, _group_lots, _lot_json, _with_catalog_details
 from .models import AuctionWatchLot
 from .tests_calendar import CALENDAR_ZONE, stored_analysis, watch_lot
+from .tests_liveart_artist_links import bookmarks
 
 
 @override_settings(CALENDAR_TIME_ZONE="America/Los_Angeles")
 class CalendarPresentationTests(TestCase):
     def setUp(self):
         self.client.force_login(get_user_model().objects.create_user("presentation-admin", is_staff=True))
+
+    def test_catalog_reuses_routes_and_artist_files_only_within_each_response(self):
+        for i, name in enumerate(("Jane Example", "Another Artist", "Jane Example")):
+            watch_lot(source_lot_id=str(i), artist=name, artist_watchlist_name=name)
+        lots = list(_with_catalog_details(AuctionWatchLot.objects.order_by("id")))
+        self.addCleanup(set_script_prefix, get_script_prefix())
+        with TemporaryDirectory() as directory, self.settings(BASE_DIR=Path(directory)):
+            docs = Path(directory) / "docs"
+            docs.mkdir()
+            for prefix, url in (("/tenant/0/", ""), ("/other/", "https://www.liveart.ai/artists/abc123/jane-example")):
+                set_script_prefix(prefix)
+                if url:
+                    (docs / "artist-links.html").write_text(bookmarks(("Jane Example", url)), encoding="utf-8")
+                with patch("secondstateapp.calendar_views.reverse", wraps=reverse) as routes, \
+                        patch.object(artist_research_registry, "_signature", wraps=artist_research_registry._signature) as files:
+                    rows, _ = _catalog_rows(RequestFactory().get("/"), lots, CALENDAR_ZONE, set(), {})
+                self.assertEqual(routes.call_count, len({call.args[0] for call in routes.call_args_list}))
+                self.assertCountEqual([call.args[0].name for call in files.call_args_list],
+                                      ["artist-links.html", "artprice-artist-links.json"])
+                self.assertEqual(rows[0]["artist_liveart_url"], url)
+                for lot, row in zip(lots, rows):
+                    expected = _lot_json(lot, CALENDAR_ZONE)
+                    self.assertEqual({key: row[key] for key in expected}, expected)
 
     def test_screenshot_examples_render_cleanly_without_rewriting_source_or_links(self):
         cases = (

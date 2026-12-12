@@ -1,7 +1,7 @@
 """Offline artist links shared by whole-sale and watchlist Calendar lots."""
 
 from collections import defaultdict
-from functools import lru_cache
+from functools import cached_property, lru_cache
 import json
 from pathlib import Path
 import re
@@ -220,16 +220,6 @@ def _lookup(name, bookmarks_signature, generated_signature):
     )
 
 
-def artist_research_urls(name: str, *, bookmarks_only: bool = False) -> tuple[str, str]:
-    """Resolve artist links, optionally restricting the sources to artist-links.html."""
-    docs = Path(settings.BASE_DIR) / "docs"
-    return _lookup(
-        str(name or "").strip(),
-        _signature(docs / "artist-links.html"),
-        None if bookmarks_only else _signature(docs / "artprice-artist-links.json"),
-    )
-
-
 @lru_cache(maxsize=4096)
 def _liveart_lookup(name, bookmarks_signature):
     matches = {}
@@ -242,9 +232,29 @@ def _liveart_lookup(name, bookmarks_signature):
     return next(iter(matches.values())) if len(matches) == 1 else ""
 
 
+class ArtistResearchRegistry:
+    """Check each local file once per batch, even when every artist is different."""
+
+    @cached_property
+    def _bookmarks(self):
+        return _signature(Path(settings.BASE_DIR) / "docs" / "artist-links.html")
+
+    @cached_property
+    def _generated(self):
+        return _signature(Path(settings.BASE_DIR) / "docs" / "artprice-artist-links.json")
+
+    def research_urls(self, name: str, *, bookmarks_only: bool = False) -> tuple[str, str]:
+        return _lookup(str(name or "").strip(), self._bookmarks, None if bookmarks_only else self._generated)
+
+    def liveart_url(self, name: str) -> str:
+        return _liveart_lookup(str(name or "").strip(), self._bookmarks)
+
+
+def artist_research_urls(name: str, *, bookmarks_only: bool = False) -> tuple[str, str]:
+    """Resolve artist links, optionally restricting the sources to artist-links.html."""
+    return ArtistResearchRegistry().research_urls(name, bookmarks_only=bookmarks_only)
+
+
 def artist_liveart_url(name: str) -> str:
     """Return one unambiguous saved LiveArt artist URL without a provider lookup."""
-    return _liveart_lookup(
-        str(name or "").strip(),
-        _signature(Path(settings.BASE_DIR) / "docs" / "artist-links.html"),
-    )
+    return ArtistResearchRegistry().liveart_url(name)

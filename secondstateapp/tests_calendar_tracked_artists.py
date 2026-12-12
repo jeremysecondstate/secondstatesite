@@ -3,10 +3,11 @@ from unittest.mock import patch
 from bs4 import BeautifulSoup
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase, override_settings
+from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 
 from catalogapp.artprice_artist_links import artist_identity_key
+from . import calendar_views
 from .models import AuctionWatchArtist, AuctionWatchLot
 
 
@@ -56,6 +57,42 @@ class CalendarTrackedArtistsTests(TestCase):
 
     def setUp(self):
         self.client.force_login(self.staff)
+
+    def test_day_scope_does_not_restrict_later_month_queries(self):
+        other_day = AuctionWatchLot.objects.create(
+            source="Invaluable", source_lot_id="next", artist="Andy Warhol",
+            event_at=datetime(2026, 12, 4, 8, tzinfo=timezone.utc),
+        )
+        request = RequestFactory().get("/calendar/")
+        bounds = (datetime(2026, 12, 3, 8, tzinfo=timezone.utc), other_day.event_at)
+        day = calendar_views._calendar_display_lots(request, day_bounds=bounds)
+        self.assertEqual(set(day.values_list("pk", flat=True)), self.visible)
+        self.assertTrue(calendar_views._calendar_display_lots(request).filter(pk=other_day.pk).exists())
+
+    @patch("secondstateapp.calendar_views._calendar_revision", return_value="sample-1")
+    def test_only_calendar_summaries_are_shared_and_lot_changes_invalidate_them(self, revision):
+        calendar_views._month_overviews.clear()
+        self.addCleanup(calendar_views._month_overviews.clear)
+        url = reverse("auction_calendar")
+        params = {"day": self.day, "view": "catalog"}
+        with patch.object(calendar_views, "_random_lots_by_day", wraps=calendar_views._random_lots_by_day) as build:
+            page = self.client.get(url, params)
+            self.assertEqual(page.context["synced_lot_count"], len(self.visible))
+            pk = min(self.visible)
+            with patch.object(calendar_views, "selected_queue_state", return_value={pk: {"status": "new"}}):
+                refreshed = self.client.get(url, {**params, "view": "research", "lot": pk})
+            self.assertEqual(build.call_count, 1)
+            row = next(item for item in refreshed.context["calendar_data"][self.day] if item["id"] == pk)
+            self.assertTrue(row["research_queue_selected"])
+            self.assertIn("no-store", refreshed["Cache-Control"])
+            all_saved = self.client.get(url, {**params, "artists": "all"})
+            self.assertEqual(all_saved.context["synced_lot_count"], len(self.visible | self.other))
+            self.assertEqual(build.call_count, 2)
+            AuctionWatchLot.objects.filter(pk=pk).update(artist="Unknown", artist_watchlist_name="")
+            revision.return_value = "sample-2"
+            changed = self.client.get(url, params)
+            self.assertEqual(changed.context["synced_lot_count"], len(self.visible) - 1)
+            self.assertEqual(build.call_count, 3)
 
     @patch("secondstateapp.calendar_views.timezone.now", return_value=datetime(2026, 12, 1, tzinfo=timezone.utc))
     def test_default_and_all_saved_use_same_scope_across_views(self, _now):

@@ -14,6 +14,7 @@ from datetime import date, datetime, time, timedelta, timezone as datetime_timez
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
+from types import SimpleNamespace
 from urllib.parse import unquote, urlencode, urlparse
 from zoneinfo import ZoneInfo
 
@@ -21,9 +22,10 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import RequestDataTooBig, ValidationError
+from django.core.cache.backends.locmem import LocMemCache
 from django.core.paginator import EmptyPage, Paginator
 from django.core.validators import URLValidator
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Count, F, Max, Q
 from django.db.models.functions import TruncDate
 from django.http import JsonResponse
@@ -49,7 +51,7 @@ from .artprice_research_links import artprice_research_links
 from .artprice_saved_page import (
     MAX_ARTPRICE_HTML_BYTES, _safe_member_name, read_artprice_companion_images, read_artprice_saved_page,
 )
-from .artist_research_registry import artist_liveart_url, artist_research_urls
+from .artist_research_registry import ArtistResearchRegistry, artist_liveart_url, artist_research_urls
 from .auction_email import (
     AuctionEmailConfigurationError,
     compose_auction_email,
@@ -242,8 +244,8 @@ def _time_label(lot: AuctionWatchLot, zone: ZoneInfo, *, published_closing=False
     return local.strftime(pattern).lstrip("0")
 
 
-def _group_lots(lots: list[AuctionWatchLot], zone: ZoneInfo, sale_for=verified_sale) -> list[dict]:
-    grouped: dict[str, list[AuctionWatchLot]] = {}
+def _group_lots(lots, zone: ZoneInfo, sale_for=verified_sale, *, include_artists=True) -> list[dict]:
+    grouped = {}
     for lot in lots:
         grouped.setdefault(_sale_identity(lot, sale_for), []).append(lot)
 
@@ -253,8 +255,7 @@ def _group_lots(lots: list[AuctionWatchLot], zone: ZoneInfo, sale_for=verified_s
         sale = next((match for lot in sale_lots if (match := sale_for(lot))), None)
         display_time = first
         if sale and sale.get("starts_at"):
-            display_time = copy(first)
-            display_time.event_at = sale["starts_at"]
+            display_time = SimpleNamespace(event_at=sale["starts_at"], is_all_day=first.is_all_day)
         if sale and sale.get("combined_starts"):
             by_time = {lot.event_at: lot for lot in sale_lots}
             starts = tuple(by_time[start] for start in sorted(by_time))
@@ -266,7 +267,10 @@ def _group_lots(lots: list[AuctionWatchLot], zone: ZoneInfo, sale_for=verified_s
         if sale and sale.get("catalog_url"):
             sale_url = sale["catalog_url"]
             sale_title = sale.get("session_title") or sale_title or sale.get("title", "")
-        artists = sorted({artist_display_name(name) for name in {_artist_label(lot) for lot in sale_lots}}, key=artist_sort_key)
+        artists = []
+        if include_artists:
+            names = {_artist_label(lot) for lot in sale_lots}
+            artists = sorted({artist_display_name(name) for name in names}, key=artist_sort_key)
         groups.append(
             {
                 "auction_house": clean_display_text(auction_house),
@@ -294,7 +298,31 @@ def _sale_json(group: dict) -> dict:
     }
 
 
-def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] | None = None, research_queue_state: dict | None = None) -> dict:
+class _CatalogLinks:
+    """Resolve shared links once per catalog response, respecting its URL prefix."""
+
+    def __init__(self):
+        self.artists = ArtistResearchRegistry()
+        self._routes = {}
+
+    def action(self, name, lot_id):
+        # Each action takes just one <int:lot_id> path segment. Split from
+        # the right so even a script prefix containing /0/ remains intact.
+        if name not in self._routes:
+            self._routes[name] = reverse(name, args=(0,)).rpartition("/0/")
+        prefix, segment, suffix = self._routes[name]
+        if not segment:
+            return reverse(name, args=(lot_id,))
+        return f"{prefix}/{lot_id}/{suffix}"
+
+
+def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] | None = None,
+              research_queue_state: dict | None = None, *, links: _CatalogLinks | None = None) -> dict:
+    def action_url(name):
+        return links.action(name, lot.pk) if links else reverse(name, args=(lot.pk,))
+
+    research_urls = links.artists.research_urls if links else artist_research_urls
+    liveart_url = links.artists.liveart_url if links else artist_liveart_url
     selected_lot_ids = selected_lot_ids or set()
     image_url = _calendar_lot_image(lot)
     canonical_oliver_house = oliver_lot_house(lot)
@@ -304,10 +332,10 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
     caza = CAZA.lot(lot.source, lot.source_lot_id, lot.event_at)
     designs = [
-        {**design, "url": artist_research_urls(design["artist"], bookmarks_only=True)[0]}
+        {**design, "url": research_urls(design["artist"], bookmarks_only=True)[0]}
         for design in (caza or {}).get("designs", ())
     ]
-    artist_artprice_url, artist_invaluable_url = artist_research_urls(source_artist)
+    artist_artprice_url, artist_invaluable_url = research_urls(source_artist)
     if lot.watchlist_artist_id and lot.watchlist_artist.artprice_url:
         try:
             artist_artprice_url = _validated_artist_artprice_url(lot.watchlist_artist.artprice_url)
@@ -386,25 +414,25 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "won_by_us": lot.won_by_us,
         "artist_artprice_url": artist_artprice_url,
         "artist_invaluable_url": artist_invaluable_url,
-        "artist_liveart_url": artist_liveart_url(source_artist),
+        "artist_liveart_url": liveart_url(source_artist),
         **artprice_research_links(lot.artist_watchlist_name or lot.artist, lot.title, artist_artprice_url),
         "artprice_url": lot.artprice_url,
-        "artprice_update_url": reverse("auction_lot_artprice_link", args=(lot.pk,)),
-        "artprice_analysis_url": reverse("auction_lot_artprice_analysis", args=(lot.pk,)),
-        "liveart_research_url": reverse("auction_lot_liveart_research", args=(lot.pk,)),
-        "liveart_analysis_url": reverse("auction_lot_liveart_analysis", args=(lot.pk,)),
-        "bid_board_url": reverse("auction_lot_bid_board", args=(lot.pk,)),
+        "artprice_update_url": action_url("auction_lot_artprice_link"),
+        "artprice_analysis_url": action_url("auction_lot_artprice_analysis"),
+        "liveart_research_url": action_url("auction_lot_liveart_research"),
+        "liveart_analysis_url": action_url("auction_lot_liveart_analysis"),
+        "bid_board_url": action_url("auction_lot_bid_board"),
         "max_bid_label": uses_max_bid_label(lot.event_at),
         "resale_research": resale_summary(lot),
-        "resale_report_url": reverse("auction_lot_resale_report", args=(lot.pk,)),
+        "resale_report_url": action_url("auction_lot_resale_report"),
         "saved_bid_board": saved_board_summary(getattr(lot, "bid_board_analysis", None)),
-        "saved_bid_board_url": reverse("auction_lot_saved_bid_board", args=(lot.pk,)),
-        "bid_board_email_url": reverse("auction_lot_bid_board_email", args=(lot.pk,)),
+        "saved_bid_board_url": action_url("auction_lot_saved_bid_board"),
+        "bid_board_email_url": action_url("auction_lot_bid_board_email"),
         "research_queue_selected": lot.pk in (research_queue_state or {}),
         "research_queue_status": (research_queue_state or {}).get(lot.pk, {}).get("status", ""),
-        "research_queue_update_url": reverse("research_queue_selection", args=(lot.pk,)),
+        "research_queue_update_url": action_url("research_queue_selection"),
         "email_tray_selected": lot.pk in selected_lot_ids,
-        "email_tray_update_url": reverse("auction_email_lot_selection", args=(lot.pk,)),
+        "email_tray_update_url": action_url("auction_email_lot_selection"),
         "ended": not lot.active,
     }
 
@@ -546,11 +574,13 @@ def _calendar_requested_date(day_value):
     return None
 
 
-def _calendar_display_lots(request):
+def _calendar_display_lots(request, *, day_bounds=None):
     lots = AuctionWatchLot.objects.filter(superseded_by__isnull=True)
+    if day_bounds:
+        lots = lots.filter(event_at__gte=day_bounds[0], event_at__lt=day_bounds[1])
     if request.GET.get("artists") == "all":
         return lots
-    return lots.filter(regular_catalog_artist_filter(request))
+    return lots.filter(regular_catalog_artist_filter(request, day_bounds=day_bounds))
 
 
 def _with_catalog_details(lots):
@@ -560,7 +590,8 @@ def _with_catalog_details(lots):
 
 
 def _catalog_rows(request, lots, zone, selected_lot_ids, research_queue_state):
-    rows = [_lot_json(lot, zone, selected_lot_ids, research_queue_state) for lot in lots]
+    links = _CatalogLinks()
+    rows = [_lot_json(lot, zone, selected_lot_ids, research_queue_state, links=links) for lot in lots]
     calendar_data = defaultdict(list)
     for row in rows:
         calendar_data[row["calendar_day"]].append(row)
@@ -573,9 +604,8 @@ def _catalog_rows(request, lots, zone, selected_lot_ids, research_queue_state):
 
 def _day_lot_data(request, selected_day, zone, selected_lot_ids, research_queue_state):
     day_start, day_end = _utc_bounds(selected_day, selected_day + timedelta(days=1), zone)
-    lots = _with_catalog_details(_calendar_display_lots(request)).filter(
-        event_at__gte=day_start, event_at__lt=day_end,
-    ).order_by("event_at", "auction_house", "artist", "id")
+    lots = _calendar_display_lots(request, day_bounds=(day_start, day_end))
+    lots = _with_catalog_details(lots).order_by("event_at", "auction_house", "artist", "id")
     rows, retained = _catalog_rows(request, lots, zone, selected_lot_ids, research_queue_state)
     return {"day": selected_day.isoformat(), "lots": rows, "retained_research_lot": retained}
 
@@ -839,37 +869,41 @@ def auction_calendar_usd_prices(request):
         return JsonResponse({"error": "Choose a valid calendar day (YYYY-MM-DD)."}, status=400)
 
     day_start, day_end = _utc_bounds(selected_day, selected_day + timedelta(days=1), _calendar_zone())
-    lots = _calendar_display_lots(request).filter(event_at__gte=day_start, event_at__lt=day_end)
+    lots = _calendar_display_lots(request, day_bounds=(day_start, day_end))
     return JsonResponse({"day": day_value, "lots": _catalog_usd_prices(lots)})
 
 
-@never_cache
-@staff_member_required
-@gzip_page
-def auction_calendar(request):
-    zone = _calendar_zone()
-    now_local = timezone.localtime(timezone.now(), zone)
-    # Previously saved dossier/queue links can point directly to an artist who
-    # has left the roster. Keep that explicit lot accessible in the saved view.
-    requested_lot = request.GET.get("lot", "")
-    requested_date = _calendar_requested_date(request.GET.get("day", ""))
-    if (request.GET.get("view") == "research" and request.GET.get("artists") != "all"
-            and requested_date and re.fullmatch(r"[0-9]{1,18}", requested_lot)):
-        day_start, day_end = _utc_bounds(requested_date, requested_date + timedelta(days=1), zone)
-        target = AuctionWatchLot.objects.filter(
-            pk=requested_lot, event_at__gte=day_start, event_at__lt=day_end,
-        ).values_list("id", "superseded_by_id").first()
-        if target and not _calendar_display_lots(request).filter(pk=target[1] or target[0]).exists():
-            params = request.GET.copy()
-            params["artists"] = "all"
-            return redirect(f"{reverse('auction_calendar')}?{params.urlencode()}")
-    # A shared research link can name its day without a separate month parameter.
-    selected_month = _month_start(
-        request.GET.get("month") or (request.GET.get("day") or "")[:7],
-        now_local.date(),
-    )
+# Keep only a few small, staff-independent grids per worker. Never store a
+# request, model instance, day payload, price or research selection here.
+_month_overviews = LocMemCache("calendar-months", {"max_entries": 8, "timeout": 300})
+
+
+def _calendar_revision():
+    """Fingerprint visible Postgres row versions, including bulk syncs and deletes."""
+    if connection.vendor != "postgresql" or not connection.get_autocommit():
+        return None
+    # Each committed change to a lot creates a new xmin, even when the writer
+    # bypasses Django's save() and synced_at. Hash each version with its primary
+    # key so rows changed by the same transaction don't cancel each other out.
+    table = connection.ops.quote_name(AuctionWatchLot._meta.db_table)
+    with connection.cursor() as cursor:
+        cursor.execute(f"SELECT count(*), bit_xor(hashint8extended(id, xmin::text::bigint)) FROM {table}")
+        count, digest = cursor.fetchone()
+    return f"{count}:{digest}"
+
+
+def _calendar_overview(request, selected_month, month_weeks, now_local, zone, extra_day):
+    revision = _calendar_revision()
+    if revision is not None:
+        roster = (Path(settings.BASE_DIR) / "docs" / "artist-links.html").stat()
+        all_artists = request.GET.get("artists") == "all"
+        key = (f"{revision}:{roster.st_mtime_ns}:{roster.st_size}:{zone}:{now_local.date()}:"
+               f"{selected_month}:{all_artists}:{extra_day}")
+        overview = _month_overviews.get(key)
+        if overview is not None:
+            return overview
+
     following_month = _next_month(selected_month)
-    month_weeks = month_calendar.Calendar(firstweekday=0).monthdatescalendar(selected_month.year, selected_month.month)
     range_start, range_end = _utc_bounds(month_weeks[0][0], month_weeks[-1][-1] + timedelta(days=1), zone)
     today_start, upcoming_end = _utc_bounds(now_local.date(), now_local.date() + timedelta(days=181), zone)
 
@@ -893,20 +927,17 @@ def auction_calendar(request):
             or linked_catalogs.sale(lot) or published_invaluable_link(lot)
         )
 
-    active_email_batch = AuctionEmailBatch.objects.filter(is_active=True).first()
-    selected_lot_ids = set(active_email_batch.items.values_list("lot_id", flat=True)) if active_email_batch else set()
-    research_queue_state = selected_queue_state()
-
-    # Month navigation needs sale/artist grouping and verified-sale identifiers.
-    # Fetch prices, saved research and action URLs only for the day being read.
-    summary_lots = _calendar_display_lots(request).only(
+    # Use lightweight rows for the grid and upcoming sales. Only the selected
+    # day's detail needs model instances, prices, research and action URLs.
+    summary_lots = _calendar_display_lots(request).values_list(
         "id", "event_at", "is_all_day", "active", "source", "source_lot_id", "sale_url", "sale_title",
         "auction_house", "artist", "artist_watchlist_name", "lot_number", "lot_url", "image_url",
+        named=True,
     ).order_by("event_at", "auction_house", "artist", "id")
     month_lots = summary_lots.filter(
         event_at__gte=range_start, event_at__lt=range_end,
     )
-    lots_by_day: dict[date, list[AuctionWatchLot]] = defaultdict(list)
+    lots_by_day = defaultdict(list)
     for lot in month_lots:
         lots_by_day[timezone.localtime(lot.event_at, zone).date()].append(lot)
 
@@ -916,9 +947,12 @@ def auction_calendar(request):
     random_lots_by_day = _random_lots_by_day(zone, regular_catalog_artist_filter(request))
 
     def summarize_day(day, day_lots):
-        groups = _group_lots(day_lots, zone, sale_for)
+        # Only the final upcoming lists display artist names.
+        groups = _group_lots(day_lots, zone, sale_for, include_artists=False)
         oliver_lots = [lot for lot in day_lots if oliver_lot_house(lot)]
-        scoped_groups = groups if len(oliver_lots) == len(day_lots) else _group_lots(oliver_lots, zone, sale_for)
+        scoped_groups = groups if len(oliver_lots) == len(day_lots) else _group_lots(
+            oliver_lots, zone, sale_for, include_artists=False,
+        )
         if day_lots:
             iso = day.isoformat()
             calendar_day_counts[iso] = {"lots": len(day_lots), "oliver_lots": len(oliver_lots)}
@@ -967,13 +1001,13 @@ def auction_calendar(request):
     )[:1000])
 
     def upcoming_groups_for(lots, *, track_identity=False):
-        upcoming_by_day_and_sale: dict[tuple[date, str], list[AuctionWatchLot]] = {}
+        upcoming_by_day_and_sale = {}
         for lot in lots:
             local_day = timezone.localtime(lot.event_at, zone).date()
             upcoming_by_day_and_sale.setdefault((local_day, _sale_identity(lot, sale_for)), []).append(lot)
         groups = []
         for (local_day, _identity), sale_lots in upcoming_by_day_and_sale.items():
-            group = _group_lots(sale_lots, zone, sale_for)[0]
+            group = _group_lots(sale_lots, zone, sale_for, include_artists=False)[0]
             group["date_iso"] = local_day.isoformat()
             group["date_label"] = local_day.strftime("%a, %b %d").replace(" 0", " ")
             if track_identity:
@@ -988,11 +1022,10 @@ def auction_calendar(request):
     # The upcoming list is capped for display, but each date it can select must
     # include every lot even when the initial upcoming query stops at 1,000.
     upcoming_days = {group["date_iso"] for group in visible_upcoming_groups + oliver_upcoming_groups}
-    if (requested_date and request.GET.get("collection") == "random"
-            and not month_weeks[0][0] <= requested_date <= month_weeks[-1][-1]):
+    if extra_day:
         # A saved gallery link can retain a different month in its return URL.
-        upcoming_days.add(requested_date.isoformat())
-        calendar_day_counts.setdefault(requested_date.isoformat(), {"lots": 0, "oliver_lots": 0})
+        upcoming_days.add(extra_day.isoformat())
+        calendar_day_counts.setdefault(extra_day.isoformat(), {"lots": 0, "oliver_lots": 0})
     complete_day_lots = {day.isoformat(): lots for day, lots in lots_by_day.items()}
     for day_iso in sorted(upcoming_days):
         if day_iso in complete_day_lots:
@@ -1038,12 +1071,69 @@ def auction_calendar(request):
     else:
         initial_oliver_day = initial_day
 
+    overview = {
+        "month_title": selected_month.strftime("%B %Y"),
+        "month_value": selected_month.strftime("%Y-%m"),
+        "previous_month": _previous_month(selected_month).strftime("%Y-%m"),
+        "next_month": following_month.strftime("%Y-%m"),
+        "weeks": weeks,
+        "calendar_day_counts": calendar_day_counts,
+        "calendar_sales_data": calendar_sales_data,
+        "oliver_calendar_sales_data": oliver_calendar_sales_data,
+        "initial_day": initial_day,
+        "initial_oliver_day": initial_oliver_day,
+        "upcoming_groups": visible_upcoming_groups,
+        "oliver_upcoming_groups": oliver_upcoming_groups,
+        "synced_lot_count": summary_lots.count(),
+        "random_lots_by_day": random_lots_by_day,
+    }
+    if revision is not None:
+        _month_overviews.set(key, overview)
+    return overview
+
+
+@never_cache
+@staff_member_required
+@gzip_page
+def auction_calendar(request):
+    zone = _calendar_zone()
+    now_local = timezone.localtime(timezone.now(), zone)
+    # Previously saved dossier/queue links can point directly to an artist who
+    # has left the roster. Keep that explicit lot accessible in the saved view.
+    requested_lot = request.GET.get("lot", "")
+    requested_date = _calendar_requested_date(request.GET.get("day", ""))
+    if (request.GET.get("view") == "research" and request.GET.get("artists") != "all"
+            and requested_date and re.fullmatch(r"[0-9]{1,18}", requested_lot)):
+        day_start, day_end = _utc_bounds(requested_date, requested_date + timedelta(days=1), zone)
+        target = AuctionWatchLot.objects.select_related("superseded_by").filter(
+            pk=requested_lot, event_at__gte=day_start, event_at__lt=day_end,
+        ).first()
+        if target and not is_regular_catalog_lot(target.superseded_by or target, calendar_tracked_credit()):
+            params = request.GET.copy()
+            params["artists"] = "all"
+            return redirect(f"{reverse('auction_calendar')}?{params.urlencode()}")
+    # A shared research link can name its day without a separate month parameter.
+    selected_month = _month_start(
+        request.GET.get("month") or (request.GET.get("day") or "")[:7],
+        now_local.date(),
+    )
+    month_weeks = month_calendar.Calendar(firstweekday=0).monthdatescalendar(selected_month.year, selected_month.month)
+    extra_day = None
+    if (requested_date and request.GET.get("collection") == "random"
+            and not month_weeks[0][0] <= requested_date <= month_weeks[-1][-1]):
+        extra_day = requested_date
+    overview = _calendar_overview(request, selected_month, month_weeks, now_local, zone, extra_day)
+    calendar_day_counts = overview["calendar_day_counts"]
+    active_email_batch = AuctionEmailBatch.objects.filter(is_active=True).first()
+    selected_lot_ids = set(active_email_batch.items.values_list("lot_id", flat=True)) if active_email_batch else set()
+    research_queue_state = selected_queue_state()
+
     view = request.GET.get("view")
     if requested_date and (month_weeks[0][0] <= requested_date <= month_weeks[-1][-1]
                            or requested_date.isoformat() in calendar_day_counts):
         starting_day = requested_date.isoformat()
     else:
-        starting_day = initial_oliver_day if view == "oliver-calendar" else initial_day
+        starting_day = overview["initial_oliver_day" if view == "oliver-calendar" else "initial_day"]
     calendar_data = {}
     retained_research_lot = None
     if starting_day:
@@ -1058,28 +1148,15 @@ def auction_calendar(request):
     email_recipients = _email_recipient_choices(active_email_batch)
 
     context = {
-        "month_title": selected_month.strftime("%B %Y"),
-        "month_value": selected_month.strftime("%Y-%m"),
-        "previous_month": _previous_month(selected_month).strftime("%Y-%m"),
-        "next_month": following_month.strftime("%Y-%m"),
-        "weeks": weeks,
+        **overview,
         "calendar_data": calendar_data,
-        "calendar_day_counts": calendar_day_counts,
-        "calendar_sales_data": calendar_sales_data,
-        "oliver_calendar_sales_data": oliver_calendar_sales_data,
         "retained_research_lot": retained_research_lot,
-        "initial_day": initial_day,
-        "initial_oliver_day": initial_oliver_day,
-        "upcoming_groups": visible_upcoming_groups,
-        "oliver_upcoming_groups": oliver_upcoming_groups,
         "timezone_label": settings.CALENDAR_TIME_ZONE.replace("_", " "),
         "calendar_timezone": str(zone),
         "market_review_start": FIRST_REVIEW_DAY.isoformat(),
         "oliver_house_count": len(oliver_house_names()),
         "oliver_house_names": list(oliver_house_names()),
-        "synced_lot_count": summary_lots.count(),
-        "random_lots_by_day": random_lots_by_day,
-        "random_lots_count": random_lots_by_day.get(starting_day, 0),
+        "random_lots_count": overview["random_lots_by_day"].get(starting_day, 0),
         "all_saved_artists": request.GET.get("artists") == "all",
         "email_batch": active_email_batch,
         "email_selected_count": len(selected_lot_ids),

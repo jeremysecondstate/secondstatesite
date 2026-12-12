@@ -103,6 +103,59 @@ function researchConceptSwitch() {
   };
 }
 
+test("research changes selection without replacing thumbnails and refreshes on search or retained listing changes", () => {
+  const source = productionBlock("  const matchesResearchSearch =", "  const renderResearchBidStrip =");
+  const element = () => ({
+    children: [], classList: new Set(),
+    setAttribute(name, value) { this[name] = value; },
+    addEventListener(name, callback) { this[name] = callback; },
+    append(...items) { this.children.push(...items); },
+    appendChild(child) { this.children.push(child); },
+    replaceChildren() { this.children = []; },
+    getBoundingClientRect() { return {left: 0, top: 0, right: 20, bottom: 20}; },
+  });
+  const document = {createDocumentFragment: element, createElement() {
+    const node = element();
+    node.classList.remove = node.classList.delete;
+    return node;
+  }};
+  const list = element();
+  const total = {};
+  const render = new Function("document", "researchLotList", "researchRailTotal", `
+    let lots, researchIndex, researchSearch = {};
+    const dayLots = () => lots.slice();
+    const lotImages = lot => [lot.image];
+    const appendText = (parent, tag, name, text) => parent.appendChild(text);
+    ${source}
+    return (entries, index, query = "") => {
+      lots = entries;
+      researchIndex = index;
+      researchSearch.value = query;
+      renderResearchRail();
+    };
+  `)(document, list, total);
+  const lots = [{artist: "A", title: "Sky", image: "a.jpg"}, {artist: "B", title: "Sea", image: "b.jpg"}];
+  render(lots, 0);
+  const [first, second] = list.children[0].children;
+  assert.equal(first["aria-current"], "true");
+  render(lots, 1);
+  assert.equal(list.children[0].children[1], second);
+  assert.equal(first["aria-current"], "false");
+  assert.equal(second["aria-current"], "true");
+  assert.equal(second.classList.has("is-active"), true);
+  render(lots, 1, "sky");
+  assert.equal(total.textContent, "1 of 2");
+  assert.equal(list.children[0].children[0]["aria-current"], "false");
+  render(lots, 0, "sky");
+  assert.equal(list.children[0].children[0]["aria-current"], "true");
+  lots[0] = {...lots[0], image: "retained.jpg"};
+  render(lots, 0, "sky");
+  assert.equal(list.children[0].children[0].children[0].children[0].src, "retained.jpg");
+  render(lots, 0, "missing");
+  assert.equal(total.textContent, "0 of 2");
+  assert.deepEqual(list.children, ["No lots match that search."]);
+});
+
 function snapshot(page) {
   return {
     selected: page.selectedIndex(), activeElement: page.document.activeElement,

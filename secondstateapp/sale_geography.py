@@ -33,7 +33,6 @@ _HOUSE_COUNTRIES = {
 _SALE_REGISTRY = json.loads(
     (Path(__file__).with_name("data") / "auction_sale_countries.json").read_text(encoding="utf-8")
 )
-_SALE_COUNTRIES = _SALE_REGISTRY["sales"]
 _COUNTRY_NAMES = {
     "US": ("United States", "United States of America", "USA", "U.S.", "U.S.A."),
     "GB": ("United Kingdom", "Great Britain", "UK", "U.K.", "England", "Scotland", "Wales", "Northern Ireland"),
@@ -147,6 +146,20 @@ def _source_url(value):
     return f"{parsed.hostname}{parsed.path.rstrip('/')}" + (f"?{parsed.query}" if parsed.query else "")
 
 
+def _index_sale_countries(sales):
+    indexed = {}
+    for sale in sales:
+        key = (_key(sale["auction_house"]), _key(sale["source"]), sale["date"])
+        urls = frozenset(_source_url(url) for url in sale.get("sale_urls", []))
+        # Multiple sales can share a house and date. Keep their original
+        # precedence and require the same catalog or individual lot evidence.
+        indexed.setdefault(key, []).append((sale, urls))
+    return indexed
+
+
+_SALE_COUNTRIES = _index_sale_countries(_SALE_REGISTRY["sales"])
+
+
 def _verified_sale_country(lot):
     event_at = getattr(lot, "event_at", None)
     if isinstance(event_at, datetime):
@@ -155,11 +168,12 @@ def _verified_sale_country(lot):
         day = str(event_at or "")[:10]
     house = _key(getattr(lot, "auction_house", ""))
     source = _key(getattr(lot, "source", ""))
+    candidates = _SALE_COUNTRIES.get((house, source, day))
+    if not candidates:
+        return ""
     sale_url = _source_url(getattr(lot, "sale_url", ""))
-    for sale in _SALE_COUNTRIES:
-        if (house, source, day) != (_key(sale["auction_house"]), _key(sale["source"]), sale["date"]):
-            continue
-        if sale_url and sale_url in {_source_url(url) for url in sale.get("sale_urls", [])}:
+    for sale, urls in candidates:
+        if sale_url and sale_url in urls:
             return sale["country_code"]
         # Lot-specific evidence matches the recorded catalog URL, including
         # an absent URL on older imports.

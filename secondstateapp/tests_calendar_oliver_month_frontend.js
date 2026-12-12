@@ -61,6 +61,7 @@ class Element {
   append(...children) { this.children.push(...children); }
   replaceChildren(...children) { this.children = children; this._text = ""; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
+  hasAttribute(name) { return Object.hasOwn(this.attributes, name); }
   getAttribute(name) { return this.attributes[name] ?? null; }
   addEventListener(name, callback) { this.events[name] = callback; }
   focus(options) { this.focused = true; this.focusOptions = options; }
@@ -101,6 +102,7 @@ function page(data, view = "calendar") {
     return button;
   });
   const catalogLinks = dayButtons.map(button => button.cell.link);
+  const randomLinks = catalogLinks.map(link => Object.assign(new Element("a"), {href: link.href + "&collection=random"}));
   const document = {
     createElement: tag => new Element(tag),
     getElementById: id => {
@@ -110,6 +112,8 @@ function page(data, view = "calendar") {
     querySelector: selector => selector === ".calendar-grid" ? grid : null,
     querySelectorAll: selector => selector === ".month-nav a" ? monthLinks
       : selector === ".day-catalog-link" ? catalogLinks
+      : selector === ".day-random-lots-link" ? randomLinks
+      : selector === ".day-catalog-link, .day-random-lots-link" ? [...catalogLinks, ...randomLinks]
       : selector === "[data-calendar-upcoming-scope]" ? upcoming : [],
   };
   const previousEntries = [];
@@ -139,6 +143,7 @@ function page(data, view = "calendar") {
     dayCounts: Object.fromEntries(Object.entries(data).map(([day, lots]) =>
       [day, {lots: lots.length, oliver_lots: lots.filter(l => l.oliver_house === true).length}])),
     withCalendarDay(_day, ready) { ready(); },
+    randomLotsByDay: {},
     data, document, URL, URLSearchParams, dayButtons, selectedDay: Object.keys(data)[0], activeView: view, marketReviewStart: "2026-11-20",
     salesData: Object.fromEntries(Object.keys(data).map(day => [day, [sale("Other house", 1), sale("Phillips", 1)]])),
     oliverSalesData: Object.fromEntries(Object.keys(data).map(day => [day, data[day].some(item => item.oliver_house === true) ? [sale("Phillips", 1)] : []])),
@@ -166,12 +171,105 @@ function page(data, view = "calendar") {
     "dayMarketSummary", "updateSidebarLaunches", "showDay", "setCalendarView", "updateCalendarLocation", "openResearchWorkspace"];
   vm.runInContext(functions.map(declaration).join("\n"), context);
   vm.runInContext(between('  researchBack.addEventListener("click"', '  researchPrevious.addEventListener("click"'), context);
+  vm.runInContext(between('  document.querySelectorAll(".day-catalog-link, .day-random-lots-link")',
+    '  document.querySelectorAll("[data-calendar-day]")'), context);
+  context.window.scrollTo = options => { context.scrollTop = options.top; };
   context.run = expression => vm.runInContext(expression, context);
   context.ids = () => Array.from(context.run("dayLots()"), item => item.id);
   context.sidebarIds = () => context.list.children.filter(node => node.lotId).map(node => node.lotId);
-  Object.assign(context, {grid, upcoming, monthLinks, catalogLinks, listeners, setLocation});
+  Object.assign(context, {grid, upcoming, monthLinks, catalogLinks, randomLinks, listeners, setLocation});
   return context;
 }
+
+function follow(link, options = {}) {
+  const event = {button: 0, currentTarget: link, preventDefault() { this.prevented = true; }, ...options};
+  event.ready = link.events.click(event);
+  return event;
+}
+
+test("month catalog links preserve edits, filters and scope without reloading the day, and Back restores the month", () => {
+  const watched = lot(2, true, {email_tray_selected: true});
+  const p = page({[dayA]: [lot(1, false), watched]});
+  p.run('galleryOrganization.house = "Phillips"; gallerySort.value = "lot_asc"; galleryHideAttributed = true; setCalendarView("oliver-calendar")');
+  const before = p.window.location.href;
+  const link = p.catalogLinks[0];
+  const url = String(link.href);
+  assert.equal(follow(link).prevented, true);
+  assert.equal(p.window.location.href, url);
+  assert.equal(p.activeView, "oliver");
+  assert.deepEqual(p.galleryIds, [2]);
+  assert.equal(p.run("dayLots()[0]"), watched);
+  assert.equal(p.run("galleryOrganization.house"), "Phillips");
+  assert.equal(p.gallerySort.value, "lot_asc");
+  assert.equal(p.galleryHideAttributed, true);
+  assert.equal(p.window.history.pushes, 1);
+  assert.equal(p.window.history.state.researchEntry, undefined);
+  assert.equal(p.document.getElementById("day-gallery-title").focused, true);
+  assert.equal(p.scrollTop, 0);
+  p.window.history.back();
+  assert.equal(p.window.location.href, before);
+  assert.equal(p.activeView, "oliver-calendar");
+  assert.equal(p.run("dayLots()[0]"), watched);
+});
+
+test("an in-flight day request can switch to Random Lots, retry and return without extra requests", async () => {
+  const p = page({[dayA]: [lot(1, true)], [dayB]: [lot(2, false)]});
+  delete p.data[dayB];
+  const requests = [];
+  Object.assign(p, {AbortController, setTimeout, clearTimeout, retainedResearchLot: null, currencyLotsById: new Map(),
+    savedBoardMembership: new Map(), savedBoardFilterMembership: () => 0,
+    fetch: (url, options) => new Promise(resolve => requests.push({url, options, resolve}))});
+  p.run(between("  const dayStatus =", "  const setCalendarView ="));
+  p.randomLotsByDay[dayB] = 14;
+  p.galleryCatalog.randomLots = {syncView(view, day, count) {
+    p.panel = [view, day, count, new URL(p.window.location.href).searchParams.get("collection")];
+  }};
+  p.run('setCalendarView("calendar")');
+  const before = p.window.location.href;
+  const initial = follow(p.catalogLinks[1]);
+  const random = follow(p.randomLinks[1]);
+  assert.equal(initial.ready, random.ready);
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].options.signal.aborted, false);
+  requests[0].resolve({ok: false});
+  await random.ready;
+  assert.equal(p.window.history.pushes, 0);
+  assert.equal(p.window.location.href, before);
+  const retry = p.run("dayRetry.onclick()");
+  requests[1].resolve({ok: true, json: async () => ({day: dayB, lots: [lot(2, false)]})});
+  await retry;
+  assert.deepEqual(p.panel, ["catalog", dayB, 14, "random"]);
+  assert.equal(p.document.getElementById("random-lots-title").focused, true);
+  assert.equal(p.window.history.pushes, 1);
+  p.window.history.back();
+  assert.equal(p.selectedDay, dayA);
+  assert.equal(p.window.location.href, before);
+  follow(p.catalogLinks[1]);
+  assert.deepEqual(p.panel, ["catalog", dayB, 14, null]);
+  assert.equal(requests.length, 2);
+});
+
+test("modified clicks, downloads, other pages and changes to artist scope follow native links", () => {
+  const p = page({[dayA]: [lot(1, true)]});
+  const link = p.catalogLinks[0];
+  for (const option of ["ctrlKey", "altKey", "shiftKey", "metaKey", "defaultPrevented"]) {
+    assert.equal(follow(link, {[option]: true}).prevented, undefined);
+  }
+  assert.equal(follow(link, {button: 1}).prevented, undefined);
+  const original = link.href;
+  for (const href of [original + "&artists=all", original.replace(dayA, dayB),
+    original.replace("secondstate.art", "example.com"), original.replace("/calendar/", "/other/")]) {
+    link.href = href;
+    assert.equal(follow(link).prevented, undefined);
+  }
+  link.href = original;
+  link.target = "_blank";
+  assert.equal(follow(link).prevented, undefined);
+  link.target = "";
+  link.setAttribute("download", "");
+  assert.equal(follow(link).prevented, undefined);
+  assert.equal(p.window.history.pushes, 0);
+});
 
 test("Rago cards preserve the primary source and show named Artprice destinations", () => {
   const p = page({}, "catalog");

@@ -36,8 +36,13 @@ MIDDLEWARE = [
 ]
 STATIC_URL = "/static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
-# Recommended WhiteNoise storage for cache-busted files
-STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
+# Use fingerprinted, compressed assets on the deployed site. Local checkouts
+# can still render templates before their first collectstatic.
+if "collectstatic" in sys.argv or (not DEBUG and (STATIC_ROOT / "staticfiles.json").is_file()):
+    STORAGES = {
+        "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+        "staticfiles": {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"},
+    }
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.0/howto/deployment/checklist/
 ROOT_URLCONF = 'secondstate.urls'
