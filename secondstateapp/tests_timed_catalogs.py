@@ -4,9 +4,10 @@ from types import SimpleNamespace
 from django.test import SimpleTestCase
 
 from .calendar_sales import verified_timed_catalog
+from .sale_geography import sale_geography
 
 
-# Published first closings and catalog references for the ten affected sales.
+# Published first closings and catalog references for verified timed sales.
 # The photo extension and lot number retain the source feed's original case.
 CATALOGS = (
     ("Alyes Auctions", "Alyes/94/822594/H21147", "y4fscaz8rx", "2026-11-22T20:00Z", "997", "jpg"),
@@ -19,6 +20,7 @@ CATALOGS = (
     ("De Vuyst", "deVuyst/79/823079/H0426", "fsmjfi2w0i", "2026-12-05T09:00Z", "146", "jpg"),
     ("Bradford's", "bradfordsauction/48/815448/H22021", "681t8hybuo", "2026-12-06T16:00Z", "8083", "jpg"),
     ("Neal Auction Company", "nealauction/60/822560/H0120", "tztpio7ij0", "2026-12-08T17:00Z", "9151", "JPG"),
+    ("AA Fine Art Alyes Auctions", "Alyes/12/824212/H21147", "op53iakajv", "2026-12-20T22:00Z", "753", "jpg"),
 )
 
 
@@ -34,6 +36,18 @@ def catalog_lot(example):
 
 
 class VerifiedTimedCatalogTests(SimpleTestCase):
+    def test_december_alyes_usd_lots_share_one_hong_kong_sale_across_utc_midnight(self):
+        lot = catalog_lot(next(row for row in CATALOGS if row[2] == "op53iakajv"))
+        lot.currency = "USD"
+        lot.event_at = datetime.fromisoformat("2026-12-21T04:16Z")
+        self.assertEqual(sale_geography(lot), {"country_code": "HK", "region": "outside_us"})
+        self.assertEqual(verified_timed_catalog(lot)["starts_at"], datetime.fromisoformat("2026-12-20T22:00Z"))
+        lot.sale_url = "https://www.invaluable.com/catalog/OTHER12345"
+        self.assertEqual(sale_geography(lot)["region"], "unknown")
+        lot.sale_url = ""
+        lot.event_at += timedelta(days=1)
+        self.assertEqual(sale_geography(lot)["region"], "unknown")
+
     def test_missing_and_explicit_catalog_urls_resolve_to_the_same_published_start(self):
         for example in CATALOGS:
             house, _, ref, first_closing, _, _ = example
