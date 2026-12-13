@@ -2,6 +2,7 @@
 const assert = require("node:assert/strict");
 const {test} = require("node:test");
 const {File} = require("node:buffer");
+const {createHash, webcrypto} = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
@@ -11,11 +12,11 @@ const file = (name, data = jpeg) => new File([data], name);
 const page = file("Fuji print.HTML", "<p>Fuji</p>");
 const prefix = "Fuji print_files/";
 const load = window => {
-  vm.runInNewContext(script, {window});
+  vm.runInNewContext(script, {window, document: window.document, TextDecoder});
   return window.ArtpricePhotoFolder;
 };
 
-function browser() {
+function browser(tiles = {}) {
   const stored = new Map(), photos = new Map(), lookups = [], picks = [];
   const entries = {
     get: key => ({result: stored.get(key)}),
@@ -45,6 +46,12 @@ function browser() {
     },
   };
   const window = {
+    crypto: webcrypto,
+    document: {createElement(tag) {
+      assert.equal(tag, "template");
+      const template = {content: {querySelectorAll: () => tiles[template.innerHTML] || []}};
+      return template;
+    }},
     indexedDB: {open() {
       const request = {result: db};
       queueMicrotask(() => request.onsuccess());
@@ -54,6 +61,89 @@ function browser() {
   };
   return {window, folder, photos, lookups, picks, api: load(window)};
 }
+
+const hash = html => createHash("sha256").update(html).digest("hex");
+const sale = (id, overrides) => ({
+  provider: "Artprice", provider_id: id, source_filenames: [page.name], source_ids: [hash("<p>Fuji</p>")],
+  ...overrides,
+});
+function tile(id, src, visual = false) {
+  const row = {
+    id: visual ? "" : "lot-" + id, classList: {contains: () => visual},
+    querySelector: selector => selector.endsWith("badge--adjudication"),
+    querySelectorAll: selector => selector.endsWith("__price")
+      ? [{querySelector: label => ({textContent: label.endsWith("-label") ? "Hammer price" : "$ 500"})}]
+      : [{getAttribute: () => src, closest: el => el === "a"
+        ? {getAttribute: () => "https://www.artprice.com/visual-search/lot/" + id + "?idaisurvey=32"} : row}],
+  };
+  return row;
+}
+
+test("saved boards read only selected lot photos once per verified page, with overlapping sources", async () => {
+  const b = browser({
+    "<p>Fuji</p>": [
+      tile("33", "./Fuji%20print_files/xl%283%29"), tile("22", prefix + "xl(2)"),
+      tile("11", prefix + "xl"), tile("44", prefix + "xl(4)"),
+      tile("55", "../Fuji print_files/xl(5)"), tile("66", prefix + "xl(6)"),
+    ],
+    "Visual": [tile("11", "visual_files/xl", true), tile("44", "visual_files/xl(1)", true)],
+  });
+  await b.api.connect();
+  const overlapping = {source_filenames: [page.name, "visual.html"], source_ids: [hash("<p>Fuji</p>"), hash("Visual")]};
+  const getPage = b.folder.getFileHandle;
+  b.folder.getFileHandle = function (name) {
+    this.local = name === page.name ? page : file(name, "Visual");
+    return getPage.call(this, name);
+  };
+  for (const name of ["xl", "xl(1)", "xl(2)", "xl(3)"]) b.photos.set(name, file(name));
+  b.photos.set("xl(6)", file("xl(6)", "<svg>"));
+  const result = await b.api.matchSales([
+    sale(11, overlapping), sale("33"), sale("44", overlapping), sale("55"), sale("66"),
+    sale("22", {source_ids: [hash("Different page")]}),
+  ]);
+  assert.deepEqual([...result.keys()].sort(), ["11", "33", "44"]);
+  assert.equal(result.get("11"), b.photos.get("xl"));
+  assert.equal(result.get("33"), b.photos.get("xl(3)"));
+  assert.equal(result.get("44"), b.photos.get("xl(1)"));
+  assert.deepEqual(b.lookups, [
+    page.name, "Fuji print_files", "xl(3)", "xl", "xl(4)", "xl(6)",
+    "visual.html", "visual_files", "xl(1)",
+  ]);
+});
+
+test("board lookups never prompt or try unsafe, unverified, unrelated or changed sources", async () => {
+  const b = browser({"<p>Fuji</p>": [tile("1", prefix + "xl")]});
+  await b.api.connect();
+  b.photos.set("xl", file("xl"));
+  await b.api.matchSales([
+    sale("1", {provider: "LiveArt"}), sale("1", {source_filenames: ["../fuji.html"]}),
+    sale("1", {source_ids: ["legacy-1"]}), sale("1", {source_ids: []}), sale("1x"), null,
+  ]);
+  for (const permission of ["prompt", "denied"]) {
+    b.folder.permission = permission;
+    assert.equal((await b.api.matchSales([sale("1")])).size, 0);
+  }
+  assert.equal(b.picks.length, 1);
+  assert.deepEqual(b.lookups, []);
+  b.folder.permission = "granted";
+  await b.api.matchSales([sale("1", {source_ids: [hash("<p>FujI</p>")]})]);
+  assert.deepEqual(b.lookups, [page.name]);
+});
+
+test("aborting an open board stops before the next local lookup", async () => {
+  const b = browser({"<p>Fuji</p>": [tile("1", prefix + "xl")]});
+  await b.api.connect();
+  const controller = new AbortController();
+  const getPage = b.folder.getFileHandle;
+  b.folder.getFileHandle = function (name) {
+    controller.abort();
+    return getPage.call(this, name);
+  };
+  const records = [sale("1"), sale("2", {source_filenames: ["other.html"]})];
+  assert.equal((await b.api.matchSales(records, controller.signal)).size, 0);
+  await b.api.matchSales(records, controller.signal);
+  assert.deepEqual(b.lookups, [page.name]);
+});
 
 test("only a user connection opens the picker, and disconnect forgets the handle across loads", async () => {
   const b = browser();

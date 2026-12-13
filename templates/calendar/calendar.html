@@ -3,8 +3,8 @@
 
 {% block extra_css %}
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=artprice-photos-20261212">
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=evidence-bulk-20261027">
-  <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=bid-research-20261118">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
+  <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
   <link rel="stylesheet" href="{% static 'secondstateapp/research_queue.css' %}?v=queue-20261027">
 {% endblock %}
@@ -507,12 +507,12 @@
 {{ retained_research_lot|json_script:"auction-calendar-retained-research" }}
 {{ oliver_house_names|json_script:"oliver-house-names" }}
 <script src="{% static 'secondstateapp/archive_bid_board.js' %}?v=archive-fx-evidence-20261028"></script>
-<script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=bid-research-20261118"></script>
+<script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=published-pace-20261211"></script>
 <script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=random-lots-artist-search-20261128"></script>
-<script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sale-images-20261118"></script>
-<script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=20261212"></script>
+<script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
+<script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/liveart_manual_entry.js' %}?v=archive-fx-modes-20261028"></script>
 <script src="{% static 'secondstateapp/research_queue.js' %}?v=queue-20261118"></script>
 <script>
@@ -2645,7 +2645,7 @@
       disconnectFolder.hidden = !folder;
       connectFolder.textContent = folder ? "Reconnect Artprice folder" : "Connect Artprice folder";
       folderState.textContent = active
-        ? "Automatic photos from " + folder.name + " · Only matching Visual Search artwork is attached."
+        ? "Connected to " + folder.name + " · Saved Bid Boards can show matching photos from both searches. Visual Search uploads include matching photos."
         : folder ? "Allow read access again to include photos from " + folder.name + "."
         : "Allow read access to the folder where you save Artprice HTML pages, such as artprice-html. This browser will remember it and attach matching photos.";
     };
@@ -3514,45 +3514,7 @@
       setStatus("");
     });
 
-    const artworkPaths = (page, html, manual) => {
-      const folder = page.name.replace(/\.html?$/i, "_files");
-      // Template content stays inert. Only send photographs referenced by lot tiles.
-      const template = document.createElement("template");
-      template.innerHTML = html;
-      const paths = new Set();
-      const tiles = 'div[id^="lot-"], .ai-result-card';
-      for (const tile of template.content.querySelectorAll(tiles)) {
-        const visual = tile.classList.contains("ai-result-card");
-        if (!visual && (!manual || !/^lot-[0-9]+$/.test(tile.id))) continue;
-        if (visual) {
-          if (!tile.querySelector(".ai-result-card__badge--adjudication")) continue;
-          const sold = Array.from(tile.querySelectorAll(".ai-result-card__price")).some(row =>
-            row.querySelector(".ai-result-card__price-label")?.textContent.trim().toLowerCase() === "hammer price"
-            && /^(?:US\$|\$|USD)\s*\d/.test(row.querySelector(".ai-result-card__price-value")?.textContent.trim() || ""));
-          if (!sold) continue;
-        }
-        const artwork = visual
-          ? 'a.ai-result-card__main[href] .ai-result-card__image img[src]'
-          : ".lot-img img[src]";
-        for (const image of tile.querySelectorAll(artwork)) {
-          if (image.closest(tiles) !== tile) continue;
-          if (visual && !/^(?:https:\/\/(?:www\.)?artprice\.com)?\/visual-search\/lot\/[0-9]+\/?(?:[?#].*)?$/.test(image.closest("a").getAttribute("href"))) continue;
-          const src = image.getAttribute("src");
-          if (/[?#]/.test(src)) continue;
-          let path;
-          try { path = decodeURIComponent(src).replace(/^\.\//, ""); }
-          catch (_) { continue; }
-          const name = path.split("/").pop();
-          if (!path.startsWith(folder + "/") || /[\\:]/.test(path)
-              || /(^|\/)\.{1,2}(\/|$)/.test(path)
-              || (/\./.test(name) && !/\.(jpe?g|png|webp)$/i.test(name))
-              || /^img-non-dispo(?:\.|$)/i.test(name) || (manual && !manual.has(path))) continue;
-          paths.add(path);
-          break;
-        }
-      }
-      return [...paths];
-    };
+    const artworkPaths = photoFolder?.artworkPaths;
 
     const selectedCompanionImages = async (files, folderFiles) => {
       const pages = files.filter(file => /\.html?$/i.test(file.name));

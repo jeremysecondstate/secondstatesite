@@ -127,7 +127,7 @@
 .research-workspace .archive-image-thumbnails button { background: transparent; border: 0; border-bottom: 2px solid transparent; padding: 3px; font-size: 10px; }
 .research-workspace .archive-image-thumbnails button[aria-pressed="true"] { border-bottom-color: var(--research-accent); }
 .archive-image-thumbnails img { width: 45px; height: 45px; object-fit: contain; display: block; background: var(--research-soft); }
-.research-workspace .archive-image-dialog { width: min(1000px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; margin: auto; color: var(--research-text); background: var(--research-paper); border: 1px solid var(--research-line); }
+:is(.research-workspace, .sb-dialog) .archive-image-dialog { width: min(1000px, calc(100% - 32px)); max-width: calc(100% - 32px); max-height: calc(100vh - 32px); overflow: auto; padding: 20px; margin: auto; color: var(--research-text); background: var(--research-paper); border: 1px solid var(--research-line); }
 .archive-image-dialog::backdrop { background: #252a26c9; }
 .archive-dialog-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
 .archive-dialog-heading h3 { font-family: Georgia, serif; font-weight: 400; font-size: 24px; margin: 0; }
@@ -240,7 +240,7 @@
 .research-workspace .has-sale-artwork > .liveart-price-line { grid-column: 4; grid-row: 2; }
 .research-workspace .has-sale-artwork > .archive-sale-detail { grid-column: 2 / -1; }
 .research-sale-artwork { grid-column: 1; grid-row: 1 / span 3; margin: 0; width: 112px; align-self: start; }
-.research-workspace .research-sale-image-open { display: block; position: relative; width: 100%; height: 124px; padding: 8px; border: 1px solid var(--research-line); background: var(--research-soft); cursor: zoom-in; }
+:is(.research-workspace, .sb-dialog) .research-sale-image-open { display: block; position: relative; width: 100%; height: 124px; padding: 8px; border: 1px solid var(--research-line); background: var(--research-soft); cursor: zoom-in; }
 .research-sale-image-open img { display: block; width: 100%; height: 100%; object-fit: contain; }
 .research-sale-image-hint { position: absolute; bottom: 4px; right: 5px; background: var(--research-paper, #f1eee6); color: var(--research-text); padding: 2px 4px; font-size: 9px; opacity: 0; }
 .research-sale-image-open:hover .research-sale-image-hint, .research-sale-image-open:focus-visible .research-sale-image-hint { opacity: 1; }

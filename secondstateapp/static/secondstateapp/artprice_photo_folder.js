@@ -61,6 +61,51 @@
     return null;
   };
 
+  // Automatic uploads still use only Visual Search. A manual selection or a
+  // saved board can also identify artwork in an artist's sale history.
+  function* artworkTiles(page, html, {manual, selected} = {}) {
+    const folder = page.name.replace(/\.html?$/i, "_files");
+    // Keep the saved markup inert. Never insert any of its nodes into the document.
+    const template = document.createElement("template");
+    template.innerHTML = html;
+    const tiles = 'div[id^="lot-"], .ai-result-card';
+    for (const tile of template.content.querySelectorAll(tiles)) {
+      const visual = tile.classList.contains("ai-result-card");
+      if (!visual && ((!manual && !selected) || !/^lot-[0-9]+$/.test(tile.id))) continue;
+      if (visual) {
+        if (!tile.querySelector(".ai-result-card__badge--adjudication")) continue;
+        const sold = Array.from(tile.querySelectorAll(".ai-result-card__price")).some(row =>
+          row.querySelector(".ai-result-card__price-label")?.textContent.trim().toLowerCase() === "hammer price"
+          && /^(?:US\$|\$|USD)\s*\d/.test(row.querySelector(".ai-result-card__price-value")?.textContent.trim() || ""));
+        if (!sold) continue;
+      }
+      const artwork = visual
+        ? 'a.ai-result-card__main[href] .ai-result-card__image img[src]'
+        : ".lot-img img[src]";
+      for (const image of tile.querySelectorAll(artwork)) {
+        if (image.closest(tiles) !== tile) continue;
+        const id = visual
+          ? /^(?:https:\/\/(?:www\.)?artprice\.com)?\/visual-search\/lot\/([0-9]+)\/?(?:[?#].*)?$/.exec(image.closest("a").getAttribute("href"))?.[1]
+          : tile.id.slice(4);
+        if (!id || (selected && !selected.has(id))) continue;
+        const src = image.getAttribute("src");
+        if (/[?#]/.test(src)) continue;
+        let path;
+        try { path = decodeURIComponent(src).replace(/^\.\//, ""); }
+        catch (_) { continue; }
+        const name = path.split("/").pop();
+        if (!path.startsWith(folder + "/") || /[\\:]/.test(path)
+            || /(^|\/)\.{1,2}(\/|$)/.test(path)
+            || (/\./.test(name) && !/\.(jpe?g|png|webp)$/i.test(name))
+            || /^img-non-dispo(?:\.|$)/i.test(name) || (manual && !manual.has(path))) continue;
+        yield [id, path];
+        break;
+      }
+    }
+  }
+  const artworkPaths = (page, html, manual) =>
+    [...new Set(Array.from(artworkTiles(page, html, {manual}), ([, path]) => path))];
+
   // The caller supplies decoded paths from the saved page's artwork tiles.
   // Each lookup must use a single filename, never a path or a directory listing.
   const safeName = name => typeof name === "string" && name.length > 0 && name.length <= 255
@@ -68,6 +113,7 @@
     && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name);
   const photoName = name => safeName(name) && !/^img-non-dispo(\.|$)/i.test(name)
     && (/^xl(\(\d+\))?$/i.test(name) || /\.(jpe?g|png|webp)$/i.test(name));
+  const pageName = name => safeName(name) && /\.html?$/i.test(name);
   const raster = async file => {
     const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()));
     return head.startsWith("\xff\xd8\xff") || head.startsWith("\x89PNG\r\n\x1a\n")
@@ -79,9 +125,9 @@
     const right = new Uint8Array(await local.arrayBuffer());
     return left.every((byte, index) => byte === right[index]);
   };
-  const match = async (page, paths) => {
+  const readPhotos = async (page, paths, verifiedFolder, signal) => {
     const images = new Map();
-    if (!supported() || !safeName(page?.name) || !/\.html?$/i.test(page.name)
+    if (!supported() || !pageName(page?.name)
         || !page.size || page.size > 5 * MB || !Array.isArray(paths)) return images;
     const folderName = page.name.replace(/\.html?$/i, "_files");
     const prefix = folderName + "/";
@@ -94,13 +140,16 @@
     }
     if (!names.size) return images;
     try {
-      const parent = await savedFolder();
-      if (!parent || (await describe(parent)).permission !== "granted") return images;
-      const local = await (await parent.getFileHandle(page.name)).getFile();
-      if (!await samePage(page, local)) return images;
+      const parent = verifiedFolder || await savedFolder();
+      if (!verifiedFolder) {
+        if (!parent || (await describe(parent)).permission !== "granted") return images;
+        const local = await (await parent.getFileHandle(page.name)).getFile();
+        if (!await samePage(page, local)) return images;
+      }
       const folder = await parent.getDirectoryHandle(folderName);
       let bytes = page.size;
       for (const name of names) {
+        if (signal?.aborted) return new Map();
         try {
           const file = await (await folder.getFileHandle(name)).getFile();
           if (file.name !== name || file.size > 512 * 1024 || !await raster(file)) continue;
@@ -117,6 +166,61 @@
       return new Map();
     }
   };
-  root.ArtpricePhotoFolder = {supported, connect, disconnect, status, match};
+  const match = (page, paths) => readPhotos(page, paths);
+
+  // A board retains the source filenames paired with the SHA-256 of each
+  // uploaded page. A matching filename alone cannot identify the sale photos.
+  const matchSales = async (records, signal) => {
+    const images = new Map();
+    if (!supported() || signal?.aborted || !Array.isArray(records)) return images;
+    const pages = new Map();
+    for (const record of records) {
+      if (record?.provider !== "Artprice") continue;
+      const id = String(record.provider_id || "");
+      const {source_filenames: names, source_ids: hashes} = record;
+      if (!/^\d+$/.test(id) || !Array.isArray(names) || !Array.isArray(hashes)
+          || names.length !== hashes.length || names.length > 10) continue;
+      names.forEach((name, index) => {
+        const hash = hashes[index];
+        if (!pageName(name) || !/^[0-9a-f]{64}$/.test(hash)) return;
+        if (!pages.has(name)) pages.set(name, []);
+        pages.get(name).push({id, hash});
+      });
+      if (pages.size > 10) return images;
+    }
+    if (!pages.size) return images;
+    let parent;
+    try {
+      parent = await savedFolder();
+      if (!parent || (await describe(parent)).permission !== "granted") return images;
+    } catch (_) { return images; }
+    let bytes = 0;
+    for (const [name, sales] of pages) {
+      if (signal?.aborted) return new Map();
+      if (sales.every(sale => images.has(sale.id))) continue;
+      try {
+        const page = await (await parent.getFileHandle(name)).getFile();
+        if (page.name !== name || !page.size || page.size > 5 * MB || signal?.aborted) continue;
+        bytes += page.size;
+        if (bytes > 25 * MB) break;
+        const data = await page.arrayBuffer();
+        const digest = await root.crypto.subtle.digest("SHA-256", data);
+        const hash = Array.from(new Uint8Array(digest), n => n.toString(16).padStart(2, "0")).join("");
+        const selected = new Set(sales.filter(sale => sale.hash === hash && !images.has(sale.id)).map(sale => sale.id));
+        if (!selected.size || signal?.aborted) continue;
+        const paths = new Map(artworkTiles(page, new TextDecoder().decode(data), {selected}));
+        const photos = await readPhotos(page, [...paths.values()], parent, signal);
+        for (const photo of photos.values()) bytes += photo.size;
+        if (bytes > 25 * MB) break;
+        for (const [id, path] of paths) {
+          if (photos.has(path)) images.set(id, photos.get(path));
+        }
+      } catch (_) {
+        // A missing or altered page must not prevent another source matching.
+      }
+    }
+    return signal?.aborted ? new Map() : images;
+  };
+  root.ArtpricePhotoFolder = {supported, connect, disconnect, status, artworkPaths, match, matchSales};
   if (typeof module === "object" && module.exports) module.exports = root.ArtpricePhotoFolder;
 })(typeof window === "object" ? window : globalThis);

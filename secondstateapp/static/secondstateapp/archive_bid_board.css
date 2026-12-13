@@ -122,9 +122,45 @@ body:has(.sb-dialog[open]){overflow:hidden}
 .sb-dialog .sb-selected-cell{outline:1px solid var(--ab-bronze);outline-offset:-5px;background:#e8e2d5}
 .sb-dialog .ab-metrics dd{overflow-wrap:anywhere}
 .sb-dialog .sb-email-status.is-error{color:#984d3d}
-.sb-evidence-list{margin:0 0 16px;padding-left:20px;font-size:13px}
-.sb-evidence-list li{padding:10px 0;border-bottom:1px solid var(--ab-line)}
-.sb-evidence-list p{margin:4px 0 0}
+.sb-evidence-list {
+  --research-paper: var(--ab-paper);
+  --research-text: var(--ab-ink);
+  --research-muted: var(--ab-muted);
+  --research-line: var(--ab-line);
+  --research-soft: #e8e2d5;
+  --thumb-size: 104px;
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  font-size: 14px;
+}
+.sb-evidence-list li {
+  display: grid;
+  grid-template-columns: var(--thumb-size) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--ab-line);
+  overflow-wrap: anywhere;
+}
+.sb-sale-artwork { min-height: var(--thumb-size); }
+.sb-sale-artwork .research-sale-artwork { width: 100%; }
+.sb-sale-artwork :is(.research-sale-image-open, .research-sale-image-unavailable) { height: var(--thumb-size); padding: 6px; }
+.sb-sale-artwork .archive-dialog-heading button { flex-shrink: 0; }
+.sb-evidence-list .ab-muted { margin: 4px 0 0; }
+.sb-sale-price { text-align: right; font-variant-numeric: tabular-nums; }
+.sb-sale-price strong { display: block; font: normal 21px Georgia, serif; }
+.sb-sale-link { display: inline-block; margin-top: 7px; color: var(--ab-ink); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.sb-sale-link:hover { color: #72502a; }
+.sb-sale-link:focus-visible { outline: 2px solid var(--ab-bronze); outline-offset: 4px; }
+@media (max-width: 620px) {
+  .sb-evidence-list { --thumb-size: 80px; }
+  .sb-evidence-list li { grid-template-columns: var(--thumb-size) minmax(0, 1fr); align-items: start; column-gap: 12px; }
+  .sb-sale-artwork { grid-row: span 2; }
+  .sb-sale-price { grid-column: 2; text-align: left; }
+  .sb-sale-price strong { display: inline; margin-right: 6px; font-size: 17px; }
+  .sb-sale-artwork .archive-dialog-heading h3 { font-size: 19px; }
+}
 @media(max-width:620px){.sb-dialog{width:calc(100vw - 20px);max-height:calc(100dvh - 20px)}.sb-dialog-inner{padding:18px 16px 24px}.sb-dialog-header{gap:12px}.sb-dialog-header h2{font-size:24px}.sb-saved-selection{padding:15px}.sb-saved-selection h3{font-size:24px}.sb-dialog .ab-metrics{gap:18px 12px}.sb-email-label{font-size:12px}.sb-view-button,.sb-delete-button{min-height:40px}}
 
 /* Intermediate resale cases retain full cells inside the scrollable grid. */

@@ -59,6 +59,21 @@ test("saved Artprice images use one private path for the thumbnail and enlargeme
   }
 });
 
+test("local sale photos fall back to the saved URL on failure and are released with the board", () => {
+  const controller = new AbortController();
+  const figure = create(document, record, {file: new Blob(["local image"]), signal: controller.signal});
+  const image = find(figure, "img"), local = image.src;
+  assert.match(local, /^blob:/);
+  assert.equal(safeImageUrl(local), "");
+  image.dispatch("error");
+  assert.equal(image.src, record.image_url);
+  assert.equal(figure.children[0].hidden, true);
+  find(figure, "button").dispatch("click");
+  assert.equal(find(find(figure, "dialog"), "img").src, record.image_url);
+  controller.abort();
+  assert.equal(require("node:buffer").resolveObjectURL(local), undefined);
+});
+
 test("thumbnail load failures retain the evidence placeholder and hide the enlarge control", () => {
   const figure = create(document, record);
   const button = find(figure, "button");

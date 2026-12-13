@@ -252,7 +252,77 @@
     return list;
   }
 
-  function renderSnapshot(root, lot, board, csrfToken, oliver) {
+  function saleLink(record, title) {
+    // A LiveArt API record is useful only when there is no public lot or sale page.
+    let api = null;
+    for (const value of [record.lot_url, record.source_url, record.provider_url, record.sale_url]) {
+      if (typeof value !== "string" || !/^https?:\/\//i.test(value) || /[\\\x00-\x1f]/.test(value)) continue;
+      let url;
+      try { url = new URL(value); } catch (_) { continue; }
+      if (url.username || url.password || !url.pathname.replaceAll("/", "")) continue;
+      const isApi = url.hostname === "api.liveart.ai";
+      if (isApi && url.pathname.replace(/\/$/, "") !== "/v1/lots") continue;
+      const label = isApi ? "LiveArt API record" : "View sale";
+      const link = el("a", label + " ↗", "sb-sale-link");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.setAttribute("aria-label", [label, title, record.auction_house, record.sale_date, "opens in a new tab"].filter(Boolean).join(" · "));
+      if (!isApi) return link;
+      api = link;
+    }
+    return api;
+  }
+
+  function comparableSales(records, signal) {
+    const evidence = el("details", null, "ab-disclosure");
+    evidence.append(el("summary", `Saved comparable sales (${records.length})`));
+    if (!records.length) {
+      evidence.append(el("p", "No comparable sale records were captured. Review the saved manual resale assumptions.", "ab-muted"));
+      return evidence;
+    }
+    const list = el("ul", null, "sb-evidence-list");
+    const photos = [];
+    for (const record of records) {
+      const item = el("li"), copy = el("div"), price = el("div", null, "sb-sale-price");
+      const title = [record.artist, record.title].filter(Boolean).join(" · ") || "Comparable sale";
+      const lot = record.lot_number ? `Lot ${record.lot_number}` : "";
+      const facts = [record.provider, record.auction_house, record.sale_date, lot].filter(Boolean);
+      copy.append(el("strong", title), el("p", facts.join(" · "), "ab-muted"));
+      const link = saleLink(record, title);
+      if (link) copy.append(link);
+      price.append(el("strong", money(record.hammer_usd)), el("small", "USD hammer", "ab-muted"));
+      const artwork = el("div", null, "sb-sale-artwork");
+      item.append(artwork, copy, price);
+      list.append(item);
+      if (!window.CalendarResearchImages?.create) {
+        artwork.append(el("span", "Image unavailable", "research-sale-image-unavailable"));
+        continue;
+      }
+      const show = file => artwork.append(window.CalendarResearchImages.create(document, record, {file, signal}));
+      if (record.provider === "Artprice" && window.ArtpricePhotoFolder?.matchSales) {
+        photos.push({record, show});
+      } else show();
+    }
+    evidence.append(list);
+    // Only consult the connected directory when the user opens this section.
+    let started = false;
+    if (photos.length) evidence.addEventListener("toggle", async () => {
+      if (started || !evidence.open || signal.aborted) return;
+      started = true;
+      let files;
+      try {
+        files = await window.ArtpricePhotoFolder.matchSales(photos.map(photo => photo.record), signal);
+      } catch (_) {
+        // A missing or revoked folder still leaves the saved images available.
+      }
+      if (signal.aborted) return;
+      for (const {record, show} of photos) show(files?.get(String(record.provider_id)));
+    });
+    return evidence;
+  }
+
+  function renderSnapshot(root, lot, board, csrfToken, oliver, signal) {
     const data = board.analysis || {}, summary = board.summary || lot.saved_bid_board || {};
     const assumptions = board.assumptions || data.assumptions || {};
     const detail = summary.detail || data.detail;
@@ -336,22 +406,7 @@
     if (assumptions.increment_mode === "tiers") (assumptions.tiers || []).forEach(tier => costs.append(el("p", `${tier.up_to == null ? "No upper limit" : `Up to ${money(tier.up_to)}`}: ${money(tier.increment)} increment`, "ab-muted")));
     if (data.increment_notice) costs.append(el("p", data.increment_notice, "ab-muted"));
     caseList.forEach(c => costs.append(el("p", `${labelForCase(c.key || c.case_key, caseList)}: ${money(c.resale_hammer)} · ${c.basis || "No resale evidence"}`, "ab-muted")));
-    root.append(costs);
-
-    const evidence = el("details", null, "ab-disclosure"), records = board.evidence_snapshot?.selected_records || [];
-    evidence.append(el("summary", `Saved comparable sales (${records.length})`));
-    if (!records.length) evidence.append(el("p", "No comparable sale records were captured. Review the saved manual resale assumptions.", "ab-muted"));
-    else {
-      const list = el("ul", null, "sb-evidence-list");
-      records.forEach(record => {
-        const item = el("li");
-        item.append(el("strong", [record.artist, record.title].filter(Boolean).join(" · ") || "Comparable sale"));
-        item.append(el("p", [record.provider, record.auction_house, record.sale_date, `${money(record.hammer_usd)} USD hammer`].filter(Boolean).join(" · "), "ab-muted"));
-        list.append(item);
-      });
-      evidence.append(list);
-    }
-    root.append(evidence);
+    root.append(costs, comparableSales(board.evidence_snapshot?.selected_records || [], signal));
   }
 
   async function open(lot, {csrfToken, oliver = false} = {}) {
@@ -402,7 +457,7 @@
       const updated = payload.board.updated_at || payload.board.summary?.updated_at;
       const date = updated ? new Date(updated) : null;
       status.textContent = `Saved snapshot${date && !Number.isNaN(date.valueOf()) ? ` · ${date.toLocaleString()}` : ""}. Displays the bids, assumptions, and evidence saved with this lot.`;
-      renderSnapshot(content, lot, payload.board, csrfToken, oliver);
+      renderSnapshot(content, lot, payload.board, csrfToken, oliver, controller.signal);
     } catch (error) {
       if (error.name === "AbortError") return;
       status.textContent = error.message || "The saved Bid Board could not be loaded."; status.classList.add("is-error");

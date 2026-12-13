@@ -6,6 +6,7 @@ const vm = require("node:vm");
 const {test} = require("node:test");
 
 const html = fs.readFileSync(path.join(__dirname, "../templates/calendar/calendar.html"), "utf8");
+const folderScript = fs.readFileSync(path.join(__dirname, "static/secondstateapp/artprice_photo_folder.js"), "utf8");
 const panel = html.slice(html.indexOf("const buildArtpriceAnalysisPanel ="));
 function block(start, end) {
   const a = panel.indexOf(start), b = panel.indexOf(end, a + start.length);
@@ -32,7 +33,7 @@ function uploadForm(photoFolder, tiles = [], response = {}) {
   const status = [];
   const context = vm.createContext({
     idPrefix: "workbench-", lot: {id: 441}, maxBidMethodLabels: {}, maxBidDefaults: {}, requests,
-    window: {ArtpricePhotoFolder: photoFolder}, status,
+    window: {}, status,
     document: {createElement: name => name === "template"
       ? {content: {querySelectorAll: () => tiles}} : new Element()}, validateAssumptions: () => true,
     buildAssumptionData: action => { assert.equal(action, "add_sources"); return new URLSearchParams(); },
@@ -42,6 +43,8 @@ function uploadForm(photoFolder, tiles = [], response = {}) {
     liveart: {refresh() {}},
     requestAnalysisJson(url, options) { requests.push(options.body); return response; },
   });
+  vm.runInContext(folderScript, context);
+  Object.assign(context.window.ArtpricePhotoFolder, photoFolder);
   const controls = block('const form = document.createElement("form");', 'const advanced = document.createElement("details");');
   const handlers = block("const postAnalysis =", 'recalculateButton.addEventListener("click"');
   return vm.runInContext(controls + handlers + `
@@ -115,6 +118,19 @@ test("a one-time folder takes precedence and missing photos have recovery instru
   p.folder.choose({...file("xl"), webkitRelativePath: "fuji_files/xl"});
   await p.submit();
   assert.deepEqual(p.requests[1].getAll("artprice_companion_path"), ["fuji_files/xl"]);
+});
+
+test("artist history artwork remains available for a manual upload without folder access", async () => {
+  const tile = {
+    id: "lot-123", classList: {contains: () => false},
+    querySelectorAll: selector => selector === ".lot-img img[src]"
+      ? [{getAttribute: () => "./artist_files/xl", closest: () => tile}] : [],
+  };
+  const p = uploadForm(undefined, [tile]);
+  p.artist.choose({...file("artist.html"), text: async () => "lot-123"});
+  p.folder.choose({...file("xl"), webkitRelativePath: "artist_files/xl"});
+  await p.submit();
+  assert.deepEqual(p.requests[0].getAll("artprice_companion_path"), ["artist_files/xl"]);
 });
 
 test("either Artprice input accepts HTML or ZIP, and combined selections post once and reset", async () => {

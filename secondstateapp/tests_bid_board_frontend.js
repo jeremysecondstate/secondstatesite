@@ -79,7 +79,7 @@ function environment(payload) {
     CustomEvent: class {constructor(type, options) {this.type = type; Object.assign(this, options);}},
     fetch: async (url, options) => {requests.push({url, options}); return {ok: true, json: async () => payload};},
   });
-  for (const file of ["archive_bid_board.js", "saved_bid_board.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "static/secondstateapp", file), "utf8"), context);
+  for (const file of ["archive_bid_board.js", "saved_bid_board.js", "calendar_research_images.js"]) vm.runInContext(fs.readFileSync(path.join(__dirname, "static/secondstateapp", file), "utf8"), context);
   const root = new Element(); document.body.append(root);
   return {context, root, requests};
 }
@@ -179,6 +179,71 @@ test("saved viewer preserves finite coverage and supported-bid labels", async ()
   assert.match(text, /Working highest supported bid/);
   assert.match(text, /Higher bid rules are unknown/);
   assert.doesNotMatch(text, /highest saved bid meeting both minimums/);
+});
+
+test("saved sales show each record's own photo, safe sale link, lot number and hammer without refreshing research", async () => {
+  const api = "https://api.liveart.ai/v1/lots?id=65&limit=1";
+  const live = {provider: "LiveArt", title: "Print", provider_url: api, lot_number: "168", hammer_usd: "8000.00",
+    auction_house: "Phillips", sale_date: "2023-10-25", image_url: "https://images.liveart.ai/print.jpg"};
+  const records = [
+    {...live, lot_url: "https://auction.example/lot/168", sale_url: "https://auction.example/sale/36"},
+    {...live, lot_url: "javascript:alert(1)", sale_url: "https://auction.example/sale/36"},
+    {provider: "Auction archive", provider_url: "https://archive.example/print/97"},
+    {provider: "Artprice", source_url: "https://www.artprice.com/visual-search/lot/12", image_url: "/calendar/artprice-images/" + "a".repeat(64) + ".jpg"},
+    {provider: "LiveArt", provider_url: api},
+    {title: "<img src=unsafe>", provider_url: "https://user:secret@auction.example/lot", source_url: "data:text/html,x",
+      lot_url: "file:///local", sale_url: "//example.org/", image_url: "blob:untrusted"},
+  ];
+  const before = JSON.stringify(records);
+  const {context, requests} = environment({ok: true, board: {analysis: board(), evidence_snapshot: {selected_records: records}}});
+  await context.window.SavedBidBoard.open({id: 1, title: "Example", saved_bid_board_url: "/saved/"});
+  const list = context.document.body.querySelector(".sb-evidence-list");
+  const rows = list.querySelectorAll("li");
+  assert.match(list.parentElement.textContent, /Saved comparable sales \(6\)/);
+  assert.match(rows[0].textContent, /Phillips · 2023-10-25 · Lot 168/);
+  assert.match(rows[0].textContent, /\$8,000\.00 USD hammer/);
+  assert.deepEqual(list.querySelectorAll("a").map(a => a.href),
+    [records[0].lot_url, records[1].sale_url, records[2].provider_url, records[3].source_url, api]);
+  for (const link of list.querySelectorAll("a")) {
+    assert.equal(link.target, "_blank");
+    assert.equal(link.rel, "noopener noreferrer");
+  }
+  assert.match(rows[4].textContent, /LiveArt API record/);
+  assert.equal(rows[0].querySelector("img").src, live.image_url);
+  assert.equal(rows[3].querySelector("img").src, records[3].image_url);
+  await rows[3].querySelector("button").dispatch("click");
+  assert.equal(rows[3].querySelector("dialog").querySelector("img").src, records[3].image_url);
+  assert.match(rows[5].textContent, /Image unavailable/);
+  assert.equal(rows[5].querySelector("img"), null);
+  assert.equal(JSON.stringify(records), before);
+  assert.deepEqual(requests.map(r => r.url), ["/saved/"]);
+});
+
+test("expanding saved sales looks up only Artprice photos once and keeps the exact sale when a file is missing", async () => {
+  const sale = {provider: "Artprice", title: "Print", image_url: "https://imgprivate2.artprice.com/lots/1/xl"};
+  const records = [{...sale, provider_id: "11"}, {...sale, provider_id: "22"}, {provider: "LiveArt", provider_id: "22"}];
+  const {context, requests} = environment({ok: true, board: {analysis: board(), evidence_snapshot: {selected_records: records}}});
+  const file = new Blob(["photo"]);
+  const reads = [];
+  context.window.ArtpricePhotoFolder = {async matchSales(selected, signal) {
+    reads.push({selected, signal});
+    return new Map([["22", file]]);
+  }};
+  await context.window.SavedBidBoard.open({id: 1, title: "Example", saved_bid_board_url: "/saved/"});
+  const list = context.document.body.querySelector(".sb-evidence-list"), section = list.parentElement;
+  assert.equal(reads.length, 0);
+  for (const open of [true, false, true]) {
+    section.open = open;
+    await section.dispatch("toggle");
+  }
+  assert.equal(reads.length, 1);
+  assert.deepEqual([...reads[0].selected], records.slice(0, 2));
+  assert.equal(reads[0].signal, requests[0].options.signal);
+  const images = list.querySelectorAll("img");
+  assert.equal(images.length, 2);
+  assert.equal(images[0].src, sale.image_url);
+  assert.match(images[1].src, /^blob:/);
+  URL.revokeObjectURL(images[1].src);
 });
 
 test("saved viewer explains an exhausted finite range without asking for existing inputs", async () => {

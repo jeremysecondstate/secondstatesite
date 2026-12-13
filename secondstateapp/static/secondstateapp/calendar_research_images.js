@@ -13,12 +13,20 @@
     } catch (_error) { return ""; }
   };
 
-  const create = (document, record) => {
+  const create = (document, record, {file, signal} = {}) => {
     const figure = document.createElement("figure");
     figure.className = "research-sale-artwork";
-    const url = safeImageUrl(record.image_url);
+    const savedUrl = safeImageUrl(record.image_url);
+    let url = savedUrl;
+    // Only a verified local file can supply a blob URL, never a snapshot field.
+    if (file && signal && !signal.aborted) {
+      const localUrl = URL.createObjectURL(file);
+      signal.addEventListener("abort", () => URL.revokeObjectURL(localUrl), {once: true});
+      url = localUrl;
+    }
     const title = record.title || "Untitled artwork";
-    const source = record.provider === "Artprice" || record.match_type === "artprice_html" ? "saved Artprice sale" : "LiveArt record";
+    const source = record.provider === "Artprice" || record.match_type === "artprice_html" ? "saved Artprice sale"
+      : record.provider === "Auction archive" ? "auction archive" : "LiveArt record";
     const unavailable = document.createElement("span");
     unavailable.className = "research-sale-image-unavailable";
     unavailable.textContent = "Image unavailable";
@@ -41,6 +49,11 @@
     button.append(image, hint);
     unavailable.hidden = true;
     image.addEventListener("error", () => {
+      if (savedUrl && url !== savedUrl) {
+        url = savedUrl;
+        image.src = url;
+        return;
+      }
       button.hidden = true;
       unavailable.hidden = false;
     });
