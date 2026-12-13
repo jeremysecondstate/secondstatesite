@@ -30,7 +30,7 @@ class SaleGeographyTests(SimpleTestCase):
             "Toronto, ON, CA": "CA", "New York": "US",
             "Stockholm": "SE", "Cologne": "DE", "Nantucket, MA": "US",
             "515 Dover Road, Suite 100, Rockville, Maryland": "US",
-            "7232 N. Western Ave., Chicago, IL": "US",
+            "7232 N. Western Ave., Chicago, IL": "US", "Chicago, IL": "US",
             "2 Mill Street, Suite 301, Cornwall, NY": "US",
             "Alameda, CA": "US", "Herzeliya Pituah, IL": "IL",
         }
@@ -53,7 +53,7 @@ class SaleGeographyTests(SimpleTestCase):
 
     def test_address_state_abbreviations_are_not_mistaken_for_countries(self):
         for location in ("CA", "IL", "Alameda", "Herzeliya Pituah", "MA", "Nantucket", "Los Angeles, CA", "Wilmington, DE",
-                         "Chicago, IL", "Indianapolis, IN",
+                         "Chicago", "West Chicago, IL", "Indianapolis, IN",
                          "123 Main Street, Los Angeles, CA"):
             with self.subTest(location=location):
                 self.assert_country("", location=location)
