@@ -3,6 +3,20 @@
   "policy": "Match venues by the full published address. Match sales by source, auction house, UTC sale date and observed sale URL or the exact source lot identity/URL/number. Never infer from headquarters.",
   "venues": [
     {
+      "location": "Alameda, CA",
+      "country_code": "US",
+      "evidence_url": "https://auction.michaans.com/auctions/michaans/winter-fine-sale-and-specialty-coin-auction-24056/info",
+      "evidence": "Michaan's Winter Fine Sale on December 17 lists 2701 Monarch Street, Alameda, CA 94501 and identifies California, USA as the place of sale.",
+      "verified_at": "2026-12-13"
+    },
+    {
+      "location": "Herzeliya Pituah, IL",
+      "country_code": "IL",
+      "evidence_url": "https://www.auctionzip.com/auction-lot/lot_9f74c0bb9e",
+      "evidence": "Tiroche's December 27 Israeli & International Art sale, catalog WQPXVNGIFX, lot 130, gives 35 Havazelet Hasharon St., Herzeliya Pituah, Israel 4664130.",
+      "verified_at": "2026-12-13"
+    },
+    {
       "location": "Salle Millon Drouot, 3 rue Rossini, Paris",
       "country_code": "FR",
       "evidence_url": "https://www.gazette-drouot.com/telechargement/catalogue?venteId=187595",
@@ -1374,6 +1388,17 @@
       "evidence_url": "https://drouot.com/fr/v/188149",
       "evidence": "Drouot's catalog 188149 lists Trésors d’un passionné on December 5 at 14:00 at 2 bis rue des Charliers, Soissons, France (https://drouot.com/fr/l/36186574-).",
       "verified_at": "2026-12-05"
+    },
+    {
+      "auction_house": "Michaan's Auctions",
+      "source": "Drouot",
+      "date": "2026-12-17",
+      "country_code": "US",
+      "sale_urls": ["https://drouot.com/en/v/189395"],
+      "evidence_url": "https://auction.michaans.com/auctions/michaans/winter-fine-sale-and-specialty-coin-auction-24056/info",
+      "lot_evidence_url": "https://auction.michaans.com/online-auctions/michaans/roy-lichenstein-mirror-screenprint-9627826",
+      "evidence": "Michaan's Winter Fine Sale and Specialty Coin Auction starts December 17 at 10 a.m. Pacific (18:00 UTC) in Alameda, California. Lot 4071, Mirror, numbered 10/250, matches Drouot lot 36385910 in catalog 189395.",
+      "verified_at": "2026-12-13"
     },
     {
       "auction_house": "Michaan's Auctions",

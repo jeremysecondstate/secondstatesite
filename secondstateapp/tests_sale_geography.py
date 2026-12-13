@@ -32,6 +32,7 @@ class SaleGeographyTests(SimpleTestCase):
             "515 Dover Road, Suite 100, Rockville, Maryland": "US",
             "7232 N. Western Ave., Chicago, IL": "US",
             "2 Mill Street, Suite 301, Cornwall, NY": "US",
+            "Alameda, CA": "US", "Herzeliya Pituah, IL": "IL",
         }
         for location, country in cases.items():
             with self.subTest(location=location):
@@ -51,7 +52,7 @@ class SaleGeographyTests(SimpleTestCase):
                 self.assert_country("", **fields, location=location)
 
     def test_address_state_abbreviations_are_not_mistaken_for_countries(self):
-        for location in ("CA", "MA", "Nantucket", "Los Angeles, CA", "Wilmington, DE",
+        for location in ("CA", "IL", "Alameda", "Herzeliya Pituah", "MA", "Nantucket", "Los Angeles, CA", "Wilmington, DE",
                          "Chicago, IL", "Indianapolis, IN",
                          "123 Main Street, Los Angeles, CA"):
             with self.subTest(location=location):
@@ -281,6 +282,9 @@ class SaleGeographyTests(SimpleTestCase):
 
     def test_december_verified_sale_locations_are_narrowly_bound(self):
         cases = (
+            ("US", dict(auction_house="Michaan's Auctions", source="Drouot",
+                        event_at=datetime(2026, 12, 17, 18, tzinfo=timezone.utc),
+                        sale_url="https://drouot.com/en/v/189395")),
             ("US", dict(auction_house="Michaan's Auctions", source="Drouot",
                         event_at=datetime(2026, 12, 18, 3, tzinfo=timezone.utc),
                         sale_url="https://drouot.com/en/v/189395")),

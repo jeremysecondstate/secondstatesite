@@ -17,6 +17,11 @@ CALENDAR_ROSTER = Path(__file__).resolve().parents[1] / "docs" / "invaluable-bul
 # while the corresponding artist is present in the Markdown table.
 _ALIASES = {
     "Romare Howard Bearden": ("Romare Bearden",),
+    # Michaan's lot 4071 names the Estate of Roy Lichtenstein in the description.
+    # https://auction.michaans.com/online-auctions/michaans/roy-lichenstein-mirror-screenprint-9627826
+    "Roy Lichtenstein": ("Roy Lichenstein",),
+    # Clars lot 9082, Anais, 1890–1978. https://www.nationalgalleries.org/art-and-artists/102739
+    "Gerald Leslie Brockhurst": ("Gerald Brockhurst",),
     "Will Barnet": ("Will R. Barnet", "Will Barnett"),
     "Leroy Neimann": ("LeRoy Neiman",),
     "John W Nieto": ("John Nieto",),
