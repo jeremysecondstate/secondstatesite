@@ -337,6 +337,7 @@ for (const [house, field, manifest, label = `${house} Lot Link ↗`] of [
   ["Abell", "abell_lot_url", "abell_holiday_20261211.json"],
   ["Weschler’s", "weschlers_lot_url", "weschlers_capital_20261211.json"],
   ["Link Auction Galleries", "link_lot_url", "link_gallery_20261212.json", "Link Lot ↗"],
+  ["New Orleans Auction Galleries", "nola_lot_url", "new_orleans_20261213.json", "NOLA Lot Link ↗"],
 ]) {
   test(`${house} bidding links open the matched lot and retain distinct source links`, () => {
     const p = page({}, "catalog");

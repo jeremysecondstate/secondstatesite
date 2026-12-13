@@ -390,6 +390,55 @@ class CalendarDayCatalogLinkTests(TestCase):
             with self.subTest(mismatch=mismatch):
                 self.assertEqual(verified_house_bid_links(SimpleNamespace(**(fuji | mismatch))), {})
 
+    def test_new_orleans_day_two_links_stay_with_their_original_catalog_lots(self):
+        path = Path(__file__).parent / "data" / "new_orleans_20261213.json"
+        entries = json.loads(path.read_text(encoding="utf-8"))
+        numbers = "560 561 562 579 607 612 638 639 647 671 672 673 697 698 699 701 702 703 704 707 725 767 773 774"
+        self.assertCountEqual([row["lot_number"] for row in entries], numbers.split())
+        self.assertEqual(len({row["lot_url"] for row in entries}), len(entries))
+        tracked = {"560": "Joan Miró", "561": "Keith Haring", "562": "Pablo Picasso",
+                   "638": "Fernando Botero", "725": "Norman Rockwell"}
+        expected = {}
+        for entry in entries:
+            number, official = entry["lot_number"], entry["lot_url"]
+            self.assertRegex(official, r"^https://www\.neworleansauction\.com/auction-lot/[a-z0-9-]+_[a-f0-9]{10}$")
+            token = official.rsplit("_", 1)[1]
+            lot = watch_lot(
+                source_lot_id=entry["source_lot_id"], auction_house="New Orleans Auction Galleries",
+                lot_number=number, event_at=datetime(2026, 12, 13, 8, tzinfo=CALENDAR_ZONE),
+                artist=tracked.get(number, "Other artist"), artist_watchlist_name="",
+                sale_url="" if number in {"560", "561", "638", "725"} else "https://www.invaluable.com/catalog/Y5KJXUUC74",
+                lot_url=f"https://www.invaluable.com/auction-lot/print-{number}-c-{token}",
+            )
+            expected[lot.pk] = (official, lot.lot_url)
+        day = "2026-12-13"
+        main = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        random = self.random_cards(day)
+        self.assertCountEqual([row["lot_number"] for row in main], tracked.keys())
+        self.assertCountEqual([row["id"] for row in main + random], expected.keys())
+        for row in main + random:
+            self.assertEqual((row["nola_lot_url"], row["lot_url"]), expected[row["id"]])
+            self.assertEqual(row["url"], row["lot_url"])
+
+    def test_new_orleans_botero_requires_the_verified_sale_and_lot(self):
+        botero = dict(
+            source="Invaluable", source_lot_id="207820164", auction_house="New Orleans Auction Galleries",
+            event_at=datetime(2026, 12, 13, 8, tzinfo=CALENDAR_ZONE), lot_number="638", sale_url="",
+            lot_url="https://www.invaluable.com/auction-lot/fernando-botero-the-dancers-638-c-7d2eb7d472",
+        )
+        self.assertEqual(verified_house_bid_links(SimpleNamespace(**botero)), {
+            "nola_lot_url": "https://www.neworleansauction.com/auction-lot/fernando-botero-colombian-1932-2023-the-dancers-1_7d2eb7d472",
+        })
+        for mismatch in (
+            {"event_at": datetime(2026, 12, 12, 8, tzinfo=CALENDAR_ZONE)},
+            {"sale_url": "https://www.invaluable.com/catalog/other-day"},
+            {"source": "Drouot"}, {"auction_house": "Another house"},
+            {"source_lot_id": "207820165"}, {"lot_number": "639"},
+            {"lot_url": "https://www.invaluable.com/auction-lot/other-638-c-76374483c7"},
+        ):
+            with self.subTest(mismatch=mismatch):
+                self.assertEqual(verified_house_bid_links(SimpleNamespace(**(botero | mismatch))), {})
+
     def test_catalog_html_and_day_json_negotiate_gzip(self):
         lot = watch_lot()
         day = "2026-07-25"

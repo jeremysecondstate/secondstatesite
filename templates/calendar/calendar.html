@@ -889,6 +889,7 @@
     add(lot.abell_lot_url, "Abell Lot Link ↗");
     add(lot.weschlers_lot_url, "Weschler’s Lot Link ↗");
     add(lot.link_lot_url, "Link Lot ↗");
+    add(lot.nola_lot_url, "NOLA Lot Link ↗");
     add(lot.caza_lot_url, "Caza Sikes Lot Link ↗");
     add(lot.url, lot.url === lot.rago_lot_url ? "Rago Lot Link ↗" : primaryLabel);
     if (lot.rago_lot_url || lot.sale_artprice_links?.length) {
@@ -4634,8 +4635,9 @@
     const caption = document.createElement("figcaption");
     const captionCount = document.createElement("span");
     caption.appendChild(captionCount);
-    if (lot.link_lot_url) caption.appendChild(externalLink(lot.link_lot_url, "archive-record-link", "Link Lot ↗"));
-    if (lot.url && lot.url !== lot.link_lot_url) caption.appendChild(externalLink(lot.url, "archive-record-link", "View auction lot ↗"));
+    const houseUrl = lot.nola_lot_url || lot.link_lot_url;
+    if (houseUrl) caption.appendChild(externalLink(houseUrl, "archive-record-link", lot.nola_lot_url ? "NOLA Lot Link ↗" : "Link Lot ↗"));
+    if (lot.url && lot.url !== houseUrl) caption.appendChild(externalLink(lot.url, "archive-record-link", "View auction lot ↗"));
     const controls = document.createElement("div");
     controls.className = "archive-image-controls";
     const thumbnails = document.createElement("div");

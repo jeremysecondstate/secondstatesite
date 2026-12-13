@@ -15,6 +15,7 @@ _SALES = {
     "Abell Auction": (date(2026, 12, 11), "abell_lot_url", "1hiw9q4v0t", "abell_holiday_20261211.json"),
     "Weschler's": (date(2026, 12, 11), "weschlers_lot_url", "0i6jx7v1xm", "weschlers_capital_20261211.json"),
     "Link Auction Galleries": (date(2026, 12, 12), "link_lot_url", "313vih2ka1", "link_gallery_20261212.json"),
+    "New Orleans Auction Galleries": (date(2026, 12, 13), "nola_lot_url", "y5kjxuuc74", "new_orleans_20261213.json"),
 }
 
 

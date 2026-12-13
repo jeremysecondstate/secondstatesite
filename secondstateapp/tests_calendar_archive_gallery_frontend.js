@@ -76,16 +76,22 @@ function key(target, value, options = {}) {
   return event;
 }
 
-test("Link's direct lot and the original auction link remain available beneath the artwork", () => {
-  const direct = "https://www.linkauctiongalleries.com/auction-lot/hiroaki-takahashi-japanese-1871-1944-fuji-from-mi_7d722813c8";
-  const original = "https://www.invaluable.com/auction-lot/fuji-619-c-7d722813c8";
-  for (const url of [original, direct]) {
-    const figure = makeGallery({image_urls: images, url, link_lot_url: direct});
-    const links = figure.querySelectorAll("*").filter(el => el.tagName === "a");
-    assert.deepEqual(links.map(a => a.href), url === direct ? [direct] : [direct, original]);
-    assert.equal(links[0].textContent, "Link Lot ↗");
-  }
-});
+for (const [field, manifest, number, label] of [
+  ["link_lot_url", "link_gallery_20261212.json", "619", "Link Lot ↗"],
+  ["nola_lot_url", "new_orleans_20261213.json", "638", "NOLA Lot Link ↗"],
+]) {
+  test(`${label} and the original auction link remain available beneath the artwork`, () => {
+    const records = JSON.parse(fs.readFileSync(path.join(__dirname, "data", manifest), "utf8"));
+    const direct = records.find(row => row.lot_number === number).lot_url;
+    const original = "https://www.invaluable.com/auction-lot/example";
+    for (const url of [original, direct]) {
+      const figure = makeGallery({image_urls: images, url, [field]: direct});
+      const links = figure.querySelectorAll("*").filter(el => el.tagName === "a");
+      assert.deepEqual(links.map(a => a.href), url === direct ? [direct] : [direct, original]);
+      assert.equal(links[0].textContent, label);
+    }
+  });
+}
 
 test("ordinary arrows, Home and End navigate supplied images within their boundaries", () => {
   const page = gallery();
