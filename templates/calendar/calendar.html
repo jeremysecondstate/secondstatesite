@@ -500,6 +500,7 @@
 
 {{ calendar_data|json_script:"auction-calendar-data" }}
 {{ calendar_day_counts|json_script:"auction-calendar-day-counts" }}
+{{ catalog_navigation|json_script:"auction-catalog-navigation" }}
 {{ random_lots_by_day|json_script:"auction-calendar-random-lots-by-day" }}
 {{ calendar_sales_data|json_script:"auction-calendar-sales-data" }}
 {{ oliver_calendar_sales_data|json_script:"oliver-calendar-sales-data" }}
@@ -518,6 +519,7 @@
 (() => {
   const data = JSON.parse(document.getElementById("auction-calendar-data").textContent);
   const dayCounts = JSON.parse(document.getElementById("auction-calendar-day-counts").textContent);
+  const catalogNavigation = JSON.parse(document.getElementById("auction-catalog-navigation").textContent);
   const randomLotsByDay = JSON.parse(document.getElementById("auction-calendar-random-lots-by-day").textContent);
   const salesData = JSON.parse(document.getElementById("auction-calendar-sales-data").textContent);
   const oliverSalesData = JSON.parse(document.getElementById("oliver-calendar-sales-data").textContent);
@@ -3684,8 +3686,9 @@
 
   const galleryDays = Object.keys(dayCounts).filter((day) => dayCounts[day].lots).sort();
   const scopedDayCount = (day) => dayCounts[day]?.[inOliverScope() ? "oliver_lots" : "lots"] || 0;
-  const previousGalleryDay = () => galleryDays.filter((day) => day < selectedDay && scopedDayCount(day)).pop();
-  const nextGalleryDay = () => galleryDays.find((day) => day > selectedDay && scopedDayCount(day));
+  const catalogDays = () => catalogNavigation[inOliverScope() ? "oliver" : "catalog"];
+  const previousGalleryDay = () => catalogDays().filter((day) => day < selectedDay).pop();
+  const nextGalleryDay = () => catalogDays().find((day) => day > selectedDay);
 
   const renderResearchDays = () => {
     const random = Boolean(dayLots()[0]?.random_research);
@@ -5398,14 +5401,21 @@
       galleryGrid.querySelectorAll(".day-gallery-open")[previousCount]?.focus({preventScroll: true});
     }
   });
-  galleryPrevious.addEventListener("click", () => {
-    const day = previousGalleryDay();
-    if (day) selectCalendarDay(day);
-  });
-  galleryNext.addEventListener("click", () => {
-    const day = nextGalleryDay();
-    if (day) selectCalendarDay(day);
-  });
+  const openCatalogDay = (day) => {
+    if (!day) return;
+    if (dayButtons.some((button) => button.dataset.calendarDay === day)) return selectCalendarDay(day);
+    // Load the destination grid as well, so returning to Calendar shows its sales.
+    const url = new URL(window.location.pathname, window.location.origin);
+    url.searchParams.set("month", day.slice(0, 7));
+    url.searchParams.set("day", day);
+    url.searchParams.set("view", activeView);
+    writeGalleryOrganization(url);
+    if (galleryFilter === "qualifying") url.searchParams.set("filter", "qualifying");
+    if (galleryHideAttributed) url.searchParams.set("hide_attributed", "1");
+    window.location.assign(url.href);
+  };
+  galleryPrevious.addEventListener("click", () => openCatalogDay(previousGalleryDay()));
+  galleryNext.addEventListener("click", () => openCatalogDay(nextGalleryDay()));
 
   const renderDaySales = (isoDate) => {
     const sales = (activeView === "oliver-calendar" ? oliverSalesData : salesData)[isoDate] || [];

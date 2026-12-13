@@ -1,6 +1,6 @@
 """Oliver's month summaries use the same lots and explicit house registry."""
 
-from datetime import datetime
+from datetime import datetime, timezone
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -101,6 +101,27 @@ class OliverMonthCalendarTests(TestCase):
         self.assertEqual([lot["id"] for lot in context["calendar_data"]["2026-07-25"]], [survivor.pk])
         self.assertEqual(len(context["oliver_calendar_sales_data"]["2026-07-25"]), 1)
         self.assertEqual(context["oliver_upcoming_groups"], [])
+
+    def test_catalog_navigation_spans_unloaded_dates_in_each_scope(self):
+        self.lot("upcoming")
+        # The month grid and upcoming sessions both omit this intervening date.
+        late = datetime(2026, 9, 1, 6, 55, tzinfo=timezone.utc)
+        survivor = self.lot("ended", "Other House", event_at=late, active=False)
+        self.lot("copy", event_at=late, superseded_by=survivor, active=False)
+        self.lot("blank", event_at=late, artist="", artist_watchlist_name="Joan Miró")
+        self.lot("random-only", event_at=late.replace(hour=7), artist="Other artist")
+        self.lot("alias", "Bradford's", event_at=datetime(2027, 3, 1, 12, tzinfo=CALENDAR_ZONE))
+        self.lot("another", "Other House", event_at=datetime(2027, 3, 1, 13, tzinfo=CALENDAR_ZONE))
+
+        context = self.calendar(month="2027-03", view="catalog", day="2027-03-01")
+        self.assertEqual(context["catalog_navigation"], {
+            "catalog": ["2026-07-25", "2026-08-31", "2027-03-01"],
+            "oliver": ["2026-07-25", "2027-03-01"],
+        })
+        self.assertEqual(context["synced_lot_count"], 4)
+        self.assertNotIn("2026-08-31", context["calendar_day_counts"])
+        self.assertEqual(set(context["calendar_data"]), {"2027-03-01"})
+        self.assertEqual(context["random_lots_by_day"]["2026-09-01"], 1)
 
     def test_oliver_upcoming_is_scoped_before_the_all_house_lot_cap(self):
         outside_at = datetime(2026, 8, 3, 14, tzinfo=CALENDAR_ZONE)

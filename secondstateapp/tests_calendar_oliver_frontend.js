@@ -96,6 +96,10 @@ function page(data, view = "oliver") {
   };
   const context = vm.createContext({
     marketReviewStart: "2026-11-20",
+    catalogNavigation: {
+      catalog: Object.keys(data).filter(day => data[day].length).sort(),
+      oliver: Object.keys(data).filter(day => data[day].some(l => l.oliver_house === true)).sort(),
+    },
     dayCounts: Object.fromEntries(Object.entries(data).map(([day, lots]) =>
       [day, {lots: lots.length, oliver_lots: lots.filter(l => l.oliver_house === true).length}])),
     withCalendarDay(_day, ready) { ready(); },
@@ -387,10 +391,42 @@ test("Oliver previous and next days skip dates containing only unrelated houses"
   assert.equal(context.run("nextGalleryDay()"), dayD);
 });
 
+test("previous and next open the nearest eligible month with the current catalog settings", () => {
+  const p = page({[dayA]: [lot(1, "Phillips", true)]});
+  p.dayButtons = [{dataset: {calendarDay: dayA}}];
+  p.catalogNavigation = {
+    catalog: ["2026-10-24", "2027-01-28", "2027-02-04"],
+    oliver: ["2026-10-24", "2027-02-04"],
+  };
+  p.selectedDay = "2027-02-04";
+  p.window.location.assign = href => { p.destination = new URL(href); };
+  p.selectCalendarDay = day => { p.inPage = day; };
+  vm.runInContext(between("  const galleryDays =", "  const updateGalleryEmailButton ="), p);
+  vm.runInContext(declaration("openCatalogDay"), p);
+  p.run("openCatalogDay(previousGalleryDay())");
+  assert.equal(p.inPage, dayA);
+  assert.equal(p.destination, undefined);
+  p.activeView = "catalog";
+  p.galleryFilter = "qualifying";
+  p.galleryHideAttributed = true;
+  p.gallerySort.value = "artist";
+  p.run('galleryOrganization.region = "us"; openCatalogDay(previousGalleryDay())');
+  assert.deepEqual(Object.fromEntries(p.destination.searchParams), {
+    month: "2027-01", day: "2027-01-28", view: "catalog", filter: "qualifying",
+    hide_attributed: "1", sale_region: "us", sort: "artist",
+  });
+  p.activeView = "oliver";
+  p.selectedDay = dayA;
+  p.run("openCatalogDay(nextGalleryDay())");
+  assert.equal(p.destination.searchParams.get("day"), "2027-02-04");
+  assert.equal(p.destination.searchParams.get("view"), "oliver");
+});
+
 function dayLoaderPage() {
   const p = page({[dayA]: [lot(1, "Phillips", true)]});
   p.dayCounts[dayB] = {lots: 1, oliver_lots: 0};
   p.dayCounts[dayC] = {lots: 1, oliver_lots: 1};
+  p.catalogNavigation = {catalog: [dayA, dayB, dayC], oliver: [dayA, dayC]};
   const requests = [];
   Object.assign(p, {
     AbortController, setTimeout, clearTimeout,

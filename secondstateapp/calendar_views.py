@@ -978,15 +978,25 @@ def _calendar_overview(request, selected_month, month_weeks, now_local, zone, ex
         active=True, event_at__gte=today_start, event_at__lt=upcoming_end,
     )
     upcoming_lots = list(upcoming_query[:1000])
-    # Recognize the actual stored names before the lot cap, so a busy unrelated
-    # house cannot crowd Oliver's later sales out of his upcoming list.
-    oliver_upcoming_house_names = [
-        name for name in upcoming_query.order_by().values_list("auction_house", flat=True).distinct()
+    # Previous/next must also reach days outside the displayed grid and
+    # the capped Upcoming lists. Send dates only, keeping card loads lazy.
+    oliver_names = [
+        name for name in summary_lots.order_by().values_list("auction_house", flat=True).distinct()
         if is_oliver_house(name)
     ]
-    oliver_upcoming_lots = list(upcoming_query.filter(
-        Q(auction_house__in=oliver_upcoming_house_names) | SOULIS.catalog_filter() | CAZA.catalog_filter()
-    )[:1000])
+    oliver_filter = Q(auction_house__in=oliver_names) | SOULIS.catalog_filter() | CAZA.catalog_filter()
+    oliver_upcoming_lots = list(upcoming_query.filter(oliver_filter)[:1000])
+    navigation = {"catalog": [], "oliver": []}
+    synced_lot_count = 0
+    daily_counts = summary_lots.values(sale_day=TruncDate("event_at", tzinfo=zone)).annotate(
+        total=Count("pk"), partners=Count("pk", filter=oliver_filter),
+    ).order_by("sale_day")
+    for row in daily_counts:
+        iso = row["sale_day"].isoformat()
+        navigation["catalog"].append(iso)
+        if row["partners"]:
+            navigation["oliver"].append(iso)
+        synced_lot_count += row["total"]
 
     def upcoming_groups_for(lots, *, track_identity=False):
         upcoming_by_day_and_sale = {}
@@ -1074,7 +1084,8 @@ def _calendar_overview(request, selected_month, month_weeks, now_local, zone, ex
         "initial_oliver_day": initial_oliver_day,
         "upcoming_groups": visible_upcoming_groups,
         "oliver_upcoming_groups": oliver_upcoming_groups,
-        "synced_lot_count": summary_lots.count(),
+        "synced_lot_count": synced_lot_count,
+        "catalog_navigation": navigation,
         "random_lots_by_day": random_lots_by_day,
     }
     if revision is not None:
