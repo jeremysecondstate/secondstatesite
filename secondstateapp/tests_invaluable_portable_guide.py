@@ -28,11 +28,15 @@ class PortableGuideTests(TestCase):
         entries = [bookmark("Old bulk", ["Old A", "Old B"]), bookmark("Single", ["Other"])]
         entries.extend(bookmark(title, ["Shared", title], categories) for title in
                        ("BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B"))
-        guide = self.instructions(entries)
-        self.assertIn("4 bulk searches covering 5 distinct artists (2 + 2 + 2 + 2)", guide)
-        self.assertIn("Selected category filters: Drawings, Mixed Media, Prints.", guide)
-        self.assertIn("5 selected artists individually", guide)
-        self.assertNotIn("82 artists", guide)
+        for artists in (["Taro Okamoto"], ["Taro Okamoto", "Another Artist"]):
+            with self.subTest(artists=artists):
+                extra = bookmark("BULK-3A", artists, (*categories, "Posters", "General"))
+                guide = self.instructions([extra, *entries])
+                total = len(artists) + 5
+                self.assertIn(f"5 bulk searches covering {total} distinct artists (2 + 2 + 2 + 2 + {len(artists)})", guide)
+                self.assertIn("BULK-1A uses Drawings, Mixed Media, Prints.", guide)
+                self.assertIn("BULK-3A uses Drawings, General, Mixed Media, Posters, Prints.", guide)
+                self.assertIn(f"{total} selected artists individually", guide)
 
     def test_legacy_and_single_artist_exports_derive_their_own_counts(self):
         guide = self.instructions([
@@ -41,7 +45,7 @@ class PortableGuideTests(TestCase):
             bookmark("Single", ["Skipped"]),
         ])
         self.assertIn("2 bulk searches covering 4 distinct artists (2 + 3)", guide)
-        self.assertIn("Selected category filters: Prints.", guide)
+        self.assertIn("Selected category filters include Prints.", guide)
         guide = self.instructions([bookmark("A", ["A"]), bookmark("B", ["B"])])
         self.assertIn("2 artist searches covering 2 distinct artists (1 + 1)", guide)
         self.assertIn("no category restriction", guide)

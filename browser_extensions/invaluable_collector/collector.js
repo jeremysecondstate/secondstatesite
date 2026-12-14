@@ -1,7 +1,7 @@
 "use strict";
 const rules = globalThis.SecondStateCollector;
 const byId = (id) => document.getElementById(id);
-let selectedURLs = [];
+let selectedBookmarks = [];
 let currentRun = null;
 let busy = false;
 let pollBusy = false;
@@ -25,7 +25,7 @@ function render(run) {
     byId("progress").append(tr);
   }
   const running = run?.status === "running";
-  byId("prepare").disabled = busy || running || !!run?.snapshot_count || !selectedURLs.length;
+  byId("prepare").disabled = busy || running || !!run?.snapshot_count || !selectedBookmarks.length;
   byId("start").disabled = busy || run?.status !== "ready";
   byId("pause").disabled = busy || !running;
   byId("resume").disabled = busy || run?.status !== "paused";
@@ -49,26 +49,21 @@ byId("bookmarks").addEventListener("change", async () => {
     const file = byId("bookmarks").files[0];
     if (!file) return;
     if (file.size > 16 * 1024 * 1024) throw new Error("The bookmark export exceeds 16 MB.");
-    // Extract only anchor URLs and labels. Never parse the supplied document's
-    // resource tags, execute its markup, or insert it into the visible page.
     const html = await file.text();
-    const entries = [];
     const decoder = document.createElement("textarea");
-    for (const match of html.matchAll(/<a\b(?:[^>"']|"[^"]*"|'[^']*')*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')(?:[^>"']|"[^"]*"|'[^']*')*>([\s\S]*?)<\/a\s*>/gi)) {
-      decoder.innerHTML = match[1] ?? match[2];
-      const url = decoder.value;
-      decoder.innerHTML = match[3].replace(/<[^>]*>/g, "");
-      entries.push({ url, title: decoder.value });
-    }
+    const entries = rules.bookmarkEntries(html, (text) => {
+      decoder.innerHTML = text;
+      return decoder.value;
+    });
     const watches = rules.normalizeWatches(rules.selectIntakeBookmarks(entries));
-    selectedURLs = watches.map((entry) => entry.url);
+    selectedBookmarks = watches.map(({ url, bulkTitle }) => bulkTitle ? { title: bulkTitle, url } : url);
     const artistCount = new Set(watches.flatMap((entry) => entry.artists)).size;
-    const hasBulk = watches.some((entry) => entry.artists.length > 1);
-    byId("bookmark-note").textContent = `${selectedURLs.length} ${hasBulk ? "bulk " : ""}searches covering ${artistCount} artists selected.${hasBulk ? " Individual links and older bulk lists are skipped when the four named lists are present." : ""} Sorted by ending soon. Studio applies your chosen date window.`;
+    const names = watches.map((watch) => watch.bulkTitle).filter(Boolean);
+    byId("bookmark-note").textContent = `${watches.length} searches covering ${artistCount} artists selected.${names.length ? ` Only ${names.join(", ")} will run.` : ""} Sorted by ending soon. Studio applies your chosen date window.`;
     render(currentRun);
-  } catch (error) { selectedURLs = []; render(currentRun); showError(error); }
+  } catch (error) { selectedBookmarks = []; render(currentRun); showError(error); }
 });
-byId("prepare").addEventListener("click", () => action("configure", { urls: selectedURLs, window: {
+byId("prepare").addEventListener("click", () => action("configure", { urls: selectedBookmarks, window: {
   start_date: byId("start-date").value, end_date: byId("end-date").value, time_zone: byId("time-zone").value.trim(),
 } }).catch(showError));
 for (const type of ["start", "pause", "resume", "skip"]) byId(type).addEventListener("click", () => action(type).catch(showError));

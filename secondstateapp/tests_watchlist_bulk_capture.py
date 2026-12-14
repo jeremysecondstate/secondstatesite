@@ -12,8 +12,7 @@ from unittest.mock import patch
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from catalogapp.bookmark_watchlist import (
-    expand_invaluable_bulk_entries, invaluable_search_artists,
-    parse_bookmarks_html, parse_netscape_bookmarks,
+    expand_invaluable_bulk_entries, invaluable_search_artists, parse_bookmarks_html,
 )
 from catalogapp.watchlist_bookmark_source import load_bookmark_source
 from catalogapp.watchlist_cache import WatchlistCache
@@ -22,16 +21,13 @@ from scripts import import_invaluable_capture as cli
 from secondstateapp.tests_watchlist_capture_bundle import CALDER, WARHOL, NOW, OLD, bundle, hit, snapshot
 
 
-ROOT = Path(__file__).resolve().parents[1]
-BOOKMARKS_PATH = ROOT / "docs" / "artist-links.html"
-
-
 def legacy_bookmarks():
-    """Exercise the preserved two-list intake without a second export file."""
-    raw = parse_netscape_bookmarks(BOOKMARKS_PATH.read_text(encoding="utf-8-sig"))
-    searches = [entry for entry in raw if entry.title in {"BULK 1", "BULK 2"}
-                and "OLD" in entry.folder_path]
-    singles = [entry for entry in raw if "ARTISTS INVALUABLE" in entry.folder_path]
+    """Recreate the old two-list export independently of today's maintained bookmarks."""
+    artists = ["Mr Brainwash", *(f"Legacy Artist {n}" for n in range(1, 82))]
+    searches = [replace(bulk_entry(*artists[:46]), title="BULK 1"),
+                replace(bulk_entry(*artists[46:]), title="BULK 2")]
+    singles = [bulk_entry(artist) for artist in artists[:67]]
+    singles[0] = replace(singles[0], url=singles[0].url.replace("&Fine+Art=Prints", ""))
     return searches, singles
 
 
@@ -83,7 +79,7 @@ class BulkCaptureTests(TestCase):
         self.assertEqual({dict(parse_qsl(urlsplit(entry.url).query)).get("Fine Art") for entry in brainwash}, {None, "Prints"})
         self.assertEqual(parse_bookmarks_html(legacy_html, selected_folders=["NO SUCH FOLDER"]), [])
 
-    def test_actual_bulk_pages_route_all_82_hits_to_their_individual_watches_offline(self):
+    def test_legacy_bulk_pages_route_all_82_hits_to_their_individual_watches_offline(self):
         searches, singles = legacy_bookmarks()
         entries = parse_bookmarks_html(bookmark_html([*searches, *singles]))
         pages = [snapshot([hit(f"{index}-{number}", artist=artist)

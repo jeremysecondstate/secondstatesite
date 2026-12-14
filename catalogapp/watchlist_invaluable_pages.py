@@ -267,6 +267,40 @@ def _search_scope(url: str, *, ignore_date_controls: bool = False) -> tuple[tupl
     return tuple(sorted(filters))
 
 
+def _require_bulk_coverage(inputs: list[_SavedInput], required: list[BookmarkEntry]) -> None:
+    """Check source scopes before filtering on lot dates, including zero-hit pages."""
+    def scope(url):
+        return (frozenset(invaluable_search_artists(url)), _search_scope(url, ignore_date_controls=True))
+
+    expected = {scope(entry.url): entry.title for entry in required}
+    if len(expected) != len(required) or not expected:
+        raise ValueError("Expected distinct current Invaluable bulk searches.")
+    windows = {}
+    for saved in inputs:
+        if saved.window is None:
+            raise ValueError("Full Invaluable runs require validated capture bundles.")
+        name = expected.get(scope(saved.content["source_url"]))
+        if not name:
+            raise ValueError(f"{saved.label}: search does not match a current Invaluable bulk bookmark.")
+        result = saved.content["results"][0]
+        pages = windows.setdefault(saved.window, {}).setdefault(name, {})
+        page = result["page"]
+        if page in pages:
+            raise ValueError(f"{name}: multiple versions of the same page in this window.")
+        pages[page] = (result["nbHits"], result["nbPages"], result["hitsPerPage"])
+    if not windows:
+        raise ValueError("Full Invaluable runs require at least one page per current bulk search.")
+    for window, searches in windows.items():
+        for name in expected.values():
+            pages = searches.get(name, {})
+            if not pages:
+                raise ValueError(f"{window.start} through {window.end}: missing {name}.")
+            # Validated page indices are bounded by nbPages. A verified empty
+            # search has one observed page with nbPages == 0.
+            if len(set(pages.values())) != 1 or len(pages) != max(1, next(iter(pages.values()))[1]):
+                raise ValueError(f"{name}: incomplete or inconsistent pagination.")
+
+
 def _hit_matches_category(hit: dict, source_url: str) -> bool:
     """Reject explicitly contradictory category metadata in a search snapshot."""
     categories = [(key, value) for key, value in _search_scope(source_url) if key in InvaluableAdapter._category_facets]
@@ -434,6 +468,7 @@ def import_saved_invaluable_pages(
     now: datetime | None = None,
     horizon_days: int = 30,
     new_changed_only: bool = False,
+    required_bulks: list[BookmarkEntry] | None = None,
 ) -> WatchlistResult:
     """Import selected artists' visible, dated search cards as partial snapshots.
 
@@ -477,7 +512,13 @@ def import_saved_invaluable_pages(
     if observed_at.tzinfo is None:
         observed_at = observed_at.replace(tzinfo=timezone.utc)
 
-    for saved in _saved_inputs(selected_paths, observed_at, errors, notices):
+    inputs = _saved_inputs(selected_paths, observed_at, errors, notices)
+    if required_bulks is not None:
+        if errors:
+            raise ValueError(" ".join(errors))
+        _require_bulk_coverage(inputs, required_bulks)
+        notices.append("Verified complete searches for " + ", ".join(entry.title for entry in required_bulks) + ".")
+    for saved in inputs:
         label = saved.label
         is_snapshot = saved.is_snapshot
         captured_at = observed_at

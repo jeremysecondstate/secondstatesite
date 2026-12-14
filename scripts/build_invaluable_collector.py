@@ -15,10 +15,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from catalogapp.bookmark_watchlist import (
+    INVALUABLE_INTAKE_BULK_TITLES,
     canonicalize_bookmark_url,
     invaluable_search_artists,
     parse_netscape_bookmarks,
-    select_invaluable_intake_entries,
+    select_invaluable_discovery_entries,
 )
 
 SOURCE = ROOT / "browser_extensions" / "invaluable_collector"
@@ -52,27 +53,27 @@ def build(output: Path) -> tuple[Path, Path]:
 
 def portable_instructions(version: str, bookmarks: Path) -> str:
     """Describe the supplied export, including the selected split or legacy lists."""
-    entries = select_invaluable_intake_entries(parse_netscape_bookmarks(
+    entries = select_invaluable_discovery_entries(parse_netscape_bookmarks(
         bookmarks.read_text(encoding="utf-8", errors="replace")
     ))
-    searches = {}
-    for entry in entries:
-        artists = invaluable_search_artists(entry.url)
-        if artists:
-            searches.setdefault(canonicalize_bookmark_url(entry.url), (entry, artists))
-    bulk = {url: item for url, item in searches.items() if len(item[1]) > 1}
-    selected = bulk or searches
-    if not selected:
+    if not entries:
         raise ValueError("The bookmark export has no Invaluable artist searches.")
-    artist_count = len({artist for _, artists in selected.values() for artist in artists})
-    search_count = len(selected)
-    search_label = "bulk searches" if bulk else "artist searches"
-    list_counts = " + ".join(str(len(artists)) for _, artists in selected.values())
+    groups = [invaluable_search_artists(entry.url) for entry in entries]
+    artist_count = len({artist for group in groups for artist in group})
+    search_count = len(entries)
+    search_label = "bulk searches" if any(len(group) > 1 for group in groups) else "artist searches"
+    list_counts = " + ".join(str(len(group)) for group in groups)
     category_keys = {"asian art", "collectibles", "decorative art", "fine art", "furniture", "jewelry"}
-    categories = sorted({value for url in selected for key, value in parse_qsl(urlsplit(url).query)
-                         if key.casefold() in category_keys and value}, key=str.casefold)
-    category_note = ("Selected category filters: " + ", ".join(categories) + "."
-                     if categories else "The selected searches have no category restriction.")
+    filters = [tuple(sorted({value for key, value in parse_qsl(urlsplit(canonicalize_bookmark_url(entry.url)).query)
+                             if key.casefold() in category_keys and value}, key=str.casefold)) for entry in entries]
+    if len(set(filters)) == 1:
+        category_note = ("Selected category filters include " + ", ".join(filters[0]) + "."
+                         if filters[0] else "The selected searches have no category restriction.")
+    else:
+        category_note = "\n".join(
+            f"{entry.title} uses {', '.join(categories) or 'no category restriction'}."
+            for entry, categories in zip(entries, filters)
+        )
     return f"""SECONDSTATE INVALUABLE COLLECTOR v{version}
 
 1. Copy this ZIP to the other PC and Extract All to a stable local folder.
@@ -109,9 +110,10 @@ dependencies and configure its Calendar connection. No credentials or browser
 session are included in this package. Capture progress stays per browser
 profile; exported JSON files can move between PCs.
 
-The complete named BULK-1A, BULK-1B, BULK-2A, BULK-2B split takes precedence
-over legacy bulk links. Otherwise, bulk links take precedence over individual
-links. Files with only individual artist links still work.
+The complete named set ({', '.join(INVALUABLE_INTAKE_BULK_TITLES)})
+takes precedence over older lists and individual links. BULK-3A can contain
+one or more artists. In older exports without these names, bulk searches
+take precedence over individual links. Individual-only exports still work.
 {category_note}
 Saved date filters are removed; your chosen window
 filters the imported lots. Up to 100 pages per bulk list, 25 per single artist,

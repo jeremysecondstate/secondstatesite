@@ -5,6 +5,7 @@
   const MAX_WATCHES = 250;
   const MAX_PAGES = 25;
   const MAX_BULK_PAGES = 100;
+  const BULK_TITLES = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A"];
   const MAX_SNAPSHOTS = 500;
   const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
   const FILTERS = "banned:false AND channelIDs:1 AND unlotted:false AND onlineOnly:false "
@@ -52,6 +53,18 @@
   }
   function normalizeWatches(values) {
     if (!Array.isArray(values) || values.length > 10000) throw new Error("Too many bookmark entries.");
+    // Keep the named split through both preview and worker configuration.
+    // A newly started list can contain a single artist.
+    if (values.some((value) => value?.title)) {
+      if (!values.every((value) => value?.title && value.url)) throw new Error("Invalid named bookmarks.");
+      const chosen = selectIntakeBookmarks(values);
+      if (chosen[0]?.title) return chosen.map(({ title, url }) => {
+        const watch = normalizeSearch(url);
+        const count = watch.artists.length;
+        return { ...watch, bulkTitle: title, artist: `${title} · ${count} ${count === 1 ? "artist" : "artists"}` };
+      });
+      values = chosen;
+    }
     const watches = new Map();
     for (const value of values) {
       try { const watch = normalizeSearch(value); const key = core().searchSpec(watch.url).sourceURL;
@@ -65,32 +78,49 @@
     if (bulk.length) return selected.map((watch, index) => ({ ...watch, artist: `Bulk ${index + 1} · ${watch.artists.length} artists` }));
     return selected.sort((a, b) => a.artist.localeCompare(b.artist) || a.url.localeCompare(b.url));
   }
+  function bookmarkEntries(html, decode) {
+    // Read the exported labels and URLs without loading any document resources.
+    const entries = [], folders = [];
+    let nextFolder = "";
+    const token = /<h3\b[^>]*>([\s\S]*?)<\/h3\s*>|<(\/?)dl\b[^>]*>|<a\b(?:[^>"']|"[^"]*"|'[^']*')*?\bhref\s*=\s*(?:"([^"]*)"|'([^']*)')(?:[^>"']|"[^"]*"|'[^']*')*>([\s\S]*?)<\/a\s*>/gi;
+    const label = (text) => decode(text.replace(/<[^>]*>/g, "")).trim();
+    for (const [, heading, closing, double, single, name] of html.matchAll(token)) {
+      if (heading !== undefined) nextFolder = label(heading);
+      else if (closing !== undefined) {
+        if (closing) folders.pop();
+        else folders.push(nextFolder);
+        nextFolder = "";
+      } else if (!folders.some((folder) => /^old$/i.test(folder))) {
+        entries.push({ url: decode(double ?? single), title: label(name) });
+      }
+    }
+    return entries;
+  }
   function selectIntakeBookmarks(entries) {
     if (!Array.isArray(entries) || entries.length > 10000) throw new Error("Too many bookmark entries.");
-    const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B"];
     const selected = new Map();
     for (const entry of entries) {
       const title = String(entry.title || "").trim().toUpperCase();
-      if (!names.includes(title)) continue;
+      if (!BULK_TITLES.includes(title)) continue;
       let url;
       try { url = new URL(entry.url); } catch { throw new Error(`${title} has an invalid search URL.`); }
       if (!["invaluable.com", "www.invaluable.com"].includes(url.hostname)) throw new Error(`${title} must use an Invaluable search URL.`);
       const watch = normalizeSearch(entry.url);
-      if (watch.artists.length < 2) throw new Error(`${title} must contain a bulk artist search.`);
+      if (watch.artists.length < 2 && title !== "BULK-3A") throw new Error(`${title} must contain a bulk artist search.`);
       const key = core().searchSpec(watch.url).sourceURL;
       if (selected.has(title) && selected.get(title).key !== key) throw new Error(`Conflicting ${title} bookmarks.`);
       selected.set(title, { url: entry.url, key });
     }
     if (!selected.size) return entries.map((entry) => entry.url);
-    const missing = names.filter((name) => !selected.has(name));
-    if (missing.length) throw new Error(`The four-list export is incomplete. Missing ${missing.join(", ")}.`);
-    if (new Set([...selected.values()].map((entry) => entry.key)).size !== names.length) {
-      throw new Error("The four bulk bookmarks must contain distinct searches.");
+    const missing = BULK_TITLES.filter((name) => !selected.has(name));
+    if (missing.length) throw new Error(`The bulk export is incomplete. Missing ${missing.join(", ")}.`);
+    if (new Set([...selected.values()].map((entry) => entry.key)).size !== BULK_TITLES.length) {
+      throw new Error("The bulk bookmarks must contain distinct searches.");
     }
-    return names.map((name) => selected.get(name).url);
+    return BULK_TITLES.map((title) => ({ title, url: selected.get(title).url }));
   }
   function pageLimit(watch) {
-    return (watch.artists || core().searchSpec(watch.url).artists).length > 1 ? MAX_BULK_PAGES : MAX_PAGES;
+    return watch.bulkTitle || (watch.artists || core().searchSpec(watch.url).artists).length > 1 ? MAX_BULK_PAGES : MAX_PAGES;
   }
   function pageURL(watch, page) {
     if (!Number.isSafeInteger(page) || page < 0 || page >= pageLimit(watch)) throw new Error("The page limit was reached.");
@@ -223,7 +253,7 @@
         captured_pages: row.captured_pages.map((page) => page + 1), reported_pages: row.reported_pages,
         reported_lots: row.reported_lots, captured_lots: row.captured_lots, last_captured_at: row.last_captured_at, note: row.note })) };
   }
-  const api = { MAX_BYTES, MAX_WATCHES, MAX_PAGES, MAX_BULK_PAGES, MAX_SNAPSHOTS, MAX_MESSAGE_BYTES, byteSize, normalizeSearch, normalizeWatches, selectIntakeBookmarks,
+  const api = { MAX_BYTES, MAX_WATCHES, MAX_PAGES, MAX_BULK_PAGES, MAX_SNAPSHOTS, MAX_MESSAGE_BYTES, byteSize, normalizeSearch, normalizeWatches, bookmarkEntries, selectIntakeBookmarks,
     validateWindow, pageLimit, pageURL, makeRun, prepareTarget, pause, sameSearch, sameScope, validatedSnapshot, acceptCapture, skip, exportBundle };
   root.SecondStateCollector = api;
   if (typeof module !== "undefined") module.exports = api;

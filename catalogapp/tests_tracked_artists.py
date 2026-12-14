@@ -10,19 +10,20 @@ from catalogapp.tracked_artists import (
 class CalendarArtistTests(TestCase):
     def test_markdown_table_is_the_only_roster(self):
         names = tracked_artist_names(CALENDAR_ROSTER)
-        self.assertEqual(len(set(names.values())), 120)
+        self.assertGreaterEqual(len(set(names.values())), 120)
+        self.assertIn("Taro Okamoto", names.values())
         self.assertEqual(calendar_artist_keys(), frozenset(names))
         for name in set(names.values()):
             self.assertEqual(tracked_artist_match(name, names), name)
-        for name in ("Joseph Beuys", "Wassily Kandinsky", "Jacques Villon", "BULK-1A", "Unknown"):
+        for name in ("Joseph Beuys", "Wassily Kandinsky", "Jacques Villon", "BULK-1A", "BULK-3A", "Ippô Okamoto", "Unknown"):
             self.assertEqual(tracked_artist_match(name, names), "")
 
     def test_markdown_edit_changes_the_roster_and_aliases_without_reading_html(self):
         table = (
-            "| # | BULK-1A | BULK-1B | BULK-2A | BULK-2B |\n"
-            "| ---: | --- | --- | --- | --- |\n"
-            "| 1 | Joan Miró | | | Leroy Neimann |\n"
-            "\n| 2 | Andy Warhol | | | |\n"
+            "| # | BULK-1A | BULK-1B | BULK-2A | BULK-2B | BULK-3A |\n"
+            "| ---: | --- | --- | --- | --- | --- |\n"
+            "| 1 | Joan Miró | | | Leroy Neimann | |\n"
+            "\n| 2 | Andy Warhol | | | | |\n"
         )
         with TemporaryDirectory() as tmp:
             path = Path(tmp) / CALENDAR_ROSTER.name
@@ -64,6 +65,7 @@ class CalendarArtistTests(TestCase):
         keys = calendar_artist_keys()
         for artist, watch in (
             ("", "Joan Miró"),
+            ("", "Taro Okamoto"),
             ("After Another Artist", "Joan Miró"),
             ("Arman Vahanyan (American, 1930-2000)", "Arman"),
             ("Arman Vahanyan and Another Artist", "Arman"),

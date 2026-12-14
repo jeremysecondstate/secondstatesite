@@ -93,8 +93,8 @@
       if (direct !== undefined && artistKey(direct) !== artistKey(highlighted)) return { reason: "hit_artist_conflict" };
     }
     const name = direct ?? highlighted;
-    if (name === undefined) return spec.artists.length > 1
-      ? { reason: "bulk_hit_artist_missing" } : { artist: spec.artists[0] };
+    // Even a single-artist bookmark is a search scope, never a lot credit.
+    if (name === undefined) return { reason: spec.artists.length > 1 ? "bulk_hit_artist_missing" : "hit_artist_missing" };
     const artist = selectedByKey.get(artistKey(name));
     return artist ? { artist } : { reason: "hit_artist_not_selected" };
   }

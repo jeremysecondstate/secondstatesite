@@ -21,6 +21,7 @@ from catalogapp.bookmark_watchlist import (
     BookmarkEntry,
     DEFAULT_ALLOWED_DOMAINS,
     INVALUABLE_INTAKE_BULK_TITLES,
+    is_archived_bookmark,
     parse_bookmarks_html,
     parse_netscape_bookmarks,
     select_invaluable_intake_entries,
@@ -108,8 +109,8 @@ def _browser_entries(payload: object) -> list[BookmarkEntry]:
         elif node.get("type") == "url":
             title = _clean_label(node.get("name"))
             if not _public_bookmark_url(node.get("url")):
-                if title.upper() in INVALUABLE_INTAKE_BULK_TITLES:
-                    raise ValueError(f"{title.upper()} must contain a valid multi-artist Invaluable search.")
+                if title.upper() in INVALUABLE_INTAKE_BULK_TITLES and not is_archived_bookmark(folder_path):
+                    raise ValueError(f"{title.upper()} must contain a valid public Invaluable artist search.")
                 continue
             entries.append(BookmarkEntry(
                 folder_path=folder_path,

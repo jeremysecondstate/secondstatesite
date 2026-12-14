@@ -277,7 +277,11 @@ def invaluable_search_artists(url: str) -> tuple[str, ...]:
                          if key.casefold() in {"artist", "artistname"} and value.strip()}, key=str.casefold))
 
 
-INVALUABLE_INTAKE_BULK_TITLES = ("BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B")
+INVALUABLE_INTAKE_BULK_TITLES = ("BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A")
+
+
+def is_archived_bookmark(folder_path: tuple[str, ...]) -> bool:
+    return any(folder.strip().casefold() == "old" for folder in folder_path)
 
 
 def select_invaluable_intake_entries(entries: Iterable[BookmarkEntry]) -> list[BookmarkEntry]:
@@ -288,7 +292,12 @@ def select_invaluable_intake_entries(entries: Iterable[BookmarkEntry]) -> list[B
     Select before applying folder filters so a folder picker can intentionally
     choose just one part of a complete export.
     """
-    entries = list(entries)
+    entries = [
+        entry for entry in entries
+        if not (is_archived_bookmark(entry.folder_path) and (
+            entry.title.strip().upper() in INVALUABLE_INTAKE_BULK_TITLES or invaluable_search_artists(entry.url)
+        ))
+    ]
     named: dict[str, set[str]] = {}
     for entry in entries:
         title = entry.title.strip().upper()
@@ -297,13 +306,16 @@ def select_invaluable_intake_entries(entries: Iterable[BookmarkEntry]) -> list[B
         try:
             parts = urlsplit(entry.url)
             public_search = (len(entry.url) <= 8192 and parts.scheme == "https"
+                             and not re.search(r"[\\\x00-\x1f\x7f]", entry.url)
                              and parts.hostname in {"invaluable.com", "www.invaluable.com"}
                              and parts.username is None and parts.password is None
                              and parts.port in {None, 443})
         except ValueError:
             public_search = False
-        if not public_search or len(invaluable_search_artists(entry.url)) < 2:
-            raise ValueError(f"{title} must contain a valid multi-artist Invaluable search.")
+        # BULK-3A is a maintained list even while it has only its first artist.
+        minimum = 1 if title == "BULK-3A" else 2
+        if not public_search or len(invaluable_search_artists(entry.url)) < minimum:
+            raise ValueError(f"{title} must contain a public Invaluable search with at least {minimum} artist facet(s).")
         named.setdefault(title, set()).add(canonicalize_bookmark_url(entry.url))
     if not named:
         return entries
@@ -313,9 +325,27 @@ def select_invaluable_intake_entries(entries: Iterable[BookmarkEntry]) -> list[B
     conflicting = [title for title, urls in named.items() if len(urls) != 1]
     if conflicting:
         raise ValueError("The split Invaluable intake has conflicting searches named " + ", ".join(conflicting) + ".")
+    if len(set().union(*named.values())) != len(named):
+        raise ValueError("The named Invaluable bookmarks must contain distinct searches.")
     return [entry for entry in entries
             if len(invaluable_search_artists(entry.url)) < 2
             or entry.title.strip().upper() in INVALUABLE_INTAKE_BULK_TITLES]
+
+
+def select_invaluable_discovery_entries(entries: Iterable[BookmarkEntry]) -> list[BookmarkEntry]:
+    """Use each named capture URL once, in list order and with its original encoding."""
+    entries = select_invaluable_intake_entries(entries)
+    named = {entry.title.strip().upper(): entry for entry in entries
+             if entry.title.strip().upper() in INVALUABLE_INTAKE_BULK_TITLES}
+    if named:
+        return [named[title] for title in INVALUABLE_INTAKE_BULK_TITLES]
+    # Legacy exports with no reserved names may contain only individual watches.
+    searches = {}
+    for entry in entries:
+        if invaluable_search_artists(entry.url):
+            searches.setdefault(canonicalize_bookmark_url(entry.url), entry)
+    bulk = [entry for entry in searches.values() if len(invaluable_search_artists(entry.url)) > 1]
+    return bulk or list(searches.values())
 
 
 def expand_invaluable_bulk_entries(entries: Iterable[BookmarkEntry]) -> list[BookmarkEntry]:
@@ -331,7 +361,7 @@ def expand_invaluable_bulk_entries(entries: Iterable[BookmarkEntry]) -> list[Boo
     for entry in entries:
         artists = invaluable_search_artists(entry.url)
         candidates = [entry]
-        if len(artists) > 1:
+        if len(artists) > 1 or (artists and entry.title.strip().upper() in INVALUABLE_INTAKE_BULK_TITLES):
             parts = urlsplit(canonicalize_bookmark_url(entry.url))
             filters = [(key, value) for key, value in parse_qsl(parts.query, keep_blank_values=True)
                        if key.casefold() not in {"artist", "artistname"}]

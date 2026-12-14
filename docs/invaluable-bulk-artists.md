@@ -1,8 +1,8 @@
 # Calendar artists
 
-The main Calendar and Catalog include **120 artists**. The first four artist columns follow the Invaluable bulk searches in [artist-links.html](artist-links.html) in URL order. The last column lists additional Calendar artists without changing those searches.
+The five Invaluable bookmarks in [artist-links.html](artist-links.html) cover **120 distinct artists**. This table determines regular Calendar and Catalog eligibility. Each column preserves the names in URL order, including accents and year labels.
 
-|    # | BULK-1A (25)               | BULK-1B (23)              | BULK-2A (33)                | BULK-2B (38)             | Calendar additions (1) |
+|    # | BULK-1A (25)               | BULK-1B (23)              | BULK-2A (33)                | BULK-2B (38)             | BULK-3A (1)            |
 | ---: | -------------------------- | ------------------------- | --------------------------- | ------------------------ | ---------------------- |
 |    1 | George Rodrigue            | Josef Albers              | Elizabeth Catlett           | Jim Dine                 | Taro Okamoto           |
 |    2 | Joan Miró                  | Pierre Alechinsky         | Willem De Kooning           | Karel Appel              |                        |

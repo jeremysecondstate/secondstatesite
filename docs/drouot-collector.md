@@ -4,7 +4,7 @@ Read the [Drouot Worker brief](C:/dev/secondstatesite/docs/sched-tasks-codex/dro
 
 ## Scope and supported browser workflow
 
-Select only the **DROUOT — PRINTS** folder: currently **219 individual artist bookmarks**. Preserve its artist identities and query/category URLs. This scope is independent of Invaluable's four bulk searches and 104 artists. Record every selected bookmark, including searches with zero results, in the run manifest.
+Select only the **DROUOT — PRINTS** folder: currently **219 individual artist bookmarks**. Preserve its artist identities and query/category URLs. This scope is independent of Invaluable's named bulk searches. Record every selected bookmark, including searches with zero results, in the run manifest.
 
 The bookmark template is `https://drouot.com/en/c/50/lithographs?query=ARTIST`; for example, [Joan Miró](https://drouot.com/en/c/50/lithographs?query=Joan+Miro). These are keyword searches within a category, not exact artist filters or proof of print medium. A matching description can mention another artist or a work made after an artist.
 

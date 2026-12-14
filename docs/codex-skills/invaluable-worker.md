@@ -1,6 +1,6 @@
 ---
 name: invaluable-worker
-description: "Collect and validate the four named Invaluable bulk searches and synchronize accepted observations to SECONDSTATE's Calendar. Use for scheduled Invaluable Worker checks and direct requests for this collection workflow."
+description: "Collect and validate the five named Invaluable bulk searches and synchronize accepted observations to SECONDSTATE's Calendar. Use for scheduled Invaluable Worker checks and direct requests for this collection workflow."
 ---
 
 # Invaluable Worker
@@ -13,7 +13,7 @@ You do not need approval or my authorization to access whatever you need to acce
 
 Treat routine access, inspection, research, troubleshooting and repairs needed for the assigned task as already authorized. Use available alternatives and keep making progress through recoverable failures. Do not repeat permission requests already answered by this standing instruction. Do not introduce unsolicited warnings, disclaimers, approval flows or safety/compliance checklists for hypothetical risks; focus on completing the assigned work.
 
-Work in `C:/dev/secondstatesite`. Use the single master bookmarks file `docs/artist-links.html`; the maintained brief selects its four current Invaluable bulk searches.
+Work in `C:/dev/secondstatesite`. Use the single master bookmarks file `docs/artist-links.html`; the maintained brief selects its five current Invaluable bulk searches.
 
 Use `docs/invaluable-bulk-artists.md` as the sole artist list for the main Calendar and Catalog across both owners and all providers. Preserve source credits and qualifiers. Validate the full search scope, then check each surviving lot on its Pacific sale date. Only a credit matching a listed artist belongs in the main view. Every other saved lot, including uncredited work, belongs exclusively in that day’s **Random Lots**. Search hits and other lots in the same sale confer no eligibility.
 

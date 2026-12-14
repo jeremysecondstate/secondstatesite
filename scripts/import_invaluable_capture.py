@@ -15,6 +15,9 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from catalogapp.bookmark_watchlist import (
+    INVALUABLE_INTAKE_BULK_TITLES, parse_netscape_bookmarks, select_invaluable_discovery_entries,
+)
 from catalogapp.watchlist_bookmark_source import load_bookmark_source
 from catalogapp.watchlist_cache import WatchlistCache
 from catalogapp.watchlist_invaluable_pages import import_saved_invaluable_pages
@@ -26,7 +29,7 @@ def default_cache_path() -> Path:
     return root / "SecondState" / "ArtistWatchlist" / "watchlist.sqlite3"
 
 
-def preview_capture(paths, entries, cache_path: Path, *, horizon_days: int = 7):
+def preview_capture(paths, entries, cache_path: Path, *, horizon_days: int = 7, required_bulks=None):
     """Use SQLite backup for a consistent, read-only copy of an existing cache."""
     with TemporaryDirectory(prefix="secondstate-capture-preview-") as directory:
         isolated = Path(directory) / "watchlist.sqlite3"
@@ -39,7 +42,8 @@ def preview_capture(paths, entries, cache_path: Path, *, horizon_days: int = 7):
                 target.close()
                 source.close()
         with WatchlistCache(isolated) as cache:
-            return import_saved_invaluable_pages(paths, entries, cache, horizon_days=horizon_days)
+            return import_saved_invaluable_pages(paths, entries, cache, horizon_days=horizon_days,
+                                                 required_bulks=required_bulks)
 
 
 def observed_lots(result):
@@ -75,12 +79,21 @@ def main(argv=None) -> int:
                         help="Watchlist cache to compare against; preview never changes it. --sync also saves here.")
     parser.add_argument("--report", type=Path, help="Write a normalized lot audit without image pixels.")
     parser.add_argument("--sync", action="store_true", help="Save validated observations locally and upload them to Calendar.")
+    parser.add_argument("--require-current-bulks", action="store_true",
+                        help="Require all named Invaluable searches and pages for every capture window.")
     args = parser.parse_args(argv)
+    required = None
+    if args.require_current_bulks:
+        required = select_invaluable_discovery_entries(
+            parse_netscape_bookmarks(args.bookmarks.read_text(encoding="utf-8-sig"))
+        )
+        if tuple(entry.title.strip().upper() for entry in required) != INVALUABLE_INTAKE_BULK_TITLES:
+            parser.error("Full Invaluable runs require the current named bulk bookmarks.")
     entries, _ = load_bookmark_source(args.bookmarks)
     chosen = [entry for entry in entries if entry.source == "Invaluable" and not entry.is_sale]
     if not chosen:
         parser.error("The bookmarks file has no Invaluable artist searches.")
-    result = preview_capture(args.captures, chosen, args.cache)
+    result = preview_capture(args.captures, chosen, args.cache, required_bulks=required)
     report = capture_report(result, mode="preview")
     print(json.dumps(report["summary"], ensure_ascii=True, indent=2))
     if args.report:
@@ -100,7 +113,7 @@ def main(argv=None) -> int:
     if not api_key:
         raise ValueError("CATALOG_API_KEY is required for Calendar sync; the original cache was not changed.")
     with WatchlistCache(args.cache) as cache:
-        result = import_saved_invaluable_pages(args.captures, chosen, cache, horizon_days=7)
+        result = import_saved_invaluable_pages(args.captures, chosen, cache, horizon_days=7, required_bulks=required)
     if result.errors:
         print("Capture contents changed or conflicted during import. Calendar was not updated; inspect the local import errors.", file=sys.stderr)
         print(json.dumps(result.errors, ensure_ascii=True, indent=2))

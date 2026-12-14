@@ -6,41 +6,84 @@ const path = require("node:path");
 const core = require("./invaluable_export_snapshot.js");
 globalThis.SecondStateInvaluableSnapshot = core;
 const rules = require("../browser_extensions/invaluable_collector/state.js");
-const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B"];
-function bookmarks(file) {
-  return [...fs.readFileSync(path.join(__dirname, "../docs", file), "utf8")
-    .matchAll(/<A\b[^>]*HREF="([^"]+)"[^>]*>([^<]+)<\/A>/gi)]
-    .map((match) => ({ url: match[1].replaceAll("&amp;", "&"), title: match[2] }));
-}
-const exported = bookmarks("artist-links.html");
+const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A"];
+const decode = (text) => text.replaceAll("&amp;", "&");
+const exported = rules.bookmarkEntries(fs.readFileSync(path.join(__dirname, "../docs/artist-links.html"), "utf8"), decode);
 const selected = names.map((name) => exported.find((entry) => entry.title === name));
-const legacy = ["BULK 1", "BULK 2"].map((name) => exported.find((entry) => entry.title === name));
+const legacy = ["BULK 1", "BULK 2"].map((title, i) => ({ title, url: selected[i].url }));
+const singleton = { title: "BULK-3A", url: "https://www.invaluable.com/search?artistName=Taro%2520Okamoto"
+  + "&Fine%20Art=Prints&Fine%20Art=Drawings&Fine%20Art=Mixed%2520Media&Fine%20Art=Posters&Fine%20Art=General"
+  + "&sort=endDateAsc&query=fine%2520art&keyword=fine%2520art" };
 
-test("the full export queues only the four requested searches, preserving all media and old artists", () => {
-  const urls = rules.selectIntakeBookmarks(exported);
-  assert.deepEqual(urls, selected.map((entry) => entry.url));
-  const watches = rules.normalizeWatches(urls);
-  assert.deepEqual(watches.map((watch) => watch.artists.length), [22, 23, 33, 26]);
-  const artists = new Set(watches.flatMap((watch) => watch.artists));
-  assert.equal(artists.size, 104);
-  for (const watch of watches) {
+test("the current export queues all five named bookmarks with their own artist and category filters", () => {
+  const bookmarks = rules.selectIntakeBookmarks([...legacy, ...exported, { title: "Individual", url: singleton.url }]);
+  assert.deepEqual(bookmarks, selected);
+  const watches = rules.normalizeWatches(bookmarks);
+  assert.deepEqual(watches.map((watch) => watch.bulkTitle), names);
+  assert.ok(watches.at(-1).artists.includes("Taro Okamoto"));
+  for (const [i, watch] of watches.entries()) {
     const spec = core.searchSpec(watch.url);
-    assert.deepEqual(spec.facets[1], ["Fine Art:Drawings", "Fine Art:Mixed Media", "Fine Art:Prints"]);
+    const bookmarked = new URL(selected[i].url);
+    for (const key of ["artistName", "Fine Art"]) {
+      assert.deepEqual(new URL(watch.url).searchParams.getAll(key), bookmarked.searchParams.getAll(key));
+    }
+    const categories = watch.bulkTitle === "BULK-3A" ? ["Drawings", "General", "Mixed Media", "Posters", "Prints"]
+      : ["Drawings", "Mixed Media", "Prints"];
+    assert.deepEqual(spec.facets[1], categories.map((value) => "Fine Art:" + value));
     assert.equal(spec.query, "fine art");
     assert.equal(spec.index, "upcoming_lots_dateTimeUTCUnix_asc_prod");
     assert.ok(new URL(watch.url).searchParams.getAll("artistName").some((name) => name.includes("%20")));
   }
-  const old = rules.normalizeWatches(rules.selectIntakeBookmarks(legacy));
-  assert.deepEqual(old.map((watch) => watch.artists.length), [46, 36]);
-  for (const watch of old) for (const artist of watch.artists) assert.ok(artists.has(artist), artist);
+});
+
+test("OLD folders, including nested copies of a named list, are excluded without dropping legacy-only exports", () => {
+  const entries = rules.bookmarkEntries(`<DL><p><DT><H3>OLD</H3><DL><p><H3>Archived</H3><DL>
+    <A HREF="${selected[0].url}">BULK-3A</A></DL></DL>
+    <DT><A HREF='${singleton.url}'>BULK-3A</A></DL>`, decode);
+  assert.deepEqual(entries, [singleton]);
+  assert.throws(() => rules.selectIntakeBookmarks([...entries, ...legacy]), /incomplete/);
+  const old = rules.normalizeWatches(rules.selectIntakeBookmarks([...legacy, { title: "Artist", url: singleton.url }]));
+  assert.deepEqual(old.map((watch) => watch.artists), legacy.map(({ url }) => core.searchSpec(url).artists));
+  assert.equal(rules.normalizeWatches([singleton.url])[0].artist, "Taro Okamoto");
+});
+
+test("BULK-3A remains a bulk run with one artist and scales to more artists without a code change", () => {
+  for (const more of ["", "&artistName=Another%2520Artist"]) {
+    const entries = [...selected.slice(0, 4), { ...singleton, url: singleton.url + more }];
+    const queue = rules.selectIntakeBookmarks(entries);
+    const run = rules.makeRun(JSON.parse(JSON.stringify(queue)),
+      { start_date: "2026-12-14", end_date: "2026-12-14", time_zone: "America/New_York" }, "id", "2026-12-14T08:00:00Z");
+    assert.deepEqual(run.watches.map((watch) => watch.bulkTitle), names);
+    const last = run.watches.at(-1);
+    assert.deepEqual(last.artists, more ? ["Another Artist", "Taro Okamoto"] : ["Taro Okamoto"]);
+    assert.equal(rules.pageLimit(last), rules.MAX_BULK_PAGES);
+    assert.equal(rules.pageLimit(rules.normalizeSearch(singleton.url)), rules.MAX_PAGES);
+    assert.throws(() => rules.makeRun(queue.slice(0, 4), run.window, run.id, run.created_at), /BULK-3A/);
+    const snapshot = { source_url: last.url, captured_at: run.created_at, results: [{
+      page: 0, nbPages: 1, nbHits: 1, hitsPerPage: 96, hits: [{ lotRef: "abc", lotTitle: "Taro Okamoto print" }],
+    }] };
+    const validate = () => rules.validatedSnapshot(snapshot, last.url, run.created_at);
+    assert.throws(validate, /could not be verified/);
+    snapshot.results[0].hits[0].artistName = "Unrelated Artist";
+    assert.throws(validate, /could not be verified/);
+    const artist = more ? "Another Artist" : "Taro Okamoto";
+    snapshot.results[0].hits[0].artistName = artist;
+    assert.equal(validate().results[0].hits[0].artistName, artist);
+    snapshot.source_url = last.url.replace("&Fine+Art=Posters", "");
+    assert.throws(validate, /does not match/);
+  }
 });
 
 test("missing, conflicting, invalid, or identical named searches cannot silently fall back to older bulks", () => {
-  assert.throws(() => rules.selectIntakeBookmarks(exported.filter((entry) => entry.title !== "BULK-2B")), /incomplete/);
+  for (const title of names) {
+    assert.throws(() => rules.selectIntakeBookmarks([...legacy, ...exported.filter((entry) => entry.title !== title)]), /incomplete/);
+  }
+  assert.throws(() => rules.selectIntakeBookmarks([{ ...singleton, title: names[0] }, ...selected.slice(1)]), /bulk artist/);
+  assert.throws(() => rules.selectIntakeBookmarks([...selected.slice(0, 4), { ...singleton, url: "https://www.invaluable.com/search?query=Okamoto" }]), /one or more artists/);
   assert.throws(() => rules.selectIntakeBookmarks([...exported, { ...selected[0], url: selected[1].url }]), /Conflicting/);
   assert.throws(() => rules.selectIntakeBookmarks(selected.map((entry, i) => i ? entry : { ...entry, url: entry.url + "&token=private" })), /unsupported/);
   assert.throws(() => rules.selectIntakeBookmarks(selected.map((entry) => ({ ...entry, url: selected[0].url }))), /distinct/);
-  assert.equal(rules.selectIntakeBookmarks([...exported, selected[0]]).length, 4);
+  assert.equal(rules.selectIntakeBookmarks([...exported, selected[0]]).length, names.length);
   for (const url of ["not-a-url", "https://example.com/search"])
     assert.throws(() => rules.selectIntakeBookmarks([...selected.map((entry) => ({ ...entry, url })),
       ...legacy]), /search URL/);

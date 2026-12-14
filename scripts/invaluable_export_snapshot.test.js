@@ -19,7 +19,7 @@ function fixture() {
     filters: FILTERS, page: 0, hitsPerPage: 96, facets: ["*"], clickAnalytics: true, userToken: "never-export-token" };
   const body = { isCatalogPageRequest: false, requests: [{ indexName: "upcoming_lots_dateTimeUTCUnix_asc_prod", params }] };
   const result = { page: 0, nbPages: 1, nbHits: 1, hitsPerPage: 96, params: "userToken=never-export-token",
-    hits: [{ objectID: "12345", lotRef: "ABC123", lotTitle: "Josef Albers print", lotNumber: "12",
+    hits: [{ objectID: "12345", lotRef: "ABC123", artistName: "Josef Albers", lotTitle: "Josef Albers print", lotNumber: "12",
       dateTimeUTCUnix: 1792432800, estimateLow: 500, estimateHigh: 1000, currentBid: 400,
       houseName: "Example House", photoPath: "house/example.jpg", currencyCode: "USD",
       userToken: "never-export-token", account: { email: "never@example.test" }, _highlightResult: { secret: "never" } }] };
@@ -457,6 +457,9 @@ test("status, origin, explicit artist, encoded params and stale URL checks", () 
   data.payload.results[0].hits[0].artistName = "Other";
   assert.equal(makeSnapshot(data), null);
   delete data.payload.results[0].hits[0].artistName;
+  assert.equal(makeSnapshot(data), null);
+  assert.ok(inspectCapture(data).reasons.includes("hit_artist_missing"));
+  data.payload.results[0].hits[0]._highlightResult.artistName = highlight("Josef Albers");
   data.body.requests[0].params = new URLSearchParams({ ...data.body.requests[0].params,
     facetFilters: JSON.stringify(data.body.requests[0].params.facetFilters) }).toString();
   assert.ok(makeSnapshot(data));

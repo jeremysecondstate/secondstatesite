@@ -31,7 +31,7 @@ function harness(shared = {}) {
   const send = (message, sender = ui) => new Promise((resolve) => listeners.message(message, sender, resolve));
   const source = (documentId = "doc-1") => ({ id: "collector", tab: { id: 42 }, frameId: 0,
     documentId, url: shared.secondstateCollectorRun.target?.url || PAGE });
-  return { send, source, shared, listeners, navigations, alarms };
+  return { send, source, shared, listeners, navigations, alarms, rules: context.SecondStateCollector };
 }
 async function start(h) {
   assert.equal((await h.send({ type: "configure", urls: [PAGE], window: WINDOW })).ok, true);
@@ -43,6 +43,49 @@ function capture(h, nonce, id = "1", total = 1) {
     source_url: run.target.source_url, captured_at: new Date().toISOString(), results: [{ page: run.target.page, nbPages: total, nbHits: total, hitsPerPage: 1,
       hits: [{ lotRef: `ref${id}`, objectID: id, lotTitle: "A print", artistName: "Josef Albers", dateTimeUTCUnix: 1792929600 }] }] } };
 }
+test("collector preview, configure and export retain every named list even for zero-result searches", async () => {
+  const h = harness();
+  const controls = new Map();
+  const element = (id) => {
+    if (!controls.has(id)) controls.set(id, {
+      classList: { remove() {}, add() {} }, replaceChildren() {}, append() {},
+      addEventListener(type, listener) { this[type] = listener; },
+    });
+    return controls.get(id);
+  };
+  const html = fs.readFileSync(path.join(DIR, "../../docs/artist-links.html"), "utf8");
+  element("bookmarks").files = [{ size: html.length, text: async () => html }];
+  element("time-zone").value = "America/New_York";
+  vm.runInNewContext(fs.readFileSync(path.join(DIR, "collector.js"), "utf8"), {
+    SecondStateCollector: h.rules, setInterval() {},
+    chrome: { runtime: { sendMessage: (msg) => h.send(structuredClone(msg)) } },
+    document: { getElementById: element, createElement(tag) {
+      if (tag === "textarea") return { set innerHTML(value) { this.value = value.replaceAll("&amp;", "&"); } };
+      return { dataset: {}, append() {} };
+    } },
+  });
+  await element("bookmarks").change();
+  assert.match(element("bookmark-note").textContent, /5 searches.*BULK-3A/);
+  await element("prepare").click();
+  const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A"];
+  assert.deepEqual(h.shared.secondstateCollectorRun.watches.map((w) => w.bulkTitle), names);
+  assert.ok(h.shared.secondstateCollectorRun.watches[4].artists.includes("Taro Okamoto"));
+  await h.send({ type: "start" });
+  for (const name of names) {
+    const source = h.source(name);
+    const hello = await h.send({ type: "hello", page_url: source.url }, source);
+    assert.equal(hello.expected_page, 0);
+    const page = capture(h, hello.nonce);
+    Object.assign(page.snapshot.results[0], { hits: [], nbHits: 0, nbPages: 0 });
+    assert.equal((await h.send(page, source)).ok, true);
+  }
+  assert.equal(h.shared.secondstateCollectorRun.status, "complete");
+  const { bundle } = await h.send({ type: "export" });
+  assert.equal(bundle.snapshots.length, names.length);
+  assert.equal(bundle.progress.length, names.length);
+  assert.ok(bundle.progress.every((row) => row.status === "captured" && row.reported_lots === 0));
+});
+
 test("worker opens one normal tab and rejects UI controls from site content", async () => {
   const h = harness(); await start(h);
   assert.equal(h.navigations.length, 1); assert.equal(h.navigations[0].kind, "create");
