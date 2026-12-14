@@ -24,6 +24,18 @@ class ArtistResearchRegistryTests(SimpleTestCase):
             with self.subTest(credit=credit):
                 self.assertNotEqual(artist_research_urls(credit)[0], url)
 
+    def test_gorman_print_history_matches_full_name_and_initials(self):
+        url = "https://www.artprice.com/artist/192590/rudolph-carl-gorman/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
+        for credit in (
+            "Rudolph Carl Gorman", "Gorman, Rudolph Carl", "R. C. Gorman",
+            "R.C. Gorman", "RC Gorman", "Gorman, R.C.", "Gorman, RC",
+        ):
+            with self.subTest(credit=credit):
+                self.assertEqual(artist_research_urls(credit)[0], url)
+        for credit in ("Greg Gorman", "Richard Gorman", "R. Gorman", "After R.C. Gorman"):
+            with self.subTest(credit=credit):
+                self.assertNotEqual(artist_research_urls(credit)[0], url)
+
     def test_all_supplied_artists_resolve_from_project_bookmarks(self):
         artists = {
             "Adolph Gottlieb": "11716", "Gottlieb": "11716", "ARMAN": "788",
