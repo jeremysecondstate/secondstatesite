@@ -10,7 +10,7 @@ from catalogapp.tracked_artists import (
 class CalendarArtistTests(TestCase):
     def test_markdown_table_is_the_only_roster(self):
         names = tracked_artist_names(CALENDAR_ROSTER)
-        self.assertEqual(len(set(names.values())), 119)
+        self.assertEqual(len(set(names.values())), 120)
         self.assertEqual(calendar_artist_keys(), frozenset(names))
         for name in set(names.values()):
             self.assertEqual(tracked_artist_match(name, names), name)
@@ -43,6 +43,7 @@ class CalendarArtistTests(TestCase):
         names = tracked_artist_names(CALENDAR_ROSTER)
         for credit, expected in (
             ("MIRO, Joan", "Joan Miró"),
+            ("Okamoto, Tarō", "Taro Okamoto"),
             ("Alexander Calder", "Alexander (1898) Calder"),
             ("Clifton Karhu", "Clifton Carhu"),
             ("Gerald Brockhurst", "Gerald Leslie Brockhurst"),
@@ -68,6 +69,7 @@ class CalendarArtistTests(TestCase):
             ("Arman Vahanyan and Another Artist", "Arman"),
             ("Utagawa Hiroshige II", "Hiroshige (1797)"),
             ("Shmuel Katz", "Alex Katz"),
+            ("Ippô Okamoto", "Taro Okamoto"),
             ("Brockhurst", "Gerald Leslie Brockhurst"),
             ("In the style of Roy Lichenstein", "Roy Lichtenstein"),
             ("Various artists (portfolio)", "Joan Miró"),

@@ -101,12 +101,13 @@ def tracked_artist_names(bookmark_path: Path) -> Mapping[str, str]:
 
 @lru_cache(maxsize=4)
 def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
-    # Only accept numbered rows in the four-column roster. A note or another
-    # Markdown table in this document must never turn into a credited artist.
+    # The optional last column adds Calendar artists independently of intake searches.
+    # Only numbered rows under an exact roster header can supply artist credits.
+    bulk_header = ("#", *INVALUABLE_INTAKE_BULK_TITLES)
     lines = iter(path.read_text(encoding="utf-8-sig").splitlines())
     for line in lines:
         header = tuple(re.sub(r"\s+\(\d+\)$", "", cell.strip()) for cell in line.strip().split("|")[1:-1])
-        if header == ("#", *INVALUABLE_INTAKE_BULK_TITLES):
+        if header in (bulk_header, (*bulk_header, "Calendar additions")):
             break
     else:
         raise ValueError(f"Missing Calendar artist table in {path}.")

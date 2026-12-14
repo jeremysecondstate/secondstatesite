@@ -132,6 +132,27 @@ class ArtistResearchRegistryTests(SimpleTestCase):
 
 
 class CalendarBookmarkFallbackTests(TestCase):
+    def test_matsart_okamoto_card_uses_print_history_without_promoting_the_sale(self):
+        self.client.force_login(get_user_model().objects.create_user("okamoto-calendar", is_staff=True))
+        sale = dict(auction_house="Matsart Auctioneers & Appraisers", random_lot=True)
+        lot = watch_lot(
+            **sale, source_lot_id="207978507", lot_number="22", title="Red rabbit",
+            artist="Taro Okamoto", artist_watchlist_name="",
+        )
+        other = watch_lot(**sale, artist="", artist_watchlist_name="Taro Okamoto")
+        params = {"day": "2026-07-25"}
+        main = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
+        random = self.client.get(reverse("auction_calendar_random_lots"), params).json()["lots"]
+        self.assertEqual([card["id"] for card in main], [lot.pk])
+        self.assertEqual([card["id"] for card in random], [other.pk])
+        self.assertFalse(main[0]["oliver_house"])
+        self.assertEqual(
+            main[0]["artist_artprice_url"],
+            "https://www.artprice.com/artist/71107/taro-okamoto/lots/pasts?idcategory=2&p=1&sort=datesale_desc",
+        )
+        self.assertEqual(main[0]["artprice_url"], "")
+        self.assertEqual(random[0]["artist_artprice_url"], "")
+
     def test_stair_hiroshige_credit_uses_ando_artprice_bookmark(self):
         self.client.force_login(get_user_model().objects.create_user("stair-calendar", is_staff=True))
         lot = watch_lot(
