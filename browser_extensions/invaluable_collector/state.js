@@ -5,7 +5,7 @@
   const MAX_WATCHES = 250;
   const MAX_PAGES = 25;
   const MAX_BULK_PAGES = 100;
-  const BULK_TITLES = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A"];
+  const BULK_TITLES = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A", "BULK-3B"];
   const MAX_SNAPSHOTS = 500;
   const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
   const FILTERS = "banned:false AND channelIDs:1 AND unlotted:false AND onlineOnly:false "
@@ -106,16 +106,22 @@
       try { url = new URL(entry.url); } catch { throw new Error(`${title} has an invalid search URL.`); }
       if (!["invaluable.com", "www.invaluable.com"].includes(url.hostname)) throw new Error(`${title} must use an Invaluable search URL.`);
       const watch = normalizeSearch(entry.url);
-      if (watch.artists.length < 2 && title !== "BULK-3A") throw new Error(`${title} must contain a bulk artist search.`);
-      const key = core().searchSpec(watch.url).sourceURL;
+      if (watch.artists.length < 2 && !["BULK-3A", "BULK-3B"].includes(title)) {
+        throw new Error(`${title} must contain a bulk artist search.`);
+      }
+      const { sourceURL: key, supercategories } = core().searchSpec(watch.url);
       if (selected.has(title) && selected.get(title).key !== key) throw new Error(`Conflicting ${title} bookmarks.`);
-      selected.set(title, { url: entry.url, key });
+      selected.set(title, { url: entry.url, key, supercategories });
     }
     if (!selected.size) return entries.map((entry) => entry.url);
     const missing = BULK_TITLES.filter((name) => !selected.has(name));
     if (missing.length) throw new Error(`The bulk export is incomplete. Missing ${missing.join(", ")}.`);
     if (new Set([...selected.values()].map((entry) => entry.key)).size !== BULK_TITLES.length) {
       throw new Error("The bulk bookmarks must contain distinct searches.");
+    }
+    const { supercategories } = selected.get("BULK-3B");
+    if (supercategories.length !== 1 || supercategories[0] !== "Asian Art & Antiques") {
+      throw new Error("BULK-3B must select the Asian Art & Antiques supercategory.");
     }
     return BULK_TITLES.map((title) => ({ title, url: selected.get(title).url }));
   }

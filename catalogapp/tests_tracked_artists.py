@@ -15,8 +15,28 @@ class CalendarArtistTests(TestCase):
         self.assertEqual(calendar_artist_keys(), frozenset(names))
         for name in set(names.values()):
             self.assertEqual(tracked_artist_match(name, names), name)
-        for name in ("Joseph Beuys", "Wassily Kandinsky", "Jacques Villon", "BULK-1A", "BULK-3A", "Ippô Okamoto", "Unknown"):
+        for name in ("Joseph Beuys", "Wassily Kandinsky", "Jacques Villon", "BULK-1A", "BULK-3A", "BULK-3B", "Ippô Okamoto", "Unknown"):
             self.assertEqual(tracked_artist_match(name, names), "")
+
+    def test_overlapping_bulk_search_does_not_conflate_hiroshige_birth_years(self):
+        table = (
+            "| # | BULK-1A | BULK-1B | BULK-2A | BULK-2B | BULK-3A | Calendar additions |\n"
+            "| ---: | --- | --- | --- | --- | --- | --- |\n"
+            "| 1 | | | | Hiroshige (1797) | Taro Okamoto | Hiroshi Yoshida |\n"
+        )
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / CALENDAR_ROSTER.name
+            path.write_text(table, encoding="utf-8")
+            names = tracked_artist_names(path)
+            self.assertEqual(tracked_artist_match("Hiroshige (1797)", names), "Hiroshige (1797)")
+            self.assertEqual(tracked_artist_match("Hiroshi Yoshida", names), "Hiroshi Yoshida")
+            for credit in ("Hiroshige (1826)", "After Hiroshige (1826)", "Utagawa Hiroshige (1826–1869)"):
+                self.assertFalse(is_calendar_artist(credit, "Hiroshige (1797)", frozenset(names)))
+            path.write_text(table + "| 2 | | | | | | Hiroshige (1826) |\n", encoding="utf-8")
+            names = tracked_artist_names(path)
+            for year in ("1797", "1826"):
+                credit = f"Hiroshige ({year})"
+                self.assertEqual(tracked_artist_match(credit, names), credit)
 
     def test_markdown_edit_changes_the_roster_and_aliases_without_reading_html(self):
         table = (

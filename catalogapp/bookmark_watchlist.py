@@ -277,7 +277,7 @@ def invaluable_search_artists(url: str) -> tuple[str, ...]:
                          if key.casefold() in {"artist", "artistname"} and value.strip()}, key=str.casefold))
 
 
-INVALUABLE_INTAKE_BULK_TITLES = ("BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A")
+INVALUABLE_INTAKE_BULK_TITLES = ("BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A", "BULK-3B")
 
 
 def is_archived_bookmark(folder_path: tuple[str, ...]) -> bool:
@@ -312,11 +312,17 @@ def select_invaluable_intake_entries(entries: Iterable[BookmarkEntry]) -> list[B
                              and parts.port in {None, 443})
         except ValueError:
             public_search = False
-        # BULK-3A is a maintained list even while it has only its first artist.
-        minimum = 1 if title == "BULK-3A" else 2
+        # Both third lists remain active even with just one artist.
+        minimum = 1 if title in {"BULK-3A", "BULK-3B"} else 2
         if not public_search or len(invaluable_search_artists(entry.url)) < minimum:
             raise ValueError(f"{title} must contain a public Invaluable search with at least {minimum} artist facet(s).")
-        named.setdefault(title, set()).add(canonicalize_bookmark_url(entry.url))
+        canonical = canonicalize_bookmark_url(entry.url)
+        if title == "BULK-3B":
+            parents = {value.casefold() for key, value in parse_qsl(urlsplit(canonical).query)
+                       if key.casefold() == "supercategoryname"}
+            if parents != {"asian art & antiques"}:
+                raise ValueError("BULK-3B must use the Asian Art & Antiques supercategory.")
+        named.setdefault(title, set()).add(canonical)
     if not named:
         return entries
     missing = [title for title in INVALUABLE_INTAKE_BULK_TITLES if title not in named]

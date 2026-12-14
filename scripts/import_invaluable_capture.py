@@ -89,8 +89,12 @@ def main(argv=None) -> int:
         )
         if tuple(entry.title.strip().upper() for entry in required) != INVALUABLE_INTAKE_BULK_TITLES:
             parser.error("Full Invaluable runs require the current named bulk bookmarks.")
-    entries, _ = load_bookmark_source(args.bookmarks)
-    chosen = [entry for entry in entries if entry.source == "Invaluable" and not entry.is_sale]
+        # Expand only the named searches during a full run. Single watches
+        # with unrelated scopes must not supply membership or cached fallbacks.
+        chosen = required
+    else:
+        entries, _ = load_bookmark_source(args.bookmarks)
+        chosen = [entry for entry in entries if entry.source == "Invaluable" and not entry.is_sale]
     if not chosen:
         parser.error("The bookmarks file has no Invaluable artist searches.")
     result = preview_capture(args.captures, chosen, args.cache, required_bulks=required)

@@ -7,7 +7,6 @@ import re
 from types import MappingProxyType
 
 from .artprice_artist_links import artist_identity_key, normalize_artist_name
-from .bookmark_watchlist import INVALUABLE_INTAKE_BULK_TITLES
 from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
 
 
@@ -81,6 +80,18 @@ _REFERENCE_ONLY = re.compile(
 )
 
 
+# Invaluable distinguishes these two Hiroshige credits by year. Preserve
+# the 1826 label before general normalization drops parenthetical dates.
+_HIROSHIGE_1826 = re.compile(
+    r"(\bHiroshige)\s*\(\s*(?:Japanese[,\s]+)?(?:(?:born|b\.|c\.)\s*)?"
+    r"1826(?:\s*[-–—]\s*(?:\d{4})?)?\s*\)", re.I,
+)
+
+
+def _distinguish_hiroshige(value: str) -> str:
+    return _HIROSHIGE_1826.sub(r"\1 1826", value)
+
+
 def calendar_artist_keys() -> frozenset[str]:
     return tracked_artist_keys(CALENDAR_ROSTER)
 
@@ -103,7 +114,9 @@ def tracked_artist_names(bookmark_path: Path) -> Mapping[str, str]:
 def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
     # The optional last column adds Calendar artists independently of intake searches.
     # Only numbered rows under an exact roster header can supply artist credits.
-    bulk_header = ("#", *INVALUABLE_INTAKE_BULK_TITLES)
+    # Discovery searches such as BULK-3B can overlap several roster columns.
+    # The table schema is independent of the collector's list of searches.
+    bulk_header = ("#", "BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A")
     lines = iter(path.read_text(encoding="utf-8-sig").splitlines())
     for line in lines:
         header = tuple(re.sub(r"\s+\(\d+\)$", "", cell.strip()) for cell in line.strip().split("|")[1:-1])
@@ -123,7 +136,7 @@ def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
             raise ValueError(f"Invalid Calendar artist row in {path}: {line}")
         for name in cells[1:]:
             if name:
-                key = artist_identity_key(name)
+                key = artist_identity_key(_distinguish_hiroshige(name))
                 if not key or key in names:
                     raise ValueError(f"Invalid or duplicate Calendar artist in {path}: {name}")
                 names[key] = name
@@ -143,6 +156,8 @@ def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
 # normalized keys, never the result of checking a particular roster.
 @lru_cache(maxsize=32768)
 def _credit_keys(credit: str) -> tuple[str, ...]:
+    credit = _distinguish_hiroshige(credit)
+
     def identity(value):
         value = _LIFESPAN.sub("", _SLEEVE_CREDIT.sub("", value.strip()))
         value = re.sub(r"\s+for Artika$", "", value, flags=re.I)
@@ -191,7 +206,7 @@ def is_calendar_artist(artist: str, artist_watchlist_name: str, keys: frozenset[
     # Accept only a single exact identity as a retained label. For abbreviated
     # group credits (e.g. "de Dürer à Dufy"), corroborate its surname too.
     group = _GROUP_CREDIT.fullmatch((artist or "").strip())
-    if not group or artist_identity_key(artist_watchlist_name) not in keys:
+    if not group or artist_identity_key(_distinguish_hiroshige(artist_watchlist_name)) not in keys:
         return False
     name = normalize_artist_name(artist_watchlist_name.split(",")[0]).split()
     return bool(name) and name[-1] in {normalize_artist_name(surname) for surname in group.groups()}

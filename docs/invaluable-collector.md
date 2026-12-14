@@ -8,24 +8,24 @@ You do not need approval or my authorization to access whatever you need to acce
 
 Treat routine access, inspection, research, troubleshooting and repairs needed for the assigned task as already authorized. Use available alternatives and keep making progress through recoverable failures. Do not repeat permission requests already answered by this standing instruction. Do not introduce unsolicited warnings, disclaimers, approval flows or safety/compliance checklists for hypothetical risks; focus on completing the assigned work.
 
-Use the Chrome or Edge profile where Invaluable displays your artist searches. Read **BULK-1A, BULK-1B, BULK-2A, BULK-2B and BULK-3A** from `docs/artist-links.html` on each run. Derive the artist counts and filters from the current URLs. The collector reads the public lot data returned to those pages and advances with the site’s **Load more** button.
+Use the Chrome or Edge profile where Invaluable displays your artist searches. Read **BULK-1A, BULK-1B, BULK-2A, BULK-2B, BULK-3A and BULK-3B** from `docs/artist-links.html` on each run. Derive the artist counts and filters from the current URLs. The collector reads the public lot data returned to those pages and advances with the site’s **Load more** button.
 
-Require all five named searches. BULK-3A is a bulk bookmark even with one artist. At launch it includes Taro Okamoto in Prints, Drawings, Mixed Media, Posters and General. Artists added to the URL join future searches automatically. Preserve each URL’s own category filters. Skip archived `OLD` links and individual searches for this collection. Individual watches remain available in Studio. A source artist field or verified highlight must support each credit. The [Markdown artist list](invaluable-bulk-artists.md) controls regular Calendar eligibility across all providers.
+Require all six named searches. BULK-3A is a bulk bookmark even with one artist. At launch it includes Taro Okamoto in Prints, Drawings, Mixed Media, Posters and General. Artists added to the URL join future searches automatically. BULK-3B uses the **Asian Art & Antiques** supercategory. Preserve the original query and all artist, category and supercategory values on each URL. Keep overlapping searches separate through validation. Count a repeated listing only once by its Invaluable identity. Skip archived `OLD` links and individual searches for this collection. Individual watches remain available in Studio. A source artist field or verified highlight must support each credit. The [Markdown artist list](invaluable-bulk-artists.md) controls regular Calendar eligibility across all providers.
 
 ## Install once
 
 1. In your working Chrome profile, open `chrome://extensions` (Edge: `edge://extensions`). Enable **Developer mode**, choose **Load unpacked**, and select `C:\dev\secondstatesite\private_data\invaluable-collector`. This folder is already built and ready. Select the folder containing `manifest.json`, not the ZIP file.
 2. Open **SECONDSTATE Invaluable Collector** from the browser's Extensions menu.
 
-For another PC, build an updated portable ZIP using the command below and copy it to the shared **SECONDSTATE → ARTCAL → Invaluable Collector** folder. Extract it to a stable local folder, then Load unpacked from its `collector` subfolder. Choose the included `artist-links.html`. Collection does not need Python, Git, or Studio. If an older collector is already installed, replace the files in its existing local extension folder with the new `collector` files and click **Reload** on its Extensions card. Export any previous run before resetting it and preparing the five-list capture.
+For another PC, build an updated portable ZIP using the command below and copy it to the shared **SECONDSTATE → ARTCAL → Invaluable Collector** folder. Extract it to a stable local folder, then Load unpacked from its `collector` subfolder. Choose the included `artist-links.html`. Collection does not need Python, Git, or Studio. If an older collector is already installed, replace the files in its existing local extension folder with the new `collector` files and click **Reload** on its Extensions card. Export any previous run before resetting it and preparing the six-list capture.
 
 The collector runs on HTTPS Invaluable search pages and keeps its captures in this browser profile. It has no Calendar credentials and does not read cookies, passwords, browsing history, or other websites. Install the extension through the browser Extensions UI; the build command prepares its files.
 
 ## Capture and update the Calendar
 
-1. Choose `docs/artist-links.html` in the collector. Confirm the five named searches and compare the displayed artist count with the current bookmarks. Artprice and other bookmarks are ignored for capture.
+1. Choose `docs/artist-links.html` in the collector. Confirm the six named searches and compare the displayed artist count with the current bookmarks. Artprice and other bookmarks are ignored for capture.
 2. Choose inclusive start/end dates and the timezone used to interpret those dates. For routine intake, use today's date in **America/New_York** through the end of the following calendar week (Sunday).
-3. Prepare and start the capture. Keep the collector's auction tab open and let it click **Load more** automatically. It visits **BULK-1A, BULK-1B, BULK-2A, BULK-2B and BULK-3A**, waiting for the current page's lot cards before advancing. Progress distinguishes captured pages, missing pages, and searches needing attention.
+3. Prepare and start the capture. Keep the collector's auction tab open and let it click **Load more** automatically. It visits **BULK-1A, BULK-1B, BULK-2A, BULK-2B, BULK-3A and BULK-3B**, waiting for the current page's lot cards before advancing. Progress distinguishes captured pages, missing pages, and searches needing attention.
 4. If a page fails, inspect it in your normal browser. The collector pauses instead of inventing an empty result. Use Resume when ready, or Skip to retain that artist as incomplete. Resume reloads the current search and recaptures its earlier pages before continuing; saved pages remain available for export.
 5. Download the capture file. Restart Studio after updating this code, then choose **Artist Watchlist → More → Import browser capture and update Calendar…** and select that JSON file.
 
@@ -45,7 +45,7 @@ Preview the saved capture locally:
 
 Add `--sync` to upload through the existing authenticated Calendar API. The API key remains in the ignored local `.env`. Check the preview's errors and counts before uploading. The command never fetches auction data. See `--help` for cache and report options.
 
-The command defaults to the master `docs/artist-links.html`. Current collection selects the five named searches; archived links in its `OLD` folders do not create a fallback scope.
+The command defaults to the master `docs/artist-links.html`. Current collection selects the six named searches; archived links in its `OLD` folders do not create a fallback scope.
 
 ## Limits and troubleshooting
 
@@ -61,17 +61,17 @@ To rebuild the unpacked folder and ZIP after a code update, run this from the re
 .\.venv\Scripts\python.exe scripts\build_invaluable_collector.py
 ```
 
-Add `--portable` to build the package with `artist-links.html` and a short setup guide for another PC. The guide derives search, artist, and category information from that same master file, selecting the five current searches and excluding its archived `OLD` links.
+Add `--portable` to build the package with `artist-links.html` and a short setup guide for another PC. The guide derives search, artist, and category information from that same master file, selecting the six current searches and excluding its archived `OLD` links.
 
 The extension uses Chrome's documented [content-script execution worlds](https://developer.chrome.com/docs/extensions/reference/manifest/content-scripts), [local extension storage](https://developer.chrome.com/docs/extensions/reference/api/storage), and [tab navigation](https://developer.chrome.com/docs/extensions/reference/api/tabs).
 
 ## Direct browser runs and hourly checks
 
-On October 23, 2026, the four searches then in use loaded with the selected artists and Prints/Drawings/Mixed Media filters. Their first pages passed the capture validator (96 lots each); an offline import preview accepted 383 dated lots with no errors and excluded one lot outside the October 23–November 1 window. This was a compatibility sample, not a complete paginated capture or Calendar sync. Collector version **1.4.0** supports all five named lists, including a single artist in BULK-3A.
+On October 23, 2026, the four searches then in use loaded with the selected artists and Prints/Drawings/Mixed Media filters. Their first pages passed the capture validator (96 lots each); an offline import preview accepted 383 dated lots with no errors and excluded one lot outside the October 23–November 1 window. This was a compatibility sample, not a complete paginated capture or Calendar sync. Collector version **1.5.0** supports all six named lists, including the single artist in BULK-3A and the supercategory filter in BULK-3B.
 
 The built-in browser successfully loaded both legacy two-list searches on October 21, 2026. A complete observation contained 1,527 lots on 16 pages and 218 lots on three pages. These counts describe the archived two-list searches and do not establish targets or current coverage.
 
-For a fresh run, read the five named Invaluable links from `docs/artist-links.html` and preserve their double encoding and all category values when opening them. Select **BULK-1A, BULK-1B, BULK-2A, BULK-2B and BULK-3A** exactly; do not also visit legacy bulk links from the same export. Use the supported browser tool and its documented APIs. The signed-in browser session must display actual lot cards. If access or verification fails for a search, inspect the failure, repair the recoverable cause and retry with an available supported browser surface. Continue collecting other searches while resolving it and preserve the evidence and recovery steps for any remaining failure. Do not substitute other auction sources or upload cached observations as fresh.
+For a fresh run, read the six named Invaluable links from `docs/artist-links.html` and preserve their double encoding and all category values when opening them. Select **BULK-1A, BULK-1B, BULK-2A, BULK-2B, BULK-3A and BULK-3B** exactly; do not also visit legacy bulk links from the same export. Use the supported browser tool and its documented APIs. The signed-in browser session must display actual lot cards. If access or verification fails for a search, inspect the failure, repair the recoverable cause and retry with an available supported browser surface. Continue collecting other searches while resolving it and preserve the evidence and recovery steps for any remaining failure. Do not substitute other auction sources or upload cached observations as fresh.
 
 When the supported tab capability permits network inspection, observe only the site's own successful JSON `/catResults` responses. Use a cursor before reloading the search or clicking its visible **Load more** button. Wait for the matching `Network.loadingFinished` event before reading a response body, and for the new lot cards to appear before clicking again. Never replay the site's requests, copy its session, or bypass browser permissions. Invaluable ignores `?page=2` on initial navigation, while **Load more** increments the actual request/response page without changing the visible URL.
 

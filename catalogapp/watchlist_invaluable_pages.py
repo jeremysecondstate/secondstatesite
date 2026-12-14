@@ -276,6 +276,7 @@ def _require_bulk_coverage(inputs: list[_SavedInput], required: list[BookmarkEnt
     if len(expected) != len(required) or not expected:
         raise ValueError("Expected distinct current Invaluable bulk searches.")
     windows = {}
+    identities = {}
     for saved in inputs:
         if saved.window is None:
             raise ValueError("Full Invaluable runs require validated capture bundles.")
@@ -288,6 +289,18 @@ def _require_bulk_coverage(inputs: list[_SavedInput], required: list[BookmarkEnt
         if page in pages:
             raise ValueError(f"{name}: multiple versions of the same page in this window.")
         pages[page] = (result["nbHits"], result["nbPages"], result["hitsPerPage"])
+        # Scope uniqueness to one search. An artist can belong to multiple
+        # searches and the same listing can legitimately appear in both.
+        ids, refs = identities.setdefault((saved.window, name), (set(), set()))
+        for hit in result["hits"]:
+            if not _hit_matches_category(hit, saved.content["source_url"]):
+                raise ValueError(f"{name}: lot category does not match the bookmarked search.")
+            ref = hit["lotRef"].strip().casefold()
+            identity = str(hit.get("objectID") or ref).strip()
+            if identity in ids or ref in refs:
+                raise ValueError(f"{name}: duplicate lot identity across search pages.")
+            ids.add(identity)
+            refs.add(ref)
     if not windows:
         raise ValueError("Full Invaluable runs require at least one page per current bulk search.")
     for window, searches in windows.items():
@@ -302,11 +315,15 @@ def _require_bulk_coverage(inputs: list[_SavedInput], required: list[BookmarkEnt
 
 
 def _hit_matches_category(hit: dict, source_url: str) -> bool:
-    """Reject explicitly contradictory category metadata in a search snapshot."""
-    categories = [(key, value) for key, value in _search_scope(source_url) if key in InvaluableAdapter._category_facets]
+    """Require explicit parent facets and reject contradictory child categories."""
+    scope = _search_scope(source_url)
+    supercategory = InvaluableAdapter._artist_match_key(str(hit.get("supercategoryName") or ""))
+    parents = {value for key, value in scope if key == "supercategoryname"}
+    if parents and supercategory not in parents:
+        return False
+    categories = [(key, value) for key, value in scope if key in InvaluableAdapter._category_facets]
     if not categories:
         return True
-    supercategory = InvaluableAdapter._artist_match_key(str(hit.get("supercategoryName") or ""))
     # URL facets describe supercategory -> category (Fine Art -> Prints).
     # subcategoryName is one level deeper: Genre, Figural, Nude, etc. A print
     # can legitimately have any of those subjects. Older snapshots omitted

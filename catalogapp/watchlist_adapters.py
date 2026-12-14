@@ -514,7 +514,7 @@ class InvaluableAdapter(BookmarkSourceAdapter):
         return ""
 
     def _catalog_request_payload(self, page_url: str) -> dict[str, Any]:
-        query_items = parse_qsl(urlsplit(page_url).query, keep_blank_values=True)
+        query_items = parse_qsl(urlsplit(canonicalize_bookmark_url(page_url)).query, keep_blank_values=True)
         folded: dict[str, list[str]] = {}
         for key, value in query_items:
             folded.setdefault(key.casefold(), []).append(value)
@@ -526,7 +526,8 @@ class InvaluableAdapter(BookmarkSourceAdapter):
                     return values[0].strip()
             return ""
 
-        artist_name = first("artistName", "artist")
+        artists = {value.strip() for key, value in query_items
+                   if key.casefold() in {"artistname", "artist"} and value.strip()}
         search_text = first("query", "keyword", "q")
         sort_value = first("sort").casefold()
         index_name = self._sort_indexes.get(sort_value, "upcoming_lots_prod")
@@ -536,16 +537,18 @@ class InvaluableAdapter(BookmarkSourceAdapter):
             page_number = 1
 
         facet_filters: list[list[str]] = []
-        if artist_name:
-            facet_filters.append([f"artistName:{artist_name}"])
+        if artists:
+            facet_filters.append([f"artistName:{artist}" for artist in sorted(artists)])
         category_filters: dict[str, set[str]] = {}
         for key, value in query_items:
-            if key.casefold() in self._category_facets and value.strip():
+            if (key.casefold() in self._category_facets or key.casefold() == "supercategoryname") and value.strip():
                 # Repeated selections within one category are alternatives,
                 # e.g. Fine Art -> Prints OR Drawings OR Mixed Media.
                 category_filters.setdefault(key.casefold(), set()).add(value.strip())
         for key, values in sorted(category_filters.items()):
-            facet_filters.append([f"{key.title()}:{value}" for value in sorted(values)])
+            # A supercategory selection is a separate parent-level facet.
+            facet = "supercategoryName" if key == "supercategoryname" else key.title()
+            facet_filters.append([f"{facet}:{value}" for value in sorted(values)])
 
         filters = self._catalog_filters
         if self.catalog_end is not None:

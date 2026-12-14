@@ -6,7 +6,7 @@ const path = require("node:path");
 const core = require("./invaluable_export_snapshot.js");
 globalThis.SecondStateInvaluableSnapshot = core;
 const rules = require("../browser_extensions/invaluable_collector/state.js");
-const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A"];
+const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A", "BULK-3B"];
 const decode = (text) => text.replaceAll("&amp;", "&");
 const exported = rules.bookmarkEntries(fs.readFileSync(path.join(__dirname, "../docs/artist-links.html"), "utf8"), decode);
 const selected = names.map((name) => exported.find((entry) => entry.title === name));
@@ -15,21 +15,30 @@ const singleton = { title: "BULK-3A", url: "https://www.invaluable.com/search?ar
   + "&Fine%20Art=Prints&Fine%20Art=Drawings&Fine%20Art=Mixed%2520Media&Fine%20Art=Posters&Fine%20Art=General"
   + "&sort=endDateAsc&query=fine%2520art&keyword=fine%2520art" };
 
-test("the current export queues all five named bookmarks with their own artist and category filters", () => {
+test("the current export queues all six named bookmarks with their own artist and category filters", () => {
   const bookmarks = rules.selectIntakeBookmarks([...legacy, ...exported, { title: "Individual", url: singleton.url }]);
   assert.deepEqual(bookmarks, selected);
   const watches = rules.normalizeWatches(bookmarks);
   assert.deepEqual(watches.map((watch) => watch.bulkTitle), names);
-  assert.ok(watches.at(-1).artists.includes("Taro Okamoto"));
+  assert.ok(watches[4].artists.includes("Taro Okamoto"));
+  for (const name of ["Hiroshige (1797)", "Kiyoshi Saito", "Tsuchiya Koitsu"]) {
+    assert.ok(watches[3].artists.includes(name) && watches[5].artists.includes(name));
+  }
+  for (const name of ["Kawase Hasui", "Hasui Kawase", "Hiroshige (1826)", "Utagawa (1786) Kunisada"]) {
+    assert.ok(watches[5].artists.includes(name));
+  }
   for (const [i, watch] of watches.entries()) {
     const spec = core.searchSpec(watch.url);
     const bookmarked = new URL(selected[i].url);
-    for (const key of ["artistName", "Fine Art"]) {
+    for (const key of ["artistName", "Fine Art", "supercategoryName"]) {
       assert.deepEqual(new URL(watch.url).searchParams.getAll(key), bookmarked.searchParams.getAll(key));
     }
     const categories = watch.bulkTitle === "BULK-3A" ? ["Drawings", "General", "Mixed Media", "Posters", "Prints"]
       : ["Drawings", "Mixed Media", "Prints"];
-    assert.deepEqual(spec.facets[1], categories.map((value) => "Fine Art:" + value));
+    const categoryGroup = watch.bulkTitle === "BULK-3B" ? ["supercategoryName:Asian Art & Antiques"]
+      : categories.map((value) => "Fine Art:" + value);
+    const artists = bookmarked.searchParams.getAll("artistName").map(decodeURIComponent).sort();
+    assert.deepEqual(spec.facets, [artists.map((name) => "artistName:" + name), categoryGroup]);
     assert.equal(spec.query, "fine art");
     assert.equal(spec.index, "upcoming_lots_dateTimeUTCUnix_asc_prod");
     assert.ok(new URL(watch.url).searchParams.getAll("artistName").some((name) => name.includes("%20")));
@@ -49,16 +58,17 @@ test("OLD folders, including nested copies of a named list, are excluded without
 
 test("BULK-3A remains a bulk run with one artist and scales to more artists without a code change", () => {
   for (const more of ["", "&artistName=Another%2520Artist"]) {
-    const entries = [...selected.slice(0, 4), { ...singleton, url: singleton.url + more }];
+    const entries = [...selected.slice(0, 4), { ...singleton, url: singleton.url + more }, selected[5]];
     const queue = rules.selectIntakeBookmarks(entries);
     const run = rules.makeRun(JSON.parse(JSON.stringify(queue)),
       { start_date: "2026-12-14", end_date: "2026-12-14", time_zone: "America/New_York" }, "id", "2026-12-14T08:00:00Z");
     assert.deepEqual(run.watches.map((watch) => watch.bulkTitle), names);
-    const last = run.watches.at(-1);
+    const last = run.watches[4];
     assert.deepEqual(last.artists, more ? ["Another Artist", "Taro Okamoto"] : ["Taro Okamoto"]);
     assert.equal(rules.pageLimit(last), rules.MAX_BULK_PAGES);
     assert.equal(rules.pageLimit(rules.normalizeSearch(singleton.url)), rules.MAX_PAGES);
     assert.throws(() => rules.makeRun(queue.slice(0, 4), run.window, run.id, run.created_at), /BULK-3A/);
+    assert.throws(() => rules.makeRun(queue.slice(0, 5), run.window, run.id, run.created_at), /BULK-3B/);
     const snapshot = { source_url: last.url, captured_at: run.created_at, results: [{
       page: 0, nbPages: 1, nbHits: 1, hitsPerPage: 96, hits: [{ lotRef: "abc", lotTitle: "Taro Okamoto print" }],
     }] };
@@ -71,6 +81,33 @@ test("BULK-3A remains a bulk run with one artist and scales to more artists with
     assert.equal(validate().results[0].hits[0].artistName, artist);
     snapshot.source_url = last.url.replace("&Fine+Art=Posters", "");
     assert.throws(validate, /does not match/);
+  }
+});
+
+test("BULK-3B preserves its own scope even when one or all its artists appear on another list", () => {
+  const counterpart = new URL(selected[3].url);
+  const base = new URL(selected[5].url);
+  base.searchParams.delete("artistName");
+  const makeQueue = (url) => rules.normalizeWatches([...selected.slice(0, 5), { title: "BULK-3B", url }]);
+  for (const name of counterpart.searchParams.getAll("artistName")) {
+    base.searchParams.append("artistName", name);
+    if (base.searchParams.getAll("artistName").length === 1) {
+      const single = makeQueue(base.href)[5];
+      assert.deepEqual(single.artists, [decodeURIComponent(name)]);
+      assert.equal(rules.pageLimit(single), rules.MAX_BULK_PAGES);
+    }
+  }
+  const watches = makeQueue(base.href);
+  assert.deepEqual(watches.map((watch) => watch.bulkTitle), names);
+  assert.deepEqual(watches[3].artists, watches[5].artists);
+  assert.equal(rules.sameScope(watches[3].url, watches[5].url), false);
+  assert.equal(rules.sameScope(watches[5].url, base.href + "&keyword=fine%2520art"), true);
+  base.searchParams.append("artistName", "New artist");
+  assert.ok(makeQueue(base.href)[5].artists.includes("New artist"));
+  for (const values of [[], ["Fine Art"], ["Asian Art & Antiques", "Fine Art"]]) {
+    base.searchParams.delete("supercategoryName");
+    for (const value of values) base.searchParams.append("supercategoryName", value);
+    assert.throws(() => makeQueue(base.href), /Asian Art & Antiques/);
   }
 });
 

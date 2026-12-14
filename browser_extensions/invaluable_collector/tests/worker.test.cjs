@@ -65,11 +65,12 @@ test("collector preview, configure and export retain every named list even for z
     } },
   });
   await element("bookmarks").change();
-  assert.match(element("bookmark-note").textContent, /5 searches.*BULK-3A/);
+  assert.match(element("bookmark-note").textContent, /6 searches.*BULK-3A, BULK-3B/);
   await element("prepare").click();
-  const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A"];
+  const names = ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A", "BULK-3B"];
   assert.deepEqual(h.shared.secondstateCollectorRun.watches.map((w) => w.bulkTitle), names);
   assert.ok(h.shared.secondstateCollectorRun.watches[4].artists.includes("Taro Okamoto"));
+  assert.ok(h.shared.secondstateCollectorRun.watches[5].artists.includes("Kawase Hasui"));
   await h.send({ type: "start" });
   for (const name of names) {
     const source = h.source(name);
@@ -84,6 +85,11 @@ test("collector preview, configure and export retain every named list even for z
   assert.equal(bundle.snapshots.length, names.length);
   assert.equal(bundle.progress.length, names.length);
   assert.ok(bundle.progress.every((row) => row.status === "captured" && row.reported_lots === 0));
+  const scope = new URL(bundle.snapshots[5].source_url).searchParams;
+  assert.equal(scope.get("supercategoryName"), "Asian Art & Antiques");
+  assert.equal(scope.has("Fine Art"), false);
+  assert.equal(scope.get("query"), "fine art");
+  assert.deepEqual(scope.getAll("artistName"), h.shared.secondstateCollectorRun.watches[5].artists);
 });
 
 test("worker opens one normal tab and rejects UI controls from site content", async () => {

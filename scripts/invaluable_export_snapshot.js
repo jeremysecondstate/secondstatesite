@@ -8,7 +8,7 @@
   const PANEL_ID = "secondstate-invaluable-snapshot";
   const FILTERS = "banned:false AND channelIDs:1 AND unlotted:false AND onlineOnly:false "
     + "AND closed:false AND NOT subcategoryRef:7IA742QGM5";
-  const CATEGORIES = new Map(["Asian Art", "Collectibles", "Decorative Art", "Fine Art", "Furniture", "Jewelry"]
+  const CATEGORIES = new Map(["Asian Art", "Collectibles", "Decorative Art", "Fine Art", "Furniture", "Jewelry", "supercategoryName"]
     .map((value) => [value.toLowerCase(), value]));
   const SORTS = {
     "": "upcoming_lots_prod", enddateasc: "upcoming_lots_dateTimeUTCUnix_asc_prod",
@@ -99,6 +99,16 @@
     return artist ? { artist } : { reason: "hit_artist_not_selected" };
   }
 
+  function hitSupercategoryMatches(hit, spec) {
+    if (!spec.supercategories.length) return true;
+    const direct = hit.supercategoryName;
+    if (direct !== undefined && typeof direct !== "string") return false;
+    const highlight = hit._highlightResult?.supercategoryName;
+    const highlighted = highlight === undefined ? undefined : highlightText(highlight);
+    if (highlighted !== undefined && (!highlighted || (direct !== undefined && direct !== highlighted))) return false;
+    return spec.supercategories.includes(direct ?? highlighted);
+  }
+
   function decodeRepeated(value) {
     let current = text(value);
     for (let round = 0; round < 6; round += 1) {
@@ -164,7 +174,9 @@
       facets.push(items.map((item) => `${CATEGORIES.get(key)}:${item}`));
     }
     source.searchParams.sort();
-    return { artist, artists: selectedArtists, query, page, index: SORTS[sort], facets, origin: url.origin, sourceURL: source.href };
+    const supercategories = [...(categories.get("supercategoryname") || [])].sort();
+    return { artist, artists: selectedArtists, query, page, index: SORTS[sort], facets, supercategories,
+      origin: url.origin, sourceURL: source.href };
   }
 
   function requestParams(request) {
@@ -196,6 +208,12 @@
       || (typeof value === "object" && Object.keys(value).length === 0);
   }
 
+  function artistOnlyZeroCandidate(actualFacets, spec) {
+    // An explicit supercategory must be present on the results request even
+    // when the page also makes empty artist-only facet queries.
+    return !spec.supercategories.length && actualFacets === facetKey([spec.facets[0]]);
+  }
+
   function matchingRequests(body, spec) {
     if (!body || body.isCatalogPageRequest !== false || !Array.isArray(body.requests)) return [];
     return body.requests.flatMap((request, index) => {
@@ -207,7 +225,7 @@
           || Object.entries(params).some(([key, value]) => !SAFE_PARAMS.has(key) && !emptyOption(value))) return [];
       const actualFacets = facetKey(params.facetFilters || []);
       const exact = actualFacets === facetKey(spec.facets);
-      const zeroOnly = !exact && actualFacets === facetKey([spec.artists.map((name) => `artistName:${name}`)]);
+      const zeroOnly = !exact && artistOnlyZeroCandidate(actualFacets, spec);
       return exact || zeroOnly ? [{ index, params, zeroOnly }] : [];
     });
   }
@@ -246,7 +264,7 @@
       const result = payload.results[index];
       if (!validResult(result, params) || (zeroOnly && result.nbHits !== 0)) continue;
       const artists = result.hits.map((hit) => hitArtist(hit, spec, selectedByKey));
-      if (artists.some((item) => item.reason)) continue;
+      if (artists.some((item) => item.reason) || !result.hits.every((hit) => hitSupercategoryMatches(hit, spec))) continue;
       const hits = result.hits.map((hit, hitIndex) => {
         const publicHit = {};
         for (const key of PUBLIC_FIELDS) {
@@ -320,7 +338,7 @@
         const actualArtistGroups = groups.filter((group) => group.some((item) => item.startsWith("artistName:")));
         detail.requested.artist_count = new Set(actualArtistGroups.flat().filter((item) => item.startsWith("artistName:"))).size;
         const exact = actualFacets === facetKey(spec.facets);
-        detail.zero_only = !exact && actualFacets === facetKey(artistFacets);
+        detail.zero_only = !exact && artistOnlyZeroCandidate(actualFacets, spec);
         if (!exact && !detail.zero_only) {
           if (facetKey(actualArtistGroups) !== facetKey(artistFacets)) add(reasons, "artist_group_mismatch");
           const actualCategories = groups.filter((group) => !group.some((item) => item.startsWith("artistName:")));
@@ -356,6 +374,7 @@
         identities.add(identity);
         const attribution = hitArtist(hit, spec, selectedByKey);
         if (attribution.reason) add(reasons, attribution.reason);
+        if (!hitSupercategoryMatches(hit, spec)) add(reasons, "hit_supercategory_mismatch");
       }
     }
     if (body.requests.length > 10) add(report.reasons, "diagnostic_request_limit");

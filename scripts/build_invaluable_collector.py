@@ -63,7 +63,8 @@ def portable_instructions(version: str, bookmarks: Path) -> str:
     search_count = len(entries)
     search_label = "bulk searches" if any(len(group) > 1 for group in groups) else "artist searches"
     list_counts = " + ".join(str(len(group)) for group in groups)
-    category_keys = {"asian art", "collectibles", "decorative art", "fine art", "furniture", "jewelry"}
+    category_keys = {"asian art", "collectibles", "decorative art", "fine art", "furniture", "jewelry",
+                     "supercategoryname"}
     filters = [tuple(sorted({value for key, value in parse_qsl(urlsplit(canonicalize_bookmark_url(entry.url)).query)
                              if key.casefold() in category_keys and value}, key=str.casefold)) for entry in entries]
     if len(set(filters)) == 1:
@@ -82,7 +83,7 @@ def portable_instructions(version: str, bookmarks: Path) -> str:
    and select the collector subfolder containing manifest.json.
 3. Open SECONDSTATE Invaluable Collector from the Extensions menu.
 4. Choose the included {bookmarks.name} and confirm
-   {search_count} {search_label} covering {artist_count} distinct artists ({list_counts}).
+   {search_count} {search_label} covering {artist_count} distinct artist names ({list_counts}).
 5. Choose your inclusive dates and time zone, click Prepare capture, then Start.
 6. Keep its auction tab open and let it click Load more automatically.
    If it pauses, inspect the page, resolve any verification yourself, then
@@ -101,8 +102,8 @@ CALENDAR IMPORT
 Collection needs no Python, Git, Studio, or Calendar credentials.
 The downloaded JSON can be imported on the original PC. In updated Studio,
 first use More > Scan bookmarks HTML with {bookmarks.name} to register all
-{artist_count} selected artists individually. Then use More > Import browser capture and update
-Calendar. Each lot stays under its own artist.
+{artist_count} selected artist names. Then use More > Import browser capture and
+update Calendar. Each lot keeps its source credit.
 Tell Codex where the capture file is saved if you want it imported for you.
 
 To import directly on the other PC, update its Studio repository and Python
@@ -111,9 +112,12 @@ session are included in this package. Capture progress stays per browser
 profile; exported JSON files can move between PCs.
 
 The complete named set ({', '.join(INVALUABLE_INTAKE_BULK_TITLES)})
-takes precedence over older lists and individual links. BULK-3A can contain
-one or more artists. In older exports without these names, bulk searches
-take precedence over individual links. Individual-only exports still work.
+takes precedence over older lists and individual links. BULK-3A and BULK-3B
+can each contain one or more artists. In older exports without these names,
+bulk searches take precedence over individual links. Individual-only exports
+still work.
+Keep every selected search, even when an artist appears in more than one.
+The counts in parentheses include repeats across different searches.
 {category_note}
 Saved date filters are removed; your chosen window
 filters the imported lots. Up to 100 pages per bulk list, 25 per single artist,

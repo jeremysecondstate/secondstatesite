@@ -101,6 +101,66 @@ test("bulk snapshots retain each explicit member artist rather than attributing 
 
 const highlight = (value, extra = {}) => ({ value, matchLevel: "none", matchedWords: [], ...extra });
 
+const ASIAN_ART = "https://www.invaluable.com/search?supercategoryName=Asian%2520Art%2520%2526%2520Antiques"
+  + "&artistName=Kawase%2520Hasui&artistName=Hasui%2520Kawase&sort=endDateAsc&query=fine%2520art";
+
+test("a supercategory requires the exact request including query and artist group even on empty pages", () => {
+  const data = bulkFixture(ASIAN_ART);
+  const spec = searchSpec(ASIAN_ART);
+  const artists = ["artistName:Hasui Kawase", "artistName:Kawase Hasui"];
+  const group = ["supercategoryName:Asian Art & Antiques"];
+  assert.deepEqual(spec.facets, [artists, group]);
+  assert.equal(searchSpec(spec.sourceURL).sourceURL, spec.sourceURL);
+  assert.equal(new URL(spec.sourceURL).searchParams.has("Fine Art"), false);
+  Object.assign(data.payload.results[0], { hits: [], nbHits: 0, nbPages: 0 });
+  const request = data.body.requests[0];
+  const main = structuredClone(request);
+  data.body.requests.push(...[group, artists].map((facet) => ({
+    ...main, params: { ...main.params, hitsPerPage: 0, facetFilters: [facet] },
+  })));
+  assert.deepEqual(matchingRequests(data.body, spec).map((match) => match.index), [0]);
+  assert.equal(makeSnapshot(data).results[0].nbHits, 0);
+  for (const facetFilters of [
+    [group], [artists], [artists.slice(1), group], [artists, ["Fine Art:Prints"]],
+    [artists, ["supercategoryName:Asian Art"]], [artists, [...group, "supercategoryName:Fine Art"]],
+    [artists, group, ["Fine Art:Prints"]], [[...artists, ...group]],
+  ]) {
+    request.params.facetFilters = facetFilters;
+    assert.equal(makeSnapshot(data), null);
+    assert.equal(inspectCapture(data).requests[0].matched, false);
+  }
+  request.params = { ...main.params, query: "" };
+  assert.equal(makeSnapshot(data), null);
+});
+
+test("a supercategory hit needs its own matching credit and supercategory from public fields or highlights", () => {
+  const data = bulkFixture(ASIAN_ART);
+  const [one, two] = data.payload.results[0].hits;
+  one._highlightResult = {
+    supercategoryName: highlight("Asian __ais-highlight__Art__/ais-highlight__ & Antiques"),
+    categoryName: highlight("Japanese"), artistName: highlight(one.artistName),
+  };
+  delete one.artistName;
+  two.supercategoryName = "Asian Art & Antiques";
+  const saved = makeSnapshot(data).results[0].hits;
+  assert.deepEqual(saved.map((hit) => hit.artistName), ["Hasui Kawase", "Kawase Hasui"]);
+  assert.ok(saved.every((hit) => hit.supercategoryName === "Asian Art & Antiques"));
+  assert.equal(saved[0].categoryName, "Japanese");
+  one.supercategoryName = "Fine Art";
+  assert.equal(makeSnapshot(data), null);
+  assert.ok(inspectCapture(data).reasons.includes("hit_supercategory_mismatch"));
+  delete one.supercategoryName;
+  for (const supercategory of [undefined, null, ["Asian Art & Antiques"], "Fine Art"]) {
+    two.supercategoryName = supercategory;
+    assert.equal(makeSnapshot(data), null);
+  }
+  two.supercategoryName = "Asian Art & Antiques";
+  for (const credit of [undefined, "Taro Okamoto"]) {
+    two.artistName = credit;
+    assert.equal(makeSnapshot(data), null);
+  }
+});
+
 test("natural bulk responses identify artists and public text from Algolia highlight objects", () => {
   for (const url of BULK_URLS) {
     const data = bulkFixture(url);

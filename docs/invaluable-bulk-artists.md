@@ -1,6 +1,6 @@
 # Calendar artists
 
-The main Calendar and Catalog include **121 artists**. The first five artist columns list the 120 artists from the [Invaluable bulk searches](artist-links.html) in URL order. The final column adds artists to the Calendar without changing those searches.
+The main Calendar and Catalog include **121 artists**. The first five columns follow BULK-1A through BULK-3A in the [Invaluable bookmarks](artist-links.html). The last column lists additional Calendar artists. BULK-3B is a separate discovery search with overlapping artists. Each lot still needs a credit matching this table.
 
 |    # | BULK-1A (25)               | BULK-1B (23)              | BULK-2A (33)                | BULK-2B (38)             | BULK-3A (1)            | Calendar additions (1) |
 | ---: | -------------------------- | ------------------------- | --------------------------- | ------------------------ | ---------------------- | ---------------------- |
