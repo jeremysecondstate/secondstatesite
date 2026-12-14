@@ -132,6 +132,25 @@ class ArtistResearchRegistryTests(SimpleTestCase):
 
 
 class CalendarBookmarkFallbackTests(TestCase):
+    def test_moran_bamboo_wood_uses_hiroshi_yoshidas_print_history_in_both_scopes(self):
+        self.client.force_login(get_user_model().objects.create_user("yoshida-calendar", is_staff=True))
+        lot = watch_lot(
+            source_lot_id="207830310", auction_house="John Moran Auctioneers", lot_number="2276",
+            title='"Bamboo Wood," 1939', artist="Hiroshi Yoshida", artist_watchlist_name="Hiroshi Yoshida",
+        )
+        other = watch_lot(auction_house=lot.auction_house, artist="Kimiko Yoshida", artist_watchlist_name=lot.artist)
+        params = {"day": "2026-07-25"}
+        main = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
+        random = self.client.get(reverse("auction_calendar_random_lots"), params).json()["lots"]
+        self.assertEqual([card["id"] for card in main], [lot.pk])
+        self.assertTrue(main[0]["oliver_house"])
+        self.assertEqual([card["id"] for card in random], [other.pk])
+        self.assertEqual(
+            main[0]["artist_artprice_url"],
+            "https://www.artprice.com/artist/40663/hiroshi-yoshida/lots/pasts?idcategory=2&p=1&sort=datesale_desc",
+        )
+        self.assertNotEqual(random[0]["artist_artprice_url"], main[0]["artist_artprice_url"])
+
     def test_matsart_okamoto_card_uses_print_history_without_promoting_the_sale(self):
         self.client.force_login(get_user_model().objects.create_user("okamoto-calendar", is_staff=True))
         sale = dict(auction_house="Matsart Auctioneers & Appraisers", random_lot=True)
