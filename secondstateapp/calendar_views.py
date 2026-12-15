@@ -3405,6 +3405,17 @@ def sync_auction_calendar(request):
                     defaults.pop("title")
                 if saved_image is None and is_saved_calendar_image_url(existing_lot.image_url):
                     defaults.pop("image_url", None)
+                elif (
+                    source == "Invaluable" and not defaults["image_url"]
+                    and existing_lot.image_url.startswith("https://image.invaluable.com/housePhotos/")
+                    and existing_lot.lot_url and existing_lot.lot_url == defaults["lot_url"]
+                    and existing_lot.lot_number == defaults["lot_number"]
+                    and existing_lot.auction_house == defaults["auction_house"]
+                    and (not existing_lot.sale_url or not defaults["sale_url"]
+                         or existing_lot.sale_url == defaults["sale_url"])
+                ):
+                    # A partial refresh of this listing can omit the catalog photo.
+                    defaults.pop("image_url")
                 if existing_lot.sold_price is not None and existing_lot.sold_price > 0:
                     defaults["active"] = False
                     if "sold_price" not in defaults:

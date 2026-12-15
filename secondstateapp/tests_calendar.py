@@ -2811,6 +2811,28 @@ class CalendarSyncApiTests(TestCase):
         )
 
     @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
+    def test_partial_invaluable_sync_preserves_photo_only_for_the_same_listing(self):
+        original = self._payload()
+        self.assertEqual(self._sync(original).status_code, 200)
+        lot = AuctionWatchLot.objects.get()
+        image = lot.image_url
+        partial = self._payload(current_bid=11000)
+        del partial["lots"][0]["image_url"]
+        self.assertEqual(self._sync(partial).status_code, 200)
+        lot.refresh_from_db()
+        self.assertEqual(lot.image_url, image)
+        self.assertEqual(lot.current_bid, 11000)
+
+        replacement = "https://image.invaluable.com/housePhotos/Bonhams/new.jpg"
+        self.assertEqual(self._sync(self._payload(image_url=replacement)).status_code, 200)
+        lot.refresh_from_db()
+        self.assertEqual(lot.image_url, replacement)
+        changed = self._payload(image_url="", lot_url="https://www.invaluable.com/auction-lot/other")
+        self.assertEqual(self._sync(changed).status_code, 200)
+        lot.refresh_from_db()
+        self.assertEqual(lot.image_url, "")
+
+    @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
     def test_posted_sold_price_updates_in_place_and_preserves_saved_research(self):
         self.assertEqual(self._sync(self._payload()).status_code, 200)
         lot = AuctionWatchLot.objects.get()
