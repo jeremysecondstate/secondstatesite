@@ -37,6 +37,20 @@ function catalog(lots, sort = "price_asc", filter = "all") {
   return context;
 }
 
+test("December 15 auction and arrival sorts distinguish a session start from its 61st lot", () => {
+  const lots = [
+    {id: "moran", event_at: "2026-12-15T19:00:00Z", lot_number: "2061", arrival_estimate: {
+      kind: "catalog_estimate", lot_number: "2061", session_start_at: "2026-12-15T18:00:00Z",
+      minutes: 60, basis: "Lot 61 of 416.", source_url: "https://www.johnmoran.com/auction/no359a/"}},
+    {id: "between", event_at: "2026-12-15T18:30:00Z", lot_number: "5"},
+    {id: "after", event_at: "2026-12-15T19:15:00Z", lot_number: "1"},
+  ];
+  const page = catalog(lots, "time_asc");
+  assert.deepEqual(page.visible().map(item => item.id), ["moran", "between", "after"]);
+  page.gallerySort.value = "arrival_asc";
+  assert.deepEqual(page.visible().map(item => item.id), ["between", "moran", "after"]);
+});
+
 test("arrival sorting uses published blocks and explicit offsets across provider timestamps", () => {
   const schedule = (at, first_lot, last_lot) => ({kind: "published_timetable", at,
     session_start_at: "2026-11-06T13:00:00Z", first_lot, last_lot,

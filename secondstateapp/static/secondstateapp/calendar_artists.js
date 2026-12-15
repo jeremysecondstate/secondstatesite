@@ -37,7 +37,23 @@
     if (!lot || lot.is_all_day) return null;
     const time = knownInstant(lot.event_at);
     // A verified display suffix must not change the existing source-number estimate.
-    const match = /^(\d+)[a-z]*$/i.exec(String(lot.arrival_lot_number ?? lot.lot_number ?? "").trim());
+    const printed = String(lot.arrival_lot_number ?? lot.lot_number ?? "").trim();
+    // A catalog position is computed from the full sale, never from the
+    // selected cards. Only this verified path accepts inserted lot numbers.
+    if (lot.arrival_schedule == null && lot.arrival_estimate?.kind === "catalog_estimate") {
+      const estimate = lot.arrival_estimate;
+      const start = knownInstant(estimate.session_start_at);
+      const {minutes, source_url: sourceUrl, basis} = estimate;
+      const match = /^([1-9]\d{0,3})(?:-(?:1|bis|A))?$/.exec(printed);
+      const trusted = /^https:\/\/(?:www\.johnmoran\.com|leonardauction\.com|www\.estatesales\.net|www\.arsvalue\.com|www\.crait-muller\.com|mirabaud-mercier\.com|www\.vermotetassocies\.com|il\.bidspirit\.com|www\.subastassegre\.es)\//;
+      if (!match || estimate.lot_number !== printed || !trusted.test(sourceUrl)
+        || time === null || start === null || start < Date.UTC(2026, 11, 15, 8) || start >= Date.UTC(2026, 11, 16, 8)
+        || time < start || time >= Date.UTC(2026, 11, 16, 8)
+        || !Number.isSafeInteger(minutes) || minutes < 0 || minutes >= 1440 || !basis) return null;
+      return {number: Number(match[1]), time: start + minutes * 60000, startTime: start,
+        kind: estimate.kind, sourceUrl, minutes, basis};
+    }
+    const match = /^(\d+)[a-z]*$/i.exec(printed);
     const number = match ? Number(match[1]) : null;
     if (time === null || !Number.isSafeInteger(number) || number <= 0) return null;
     if (lot.arrival_schedule != null) {
@@ -45,7 +61,11 @@
       const at = knownInstant(schedule.at);
       if (schedule.kind === "published_closing") {
         const invaluableLot = /^https:\/\/(?:www\.)?invaluable\.com\/auction-lot\/[a-z0-9_-]+-(\d+[a-z]*)-c-[a-f0-9]{10}\/?$/i.exec(schedule.source_url);
+        const kanerz = /^https:\/\/(?:www\.)?drouot\.com\/[a-z]{2}\/l\/(\d+)(?:-[^/]+)?\/?$/.exec(schedule.source_url);
         const verifiedSource = /^https:\/\/(?:www\.)?sothebys\.com\/en\/buy\/auction\/2026\/modern-contemporary-discoveries-de2640\/[^/?#]+\/?(?:\?[^#]*)?$/.test(schedule.source_url)
+          || (kanerz && lot.source === "Drouot" && lot.auction_house === "Kanerz Art Luxembourg"
+            && number <= 509 && String(number) === printed && Number(kanerz[1]) === 36436213 + number
+            && at === Date.UTC(2026, 11, 15, 13) + number * 30000)
           || /^https:\/\/onlinesale\.kettererkunst\.com\/item\.php\?id=[0-9]+$/.test(schedule.source_url)
           || (invaluableLot && invaluableLot[1].toLowerCase() === match[0].toLowerCase());
         if (at !== time || schedule.source_url !== lot.lot_url || !verifiedSource) return null;
@@ -119,8 +139,9 @@
       });
       const group = groups.get(key);
       group.count += 1;
-      const time = typeof lot.event_at === "string" && lot.event_at.trim()
-        ? Date.parse(lot.event_at) : NaN;
+      const details = lotArrivalDetails(lot);
+      const time = details?.kind === "catalog_estimate" ? details.startTime
+        : typeof lot.event_at === "string" && lot.event_at.trim() ? Date.parse(lot.event_at) : NaN;
       if (Number.isFinite(time) && (group.earliestTime === null || time < group.earliestTime)) {
         group.earliestTime = time;
         // The server formats this in the Calendar timezone, not the browser's.
@@ -128,7 +149,6 @@
       }
       // Keep the listed time intact, but compare verified sessions when a
       // provider lists the whole day and another lists only the afternoon.
-      const details = lotArrivalDetails(lot);
       const start = details ? details.startTime : time;
       if (Number.isFinite(start) && (group.arrivalStartTime === null || start < group.arrivalStartTime)) {
         group.arrivalStartTime = start;
@@ -146,7 +166,7 @@
           || (details.time === group.arrivalTime && number < group.arrivalLotNumber))) {
         group.arrivalTime = details.time;
         group.arrivalLotNumber = number;
-        group.arrivalDisplayLotNumber = lot.arrival_lot_number != null ? lot.lot_number : number;
+        group.arrivalDisplayLotNumber = lot.arrival_lot_number != null || details.kind === "catalog_estimate" ? lot.lot_number : number;
         group.arrivalHouse = lot.auction_house || "";
         group.arrivalKind = details.kind;
         group.arrivalSourceUrl = details.sourceUrl;
@@ -154,6 +174,7 @@
         group.arrivalLotsPerHour = details.lotsPerHour;
         group.arrivalWindow = details.arrivalWindow;
         group.arrivalPaceLabel = details.paceLabel;
+        group.arrivalBasis = details.basis;
         group.arrivalFirstLot = details.firstLot;
         group.arrivalLastLot = details.lastLot;
       }

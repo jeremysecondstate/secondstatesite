@@ -170,6 +170,19 @@ test("Heritage pace estimates link to their basis while preserving source times 
   assert.equal(JSON.stringify(source), before);
 });
 
+test("Moran 2061 displays the verified start, an approximate same-day arrival and the house source", () => {
+  const source = lot({auction_house: "John Moran Auctioneers", lot_number: "2061", time: "10:00 AM",
+    event_at: "2026-12-15T19:00:00Z", arrival_estimate: {kind: "catalog_estimate", lot_number: "2061",
+      minutes: 60, session_start_at: "2026-12-15T18:00:00Z", basis: "Lot 61 of 416.",
+      source_url: "https://www.johnmoran.com/auction/no359a/"}});
+  const card = renderer().galleryCard(source, 0);
+  assert(withClass(card, "day-gallery-meta").some(node => node.textContent.includes("Listed auction: 10:00 AM")));
+  const [label] = withClass(card, "day-gallery-lot-arrival");
+  assert.equal(label.textContent, "Est. lot arrival: ≈ 11:00 AM");
+  assert.equal(label.title, source.arrival_estimate.basis);
+  assert(withClass(card, "day-gallery-auction-link").some(node => node.href === source.arrival_estimate.source_url));
+});
+
 test("Millea SELECT cards link the published pace and show one estimate for the first lot", () => {
   const render = renderer();
   const start = "2026-12-11T15:00:00+00:00", sourceUrl = "https://www.milleabros.com/faq/";

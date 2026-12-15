@@ -8,6 +8,35 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("December 15 summaries use the verified session and never add the printed lot number again", () => {
+  const estimate = {kind: "catalog_estimate", session_start_at: "2026-12-15T18:00:00Z", minutes: 60,
+    lot_number: "2061", basis: "Lot 61 of 416.", source_url: "https://www.johnmoran.com/auction/no359a/"};
+  const lot = {lot_number: "2061", event_at: "2026-12-15T19:00:00Z", time: "10:00 AM",
+    artist: "George Rodrigue", auction_house: "John Moran Auctioneers", arrival_estimate: estimate};
+  const [artist] = CalendarArtists.summarize([lot]);
+  assert.equal(artist.timeLabel, "10:00 AM");
+  assert.equal(artist.earliestTime, Date.parse(estimate.session_start_at));
+  assert.equal(artist.arrivalBasis, estimate.basis);
+  assert.equal(CalendarArtists.formatArrival(artist, "America/Los_Angeles"), "11:00 AM");
+  assert.equal(CalendarArtists.formatLotArrival(lot, "America/New_York"), "2:00 PM");
+  for (const changes of [{minutes: -1}, {minutes: 0.5}, {lot_number: "2062"},
+    {source_url: "https://www.johnmoran.com.example.org/"}, {session_start_at: "2026-12-14T18:00:00Z"}]) {
+    assert.equal(CalendarArtists.lotArrivalDetails({...lot, arrival_estimate: {...estimate, ...changes}}), null);
+  }
+});
+
+test("Kanerz accepts Drouot’s scheduled close only for the matching lot and time", () => {
+  const url = "https://drouot.com/en/l/36436611-zao-wou-ki";
+  const event = "2026-12-15T16:19:00Z";
+  const lot = {source: "Drouot", auction_house: "Kanerz Art Luxembourg", lot_url: url, lot_number: "398",
+    event_at: event, arrival_schedule: {kind: "published_closing", at: event, source_url: url}};
+  assert.equal(CalendarArtists.formatLotArrival(lot, "America/Los_Angeles"), "8:19 AM");
+  for (const change of [{lot_number: "397"}, {auction_house: "Another sale"}, {source: "Invaluable"},
+    {event_at: "2026-12-15T16:19:30Z"}, {lot_url: url.replace("611", "612")}]) {
+    assert.equal(CalendarArtists.lotArrivalDetails({...lot, ...change}), null);
+  }
+});
+
 test("Invaluable uses the published lot closing only for the matching lot link, number and time", () => {
   const url = "https://www.invaluable.com/auction-lot/takashi-murakami-jigsaw-puzzle-108-bonno-997-c-5dad25890c";
   const event = "2026-11-23T04:10:00Z";

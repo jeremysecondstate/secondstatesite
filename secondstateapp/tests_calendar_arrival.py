@@ -82,6 +82,80 @@ def millea_day_three_lot(**changes):
     ) | changes))
 
 
+class December15ArrivalTests(TestCase):
+    def test_moran_provider_time_is_already_offset(self):
+        lot = watch_lot(
+            auction_house="John Moran Auctioneers", sale_title="", sale_url="", lot_number="2061",
+            event_at=datetime(2026, 12, 15, 19, tzinfo=timezone.utc), source_lot_id="207830095",
+            lot_url="https://www.invaluable.com/auction-lot/george-rodrigue-1944-2013-second-line-white-circa-1994-2061-c-dcaf55d402",
+            image_url="https://image.invaluable.com/housePhotos/johnmoran/71/823371/H0045-LKKgz0qHnTASyB.JPG",
+        )
+        lot.refresh_from_db()
+        payload = _lot_json(lot, CALENDAR_ZONE)
+        self.assertEqual(payload["event_at"], "2026-12-15T19:00:00+00:00")
+        self.assertEqual(payload["time"], "10:00 AM")
+        self.assertEqual(payload["arrival_estimate"]["minutes"], 60)
+        self.assertIn("61 of 416", payload["arrival_estimate"]["basis"])
+        self.assertNotIn("arrival_schedule", payload)
+        for changes in [
+            {"sale_url": "https://www.invaluable.com/catalog/UU579A03QJ"},
+            {"image_url": lot.image_url.replace("823371", "823372")},
+            {"event_at": lot.event_at.replace(day=16)}, {"lot_number": "2062"},
+            {"source": "Drouot"}, {"is_all_day": True},
+        ]:
+            with self.subTest(changes=changes):
+                self.assertIsNone(sale_arrival_estimate(source_lot(**(vars(lot) | changes))))
+        for number, minutes in [("2001", 0), ("2416", 415), ("2000", None)]:
+            row = source_lot(**(vars(lot) | {"lot_number": number, "event_at": lot.event_at.replace(hour=18),
+                                            "lot_url": lot.lot_url.replace("-2061-", f"-{number}-")}))
+            self.assertEqual((sale_arrival_estimate(row) or {}).get("minutes"), minutes)
+
+    def test_published_catalog_order_counts_insertions_and_skips(self):
+        for house, catalog, hour, minute, positions in [
+            ("Colasanti Casa d'Aste", "189414", 9, 30, {"141": 140}),
+            ("Gregory's Casa d'Aste", "189275", 14, 0, {"14": 13, "17": 16}),
+            ("Crait + Müller", "182425", 12, 30, {"148": 148}),
+            ("Vermot et Associés", "181430", 13, 0, {"212": 197}),
+            ("Mirabaud - Mercier", "189612", 13, 0, {"241": 246, "244": 249}),
+            ("Pasarel", "189716", 17, 0, {"54": 53, "110": 108}),
+            ("Subastas Segre", "189419", 16, 0, {"624": 417, "625": 418}),
+        ]:
+            for number, minutes in positions.items():
+                with self.subTest(house=house, number=number):
+                    lot = source_lot(auction_house=house, lot_number=number,
+                                     event_at=datetime(2026, 12, 15, hour, minute, tzinfo=timezone.utc),
+                                     sale_url=f"https://drouot.com/en/v/{catalog}",
+                                     lot_url="https://drouot.com/en/l/35448391")
+                    self.assertEqual(sale_arrival_estimate(lot)["minutes"], minutes)
+                    lot.sale_url += "9"
+                    self.assertIsNone(sale_arrival_estimate(lot))
+
+    def test_leonard_individual_time_and_clarks_duration(self):
+        for house, prefix, hour, number, offset in [
+            ("Leonard Auction", "LeonardAuction/53/823353/H21444", 16, "148", 49),
+            ("Clark's Fine Art & Auctioneers Inc.", "Cierlak/30/823830/H0344", 19, "112", 146),
+        ]:
+            lot = source_lot(auction_house=house, source="Invaluable", sale_url="", lot_number=number,
+                             event_at=datetime(2026, 12, 15, hour, tzinfo=timezone.utc),
+                             image_url=f"https://image.invaluable.com/housePhotos/{prefix}-example.jpg",
+                             lot_url=f"https://www.invaluable.com/auction-lot/art-{number}-c-123456abcd")
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual(estimate["minutes"], offset)
+            if house == "Leonard Auction":
+                self.assertTrue(estimate["source_url"].endswith("/lot-148-alexander-calder/"))
+
+    def test_kanerz_closing_is_lot_specific(self):
+        lot = source_lot(auction_house="Kanerz Art Luxembourg", source_lot_id="36436611", lot_number="398",
+                         event_at=datetime(2026, 12, 15, 16, 19, tzinfo=timezone.utc),
+                         sale_url="https://drouot.com/en/v/188675", lot_url="https://drouot.com/en/l/36436611")
+        self.assertIsNone(sale_arrival_estimate(lot))
+        self.assertEqual(published_lot_arrival(lot), {"kind": "published_closing", "source_url": lot.lot_url,
+                                                      "at": "2026-12-15T16:19:00+00:00"})
+        for changes in [{"lot_number": "397"}, {"event_at": lot.event_at.replace(second=30)},
+                        {"sale_url": "https://drouot.com/en/v/188676"}, {"source_lot_id": "36436612"}]:
+            self.assertIsNone(published_lot_arrival(source_lot(**(vars(lot) | changes))))
+
+
 class ClarsNovemberGalleryTests(SimpleTestCase):
     def lot(self, number, **changes):
         return source_lot(**(dict(source="Invaluable", auction_house="Clars Auctions",

@@ -363,6 +363,12 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     timed_catalog = verified_timed_catalog(lot)
     arrival_schedule = published_lot_arrival(lot)
     arrival_estimate = sale_arrival_estimate(lot)
+    # A provider can import each lot's estimate as its event timestamp.
+    # Show the verified auction start consistently while preserving event_at.
+    display_time = lot
+    if arrival_estimate and arrival_estimate.get("kind") == "catalog_estimate":
+        display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_estimate["session_start_at"]),
+                                       is_all_day=False)
     numbering_baseline = 300 if soulis else sale_numbering_baseline(lot)
     geography = sale_geography(lot)
     display_lot_number = calendar_lot_number(lot)
@@ -402,7 +408,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "estimate": _estimate_label(lot),
         "bid": _bid_label(lot),
         "sold": _sold_label(lot),
-        "time": _time_label(lot, zone, published_closing=(
+        "time": _time_label(display_time, zone, published_closing=(
             arrival_schedule is not None and arrival_schedule["kind"] == "published_closing"
         )),
         "event_at": lot.event_at.isoformat() if lot.event_at and not lot.is_all_day else None,
