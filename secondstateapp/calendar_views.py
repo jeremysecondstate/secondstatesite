@@ -69,6 +69,7 @@ from .calendar_catalog_scope import (
     calendar_survivors, regular_catalog_artist_filter,
 )
 from .calendar_december_sessions import published_december_session
+from . import calendar_wright
 from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
 from .calendar_house_bid_links import verified_house_bid_links
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
@@ -340,6 +341,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
     caza = CAZA.lot(lot.source, lot.source_lot_id, lot.event_at)
     jeschke = JESCHKE.lot(lot.source, lot.source_lot_id, lot.event_at)
+    wright = calendar_wright.matches(lot)
     designs = [
         {**design, "url": research_urls(design["artist"], bookmarks_only=True)[0]}
         for design in (caza or {}).get("designs", ())
@@ -370,6 +372,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_estimate["session_start_at"]),
                                        is_all_day=False)
     numbering_baseline = 300 if soulis else sale_numbering_baseline(lot)
+    if wright:
+        numbering_baseline = calendar_wright.FIRST_LOT
     geography = sale_geography(lot)
     display_lot_number = calendar_lot_number(lot)
     lot_url = _url(lot.lot_url)
@@ -379,6 +383,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     ) if entry), None)
     if not sale_url and featured_sale:
         sale_url = featured_sale.url
+    if wright:
+        sale_url = calendar_wright.URL
     if not lot_url and jeschke:
         lot_url = _url(jeschke["lot_url"])
     return {
@@ -397,7 +403,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "auction_house": _calendar_house_label(lot),
         "oliver_house": bool(canonical_oliver_house),
         "oliver_house_name": canonical_oliver_house,
-        "sale_title": clean_display_text(lot.sale_title or (featured_sale.title if featured_sale else "")
+        "sale_title": clean_display_text(lot.sale_title or (calendar_wright.TITLE if wright else "")
+                                         or (featured_sale.title if featured_sale else "")
                                          or (timed_catalog["title"] if timed_catalog else "")),
         "lot_number": display_lot_number,
         **({"arrival_lot_number": lot.lot_number} if display_lot_number != lot.lot_number else {}),
@@ -414,6 +421,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "event_at": lot.event_at.isoformat() if lot.event_at and not lot.is_all_day else None,
         "url": lot_url or sale_url,
         "lot_url": lot_url,
+        **({"wright_lot_url": f"{calendar_wright.URL}/{lot.lot_number}"} if wright else {}),
         **({"soulis_lot_url": soulis["lot_url"]} if soulis else {}),
         **verified_house_bid_links(lot),
         **({"simpson_lot_url": simpson["lot_url"]} if simpson else {}),
@@ -916,6 +924,7 @@ def _calendar_overview(request, selected_month, month_weeks, now_local, zone, ex
         return (
             SOULIS.sale_for(lot) or RAGO.sale_for(lot) or CAZA.sale_for(lot, identity="sale:" + CAZA.url)
             or JESCHKE.sale_for(lot, identity="sale:" + JESCHKE.url)
+            or calendar_wright.sale_for(lot)
             or verified_sale(lot)
             or published_december_session(lot) or published_catalog(lot)
             or linked_catalogs.sale(lot) or published_invaluable_link(lot)
@@ -3017,6 +3026,7 @@ def auction_calendar_random_lot_membership(request):
     # verifies the whole batch without changing audit flags or saved work.
     by_id = AuctionWatchLot.objects.only(
         "pk", "source", "source_lot_id", "event_at", "superseded_by", "artist", "artist_watchlist_name",
+        "auction_house", "sale_url", "lot_number",
     ).in_bulk(expected)
     receipts = []
     tracked = calendar_tracked_credit()
@@ -3208,7 +3218,9 @@ def _create_random_lots(prepared, zone):
     for source, identity, defaults, _name, artist_key in prepared:
         # A concurrent sync can insert the source identity after the audit's
         # latest census. The unique constraint and get_or_create preserve that row.
-        regular = tracked(defaults["artist"], defaults["artist_watchlist_name"])
+        regular = is_regular_catalog_lot(
+            AuctionWatchLot(source=source, source_lot_id=identity, **defaults), tracked,
+        )
         lot, created = AuctionWatchLot.objects.select_for_update().get_or_create(
             source=source, source_lot_id=identity,
             defaults={**defaults, "watchlist_artist_id": artist_ids.get(artist_key), "random_lot": not regular},

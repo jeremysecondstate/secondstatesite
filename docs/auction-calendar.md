@@ -12,6 +12,8 @@ Posted Invaluable sale results sync as separate `sold_price` and `sold_currency`
 
 ## Data flow
 
+The December 16, 2026 [Wright Editions & Works on Paper](https://www.wright20.com/auctions/2026/12/editions-works-on-paper) sale is an explicit exception to the artist roster. Both main Catalogs include all 208 surviving lots, numbered 100–307. Each card links directly to Wright and retains its [Invaluable listing](https://www.invaluable.com/catalog/ZSDKYGJLP1). The matching rule checks the provider, house, start time, catalog if supplied, and each verified provider ID and lot number pair. It applies only to this sale and leaves the artist list unchanged.
+
 Doyle and Phillips whole-sale imports include artists without individual watchlist bookmarks. Phillips lots retain their published session dates; date-only Doyle catalog snapshots stay all-day entries and use `Lot N` when artwork titles are absent. Saved catalog images use the same validated image-upload path as Heritage. Re-imports retain source identities, snapshot observation times, saved research, and Email Tray state.
 
 The single maintained bookmarks file is `docs/artist-links.html`, shared by the collection workers, LiveArt research, and Artprice bookmarking. The Calendar reads its artist research links from that file and the generated `docs/artprice-artist-links.json` registry, including for whole-sale artists without an individual watchlist record. Existing database artist links take precedence. Artist names link to Artprice, and saved Invaluable artist searches appear in the Gallery Catalog and research controls. No external lookup runs while rendering the Calendar HTML; USD price conversions load afterward for the selected day.

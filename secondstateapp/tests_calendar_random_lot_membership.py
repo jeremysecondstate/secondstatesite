@@ -31,6 +31,21 @@ class RandomLotMembershipTests(TestCase):
     def gallery(self, day):
         return self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()
 
+    def test_wright_create_only_and_membership_agree_without_changing_existing_work(self):
+        row = dict(source="Invaluable", source_lot_id="208014230", auction_house="Wright", lot_number="118",
+                   artist="Louise Nevelson", calendar_day="2026-12-16", event_at="2026-12-16T17:00:00Z")
+        result = self.post(self.sync, {"mode": self.create_mode, "lots": [row]}).json()["lots"][0]
+        self.assertTrue(result["created"] and result["regular_catalog"])
+        self.assertFalse(result["random_lot"])
+        lot = AuctionWatchLot.objects.get(pk=result["id"])
+        self.assertFalse(lot.random_lot)
+        check = self.post(self.membership, {"lots": [row | {"id": lot.pk}], "verify_only": True}).json()
+        self.assertTrue(check["lots"][0]["regular_catalog"])
+        self.assertFalse(check["lots"][0]["random_lot"])
+        self.post(self.sync, {"mode": self.create_mode, "lots": [row | {"artist": "Different credit"}]})
+        lot.refresh_from_db()
+        self.assertEqual(lot.artist, "Louise Nevelson")
+
     def test_worker_contract_and_access(self):
         self.assertEqual(self.client.get(self.membership).status_code, 401)
         self.assertEqual(self.client.post(self.membership).status_code, 401)

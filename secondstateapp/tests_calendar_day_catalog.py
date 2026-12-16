@@ -1,6 +1,6 @@
 import gzip
 import json
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -12,6 +12,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from .tests_calendar import CALENDAR_ZONE, watch_lot
+from . import calendar_wright
 from .calendar_house_bid_links import verified_house_bid_links
 from .calendar_rago import MANIFEST, SALE_START, SALE_URL
 from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
@@ -36,6 +37,57 @@ class CalendarDayCatalogLinkTests(TestCase):
             rows.extend(self.client.get(url, {"day": day, "page": page}).json()["lots"])
         self.assertEqual(len(rows), first["total"])
         return rows
+
+    def test_complete_wright_catalog_in_both_scopes_with_original_source_links(self):
+        day = "2026-12-16"
+        expected = {}
+        for number in range(100, 308):
+            lot = watch_lot(
+                source_lot_id=str(208014212 + number - 100), lot_number=str(number),
+                auction_house="Wright", event_at=calendar_wright.START,
+                sale_title="", sale_url=calendar_wright.INVALUABLE if number % 2 else "",
+                lot_url=f"https://www.invaluable.com/auction-lot/work-{number}-c-1234567890",
+                artist="Louise Nevelson", artist_watchlist_name="", random_lot=True,
+            )
+            expected[lot.pk] = lot
+        response = self.client.get(reverse("auction_calendar"), {"month": "2026-12", "day": day})
+        for scope in ("calendar_sales_data", "oliver_calendar_sales_data"):
+            self.assertEqual([(sale["sale_url"], sale["lot_count"]) for sale in response.context[scope][day]],
+                             [(calendar_wright.URL, 208)])
+        rows = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertCountEqual([row["id"] for row in rows], expected)
+        for row in rows:
+            original = expected[row["id"]]
+            self.assertEqual(row["wright_lot_url"], f"{calendar_wright.URL}/{original.lot_number}")
+            self.assertEqual(row["url"], original.lot_url)
+            self.assertTrue(row["oliver_house"])
+            self.assertEqual((row["numbering_baseline"], row["sale_title"]), (100, calendar_wright.TITLE))
+        self.assertFalse(self.random_cards(day))
+
+    def test_wright_selection_cannot_leak_by_house_number_credit_or_catalog_alone(self):
+        day = "2026-12-16"
+        common = dict(auction_house="Wright", event_at=calendar_wright.START, sale_url=calendar_wright.INVALUABLE,
+                      artist="Louise Nevelson", artist_watchlist_name="")
+        valid = watch_lot(**common, source_lot_id="208014230", lot_number="118")
+        watch_lot(**common, source_lot_id="208014231", lot_number="119", superseded_by=valid, active=False)
+        others = [
+            watch_lot(**(common | changes), source_lot_id=identity, lot_number=number)
+            for identity, number, changes in (
+                ("wrong-id", "118", {}), ("208014232", "118", {}),
+                ("208014233", "121", {"source": "Drouot"}),
+                ("208014234", "122", {"sale_url": "https://www.invaluable.com/catalog/another"}),
+                ("208014235", "123", {"auction_house": "Other"}),
+                ("208014236", "124", {"event_at": calendar_wright.START + timedelta(hours=1)}),
+            )
+        ]
+        tracked = calendar_tracked_credit()
+        self.assertTrue(is_regular_catalog_lot(valid, tracked))
+        self.assertFalse(any(is_regular_catalog_lot(lot, tracked) for lot in others))
+        rows = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertEqual([row["id"] for row in rows], [valid.pk])
+        random = self.random_cards(day)
+        self.assertCountEqual([row["id"] for row in random], [lot.pk for lot in others])
+        self.assertFalse(any("wright_lot_url" in row for row in random))
 
     def test_rago_sale_links_do_not_override_the_roster_in_either_catalog(self):
         manifest = json.loads(MANIFEST.read_text(encoding="utf-8"))

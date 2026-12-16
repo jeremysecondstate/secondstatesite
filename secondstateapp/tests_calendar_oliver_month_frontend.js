@@ -167,7 +167,7 @@ function page(data, view = "calendar") {
     "auctionCalendar", "calendarPageShell", "galleryCatalog", "researchWorkspace", "researchTitle",
     "researchBack", "researchPrevious", "researchSearch", "title", "list", "salesSection", "salesCount", "salesList",
     "lotBrowserLaunch", "researchLaunch"]) context[name] = new Element();
-  const functions = ["appendAuctionLinks", "galleryOrganization", "gallerySortOrders", "restoreGalleryOrganization", "writeGalleryOrganization", "isGalleryView", "inOliverScope", "dayLots", "renderCalendarScope", "renderDaySales", "renderSidebarLots",
+  const functions = ["biddingLinks", "appendAuctionLinks", "galleryOrganization", "gallerySortOrders", "restoreGalleryOrganization", "writeGalleryOrganization", "isGalleryView", "inOliverScope", "dayLots", "renderCalendarScope", "renderDaySales", "renderSidebarLots",
     "dayMarketSummary", "updateSidebarLaunches", "showDay", "setCalendarView", "updateCalendarLocation", "openResearchWorkspace"];
   vm.runInContext(functions.map(declaration).join("\n"), context);
   vm.runInContext(between('  researchBack.addEventListener("click"', '  researchPrevious.addEventListener("click"'), context);
@@ -354,6 +354,20 @@ for (const [house, field, manifest, label = `${house} Lot Link ↗`] of [
     assert.deepEqual(p.card.children.map(link => link.textContent), [label]);
   });
 }
+
+test("Wright cards put the direct lot first and name the separate Invaluable destination", () => {
+  const direct = "https://www.wright20.com/auctions/2026/12/editions-works-on-paper/307";
+  const original = "https://www.invaluable.com/auction-lot/donald-sultan-wallflower-23-from-the-wallflowers-portfolio-307-c-592b92c4a7";
+  const p = page({}, "oliver");
+  for (const url of [original, direct]) {
+    p.card = new Element();
+    p.record = {source: "Invaluable", url, wright_lot_url: direct};
+    p.run('appendAuctionLinks(card, record, "day-gallery-auction-link", "Auction ↗")');
+    const expected = [[direct, "Wright Lot ↗"]];
+    if (url === original) expected.push([original, "Invaluable ↗"]);
+    assert.deepEqual(p.card.children.map(link => [link.href, link.textContent]), expected);
+  }
+});
 
 test("Oliver month uses strict eligibility and original lot objects without modifying saved or attribution state", () => {
   const outsider = lot(1, false, {email_tray_selected: true});

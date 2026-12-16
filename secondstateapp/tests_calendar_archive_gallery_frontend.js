@@ -5,6 +5,7 @@ const path = require("node:path");
 const {test} = require("node:test");
 
 const template = fs.readFileSync(path.join(__dirname, "../templates/calendar/calendar.html"), "utf8");
+const bidding = template.slice(template.indexOf("  const biddingLinks ="), template.indexOf("  const appendAuctionLinks ="));
 const start = template.indexOf("  const appendArchiveGallery =");
 const end = template.indexOf("  const activateArchiveStage =", start);
 assert.ok(start >= 0 && end > start, "production archive gallery function must be present");
@@ -51,7 +52,7 @@ const appendText = (parent, tag, className, textContent) => {
   return parent.appendChild(child);
 };
 const makeGallery = new Function("document", "appendText", "externalLink",
-  `${template.slice(start, end)}\nreturn appendArchiveGallery;`)(document, appendText,
+  `${bidding}\n${template.slice(start, end)}\nreturn appendArchiveGallery;`)(document, appendText,
     (href, className, textContent) => Object.assign(new Element("a"), {href, className, textContent}));
 const images = ["https://example.test/one.jpg", "https://example.test/two.jpg", "https://example.test/three.jpg"];
 
@@ -92,6 +93,18 @@ for (const [field, manifest, number, label] of [
     }
   });
 }
+
+test("the dossier caption distinguishes Wright from Invaluable and avoids duplicate Wright links", () => {
+  const direct = "https://www.wright20.com/auctions/2026/12/editions-works-on-paper/100";
+  const source = "https://www.invaluable.com/auction-lot/josef-albers-variant-mma-3-met-100-anniversary-100-c-236498d2d8";
+  for (const url of [source, direct]) {
+    const figure = makeGallery({image_urls: images, source: "Invaluable", url, wright_lot_url: direct});
+    const links = figure.querySelectorAll("*").filter(el => el.tagName === "a");
+    const expected = [[direct, "Wright Lot ↗"]];
+    if (url === source) expected.push([source, "Invaluable ↗"]);
+    assert.deepEqual(links.map(link => [link.href, link.textContent]), expected);
+  }
+});
 
 test("ordinary arrows, Home and End navigate supplied images within their boundaries", () => {
   const page = gallery();
