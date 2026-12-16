@@ -3600,6 +3600,10 @@ button.day-gallery-visual {
   border-top: 1px solid var(--calendar-line);
 }
 
+.day-gallery-actions:has(.lot-artprice-visual-link) {
+  column-gap: 6px;
+}
+
 .day-gallery-actions :is(button, a) {
   display: inline-flex;
   align-items: center;

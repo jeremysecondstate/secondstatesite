@@ -39,12 +39,14 @@ class ArtpriceResearchLinkTests(SimpleTestCase):
         ):
             with self.subTest(url=url):
                 links = artprice_research_links("Another Artist", "Untitled", url)
+                self.assertEqual(links["artist_artprice_visual_url"], "")
                 self.assertNotIn("idartist", parse_qs(urlsplit(links["artprice_search_url"]).query))
                 self.assertEqual(links["artprice_search_scope"], "title")
 
     def test_empty_names_and_titles_do_not_produce_empty_searches(self):
         links = artprice_research_links("", "(1984)")
         self.assertEqual(links, {
+            "artist_artprice_visual_url": "",
             "artist_artprice_search_url": "",
             "artprice_search_url": "",
             "artprice_search_scope": "",
@@ -55,6 +57,9 @@ class ArtpriceResearchLinkTests(SimpleTestCase):
             for artist_url in ("", "https://www.artprice.com/artist/28011/antoni-tapies/lots/pasts"):
                 with self.subTest(title=title, artist_url=artist_url):
                     links = artprice_research_links("Antoni Tàpies", title, artist_url)
+                    self.assertEqual(links["artist_artprice_visual_url"],
+                                     "https://www.artprice.com/visual-search/search?filter_idartists=28011&filter_idcategories=2"
+                                     if artist_url else "")
                     self.assertTrue(links["artist_artprice_search_url"])
                     self.assertEqual(links["artprice_search_url"], "")
                     self.assertEqual(links["artprice_search_scope"], "")
@@ -75,6 +80,7 @@ class CalendarArtpriceResearchLinkTests(TestCase):
         self.assertEqual(response.context["calendar_data"]["2026-07-25"], [])
         detail = response.context["retained_research_lot"]
         self.assertEqual(detail["artist_artprice_url"], "")
+        self.assertEqual(detail["artist_artprice_visual_url"], "")
         self.assertEqual(detail["artprice_search_scope"], "title")
         self.assertIn("keyword=New%20Artist", detail["artist_artprice_search_url"])
         self.assertNotIn("idartist=", detail["artprice_search_url"])
@@ -108,6 +114,8 @@ class CalendarArtpriceResearchLinkTests(TestCase):
                 detail = response.context["calendar_data"]["2026-07-25"][0]
                 self.assertEqual(detail["artprice_url"], saved_lot_url)
                 self.assertEqual(detail["artist_artprice_url"], expected_artist_url)
+                self.assertEqual(detail["artist_artprice_visual_url"],
+                                 "https://www.artprice.com/visual-search/search?filter_idartists=28011&filter_idcategories=2")
                 self.assertEqual(detail["artprice_search_scope"], "artist")
                 query = parse_qs(urlsplit(detail["artprice_search_url"]).query)
                 self.assertEqual(query["idartist"], ["28011"])

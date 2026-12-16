@@ -48,7 +48,7 @@ from .artprice_max_bid import (
     analyze_artprice_comparables, artprice_html_comparables, artprice_sale_identity,
     is_saved_artprice_image_url, merge_artprice_sources,
 )
-from .artprice_research_links import artprice_research_links
+from .artprice_research_links import artprice_research_links, group_visual_links
 from .artprice_saved_page import (
     MAX_ARTPRICE_HTML_BYTES, _safe_member_name, read_artprice_companion_images, read_artprice_saved_page,
 )
@@ -362,6 +362,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         ).geturl()
     if official and official.get("artprice_artist_url"):
         artist_artprice_url = official["artprice_artist_url"]
+    visual_credits = designs or (official or caza or {}).get("artprice_links", ())
     timed_catalog = verified_timed_catalog(lot)
     arrival_schedule = published_lot_arrival(lot)
     arrival_estimate = sale_arrival_estimate(lot)
@@ -441,6 +442,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "sold_currency": lot.sold_currency or (lot.currency if lot.sold_price else ""),
         "won_by_us": lot.won_by_us,
         "artist_artprice_url": artist_artprice_url,
+        **({"artprice_visual_links": group_visual_links(visual_credits)} if visual_credits else {}),
         "artist_invaluable_url": artist_invaluable_url,
         "artist_liveart_url": liveart_url(source_artist),
         **artprice_research_links(source_artist, lot.title, artist_artprice_url),

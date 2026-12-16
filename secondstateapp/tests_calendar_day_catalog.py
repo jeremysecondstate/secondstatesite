@@ -127,6 +127,9 @@ class CalendarDayCatalogLinkTests(TestCase):
             if entry.get("artprice_artist_url"):
                 self.assertEqual(row["artist_artprice_url"], entry["artprice_artist_url"])
             self.assertEqual(row["sale_artprice_links"], entry.get("artprice_links", []))
+            if entry.get("artprice_links"):
+                self.assertEqual([link["artist"] for link in row["artprice_visual_links"]],
+                                 [link["artist"] for link in entry["artprice_links"] if link.get("kind") == "artist"])
 
     def test_soulis_print_selection_and_links_preserve_other_lots_in_the_session(self):
         manifest = json.loads(SOULIS.manifest.read_text(encoding="utf-8"))
@@ -235,6 +238,10 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertIn("/121690/tsuchiya-koitsu/", lots[koitsu.pk]["artist_artprice_url"])
         self.assertEqual(lots[group.pk]["artist"], "Hiroshige and others")
         self.assertEqual(lots[group.pk]["sale_artprice_links"][0]["artist"], "Hiroshige")
+        self.assertEqual(lots[group.pk]["artprice_visual_links"], [{
+            "artist": "Hiroshige",
+            "url": "https://www.artprice.com/visual-search/search?filter_idartists=13564&filter_idcategories=2",
+        }])
         for scope, count in (("calendar_sales_data", 3), ("oliver_calendar_sales_data", 2)):
             groups = response.context[scope][day]
             self.assertEqual([(g["sale_url"], g["lot_count"]) for g in groups], [(CAZA.url, count)])

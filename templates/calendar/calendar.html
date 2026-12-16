@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=artprice-photos-20261212">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=visual-search-20261216">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
@@ -924,6 +924,28 @@
     }
   };
 
+  const appendArtistActions = (parent, lot, baseClass = "") => {
+    const add = (url, className, label, description) => {
+      const link = externalLink(url, baseClass ? `${baseClass} ${className}` : className, label);
+      link.title = description;
+      link.setAttribute("aria-label", `${description} (opens in a new tab)`);
+      parent.appendChild(link);
+    };
+    if (lot.artist_liveart_url) {
+      add(lot.artist_liveart_url, "lot-artist-liveart-link", "LiveArt ↗", `Open ${lot.artist || "artist"} on LiveArt`);
+    }
+    const searches = lot.artprice_visual_links;
+    if (!searches?.length && !lot.artist_artprice_visual_url) return;
+    const seen = new Set();
+    const links = searches?.length ? searches : [{artist: lot.artist, url: lot.artist_artprice_visual_url}];
+    for (const {artist, url} of links) {
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      const label = searches?.length ? `Visual Search · ${artist} ↗` : "Visual Search ↗";
+      add(url, "lot-artprice-visual-link", label, `Open Artprice Visual Search for ${artist} in Prints/Multiples`);
+    }
+  };
+
   const appendMarketReview = (parent, finding, heading = "Market mismatch") => {
     const details = document.createElement("details");
     details.className = "lot-market-mismatch";
@@ -1053,11 +1075,7 @@
         : "Search this artist's sales by artwork title.";
       actionLinks.appendChild(searchLink);
     }
-    if (lot.artist_liveart_url) {
-      const liveartLink = externalLink(lot.artist_liveart_url, "lot-artist-liveart-link", "LiveArt ↗");
-      liveartLink.setAttribute("aria-label", `Open ${lot.artist || "artist"} on LiveArt (opens in a new tab)`);
-      actionLinks.appendChild(liveartLink);
-    }
+    appendArtistActions(actionLinks, lot);
     const form = document.createElement("form");
     const idPrefix = options.idPrefix ? `${options.idPrefix}-` : "";
     const inputId = `${idPrefix}artprice-link-${lot.id}`;
@@ -4142,11 +4160,7 @@
     if (["published_pace", "published_pace_range", "session_estimate", "catalog_estimate"].includes(arrivalDetails?.kind)) actions.appendChild(externalLink(arrivalDetails.sourceUrl, "day-gallery-auction-link", "Estimate basis ↗"));
     appendAuctionLinks(actions, lot, "day-gallery-auction-link", "Auction ↗");
     if (lot.artist_invaluable_url) actions.appendChild(externalLink(lot.artist_invaluable_url, "day-gallery-auction-link", "Invaluable ↗"));
-    if (lot.artist_liveart_url) {
-      const liveartLink = externalLink(lot.artist_liveart_url, "day-gallery-auction-link lot-artist-liveart-link", "LiveArt ↗");
-      liveartLink.setAttribute("aria-label", `Open ${lot.artist || "artist"} on LiveArt (opens in a new tab)`);
-      actions.appendChild(liveartLink);
-    }
+    appendArtistActions(actions, lot, "day-gallery-auction-link");
     caption.appendChild(actions);
     card.append(visual, caption);
     return card;

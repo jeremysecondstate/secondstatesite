@@ -66,10 +66,12 @@ function renderer(lot) {
 }
 
 const liveartUrl = "https://www.liveart.ai/artists/aMCprL/pablo-picasso";
+const visualUrl = "https://www.artprice.com/visual-search/search?filter_idartists=22796&filter_idcategories=2";
 function lot(overrides = {}) {
   return {
     id: 123, artist: "Picasso, Pablo", title: "Nestor's Tales", lot_number: "127",
     artist_liveart_url: liveartUrl, artist_artprice_url: "https://www.artprice.com/artist/22796/pablo-picasso",
+    artist_artprice_visual_url: visualUrl,
     artist_invaluable_url: "https://www.invaluable.com/search?artistName=Pablo%2520Picasso",
     artprice_search_url: "https://www.artprice.com/search?s=pablo-picasso", artprice_search_scope: "artist",
     url: "https://example.test/auction/127", artprice_url: "https://www.artprice.com/lot/123",
@@ -87,25 +89,66 @@ function assertLiveartLink(parent, artist) {
   assert.equal(links[0].attributes["aria-label"], `Open ${artist} on LiveArt (opens in a new tab)`);
 }
 
+function assertVisualSearch(parent, artist) {
+  const links = withClass(parent, "lot-artprice-visual-link");
+  assert.equal(links.length, 1);
+  assert.equal(links[0].href, visualUrl);
+  assert.equal(links[0].textContent, "Visual Search ↗");
+  assert.equal(links[0].target, "_blank");
+  assert.equal(links[0].rel, "noopener noreferrer");
+  assert.equal(links[0].attributes["aria-label"], `Open Artprice Visual Search for ${artist} in Prints/Multiples (opens in a new tab)`);
+}
+
 test("Archive Research dossier adds LiveArt beside the existing source links without changing lot state", () => {
   const source = lot({artist: "After Picasso, Pablo", attribution_label: "After", email_tray_selected: true});
   const original = JSON.stringify(source);
   const card = renderer(source).research();
   assertLiveartLink(card, source.artist);
+  assertVisualSearch(card, source.artist);
   const actions = withClass(card, "lot-browser-action-links")[0];
   assert.deepEqual(actions.children.map(link => link.textContent),
-    ["Open auction lot ↗", "Open Artprice ↗", "View on Artprice ↗", "Invaluable prints ↗", "Search Artprice comps ↗", "LiveArt ↗"]);
+    ["Open auction lot ↗", "Open Artprice ↗", "View on Artprice ↗", "Invaluable prints ↗", "Search Artprice comps ↗", "LiveArt ↗", "Visual Search ↗"]);
   assert.equal(withClass(card, "lot-attribution-badge")[0].textContent, "After");
   assert.equal(withClass(card, "lot-artist-link")[0].href, source.artist_artprice_url);
   assert.equal(JSON.stringify(source), original);
 });
 
-test("Gallery Catalog and Oliver's shared lot cards include the saved LiveArt artist action", () => {
+test("shared Catalog cards place Artprice Visual Search beside LiveArt and keep the print-history link", () => {
   const source = lot();
   const card = renderer(source).galleryCard(source, 0);
   assertLiveartLink(card, source.artist);
+  assertVisualSearch(card, source.artist);
+  assert.equal(withClass(card, "lot-artist-link")[0].href, source.artist_artprice_url);
   assert.deepEqual(withClass(card, "day-gallery-auction-link").map(link => link.href),
-    [source.url, source.artist_invaluable_url, liveartUrl]);
+    [source.url, source.artist_invaluable_url, liveartUrl, visualUrl]);
+});
+
+test("a saved lot URL or title search alone cannot supply a visual search artist ID", () => {
+  for (const artist_artprice_visual_url of [undefined, ""]) {
+    const source = lot({artist_artprice_url: "", artist_artprice_visual_url, artprice_search_scope: "title"});
+    const render = renderer(source);
+    for (const card of [render.galleryCard(source, 0), render.research()]) {
+      assert.equal(withClass(card, "lot-artprice-visual-link").length, 0);
+      assertLiveartLink(card, source.artist);
+    }
+  }
+});
+
+test("a multi-artist Random Lots card and its dossier offer each named visual search once", () => {
+  const icart = {artist: "Louis Icart", url: "https://www.artprice.com/visual-search/search?filter_idartists=14235&filter_idcategories=2"};
+  const indiana = {artist: "Robert Indiana", url: "https://www.artprice.com/visual-search/search?filter_idartists=14269&filter_idcategories=2"};
+  const source = lot({artist: "Multiple artists", calendar_day: "2026-12-16", research_url: "/calendar/?lot=123",
+    artprice_visual_links: [icart, indiana, icart]});
+  const before = JSON.stringify(source);
+  const render = renderer(source);
+  const random = render.galleryCard(source);
+  assert.equal(random.dataset.randomLotId, "123");
+  for (const card of [random, render.research()]) {
+    const links = withClass(card, "lot-artprice-visual-link");
+    assert.deepEqual(links.map(a => [a.href, a.textContent]),
+      [[icart.url, "Visual Search · Louis Icart ↗"], [indiana.url, "Visual Search · Robert Indiana ↗"]]);
+  }
+  assert.equal(JSON.stringify(source), before);
 });
 
 test("Catalog card and Archive dossier keep both retained Drouot links beside the current lot", () => {
@@ -156,6 +199,7 @@ test("missing LiveArt bookmarks leave source actions and the Artprice editor usa
     const render = renderer(source);
     const card = render.research();
     assert.equal(withClass(card, "lot-artist-liveart-link").length, 0);
+    assertVisualSearch(card, source.artist);
     assert.equal(withClass(card, "artprice-form").length, 1);
     assert.equal(withClass(card, "lot-artprice-search")[0].href, source.artprice_search_url);
     assert.equal(withClass(render.galleryCard(source, 0), "lot-artist-liveart-link").length, 0);

@@ -7,7 +7,6 @@ from html import escape
 import json
 import os
 from pathlib import Path
-import re
 import tempfile
 from typing import Iterable
 
@@ -18,6 +17,7 @@ from catalogapp.artprice_artist_links import (
     extract_artprice_bookmarks,
     match_artprice_bookmarks,
 )
+from catalogapp.artprice_visual_links import bookmark_folder, sync_artprice_visual_links
 
 
 def resolution_record(artist: str, candidate: ArtistIdCandidate) -> dict[str, str]:
@@ -118,18 +118,10 @@ def add_resolution_bookmarks(html: str, records: Iterable[dict[str, str]]) -> tu
                  if record["name"] not in known.links_by_artist}
     if not additions:
         return html, 0
-    folder = re.search(r"<H3\b[^>]*>\s*ARTPRICE\s*</H3>\s*<DL\b[^>]*>(?:<p>)?", html, re.I)
+    folder = bookmark_folder(html, "ARTPRICE")
     if folder is None:
         raise ValueError("The bookmarks file must contain an ARTPRICE folder.")
-    depth = 1
-    close_at = None
-    for tag in re.finditer(r"</?DL\b[^>]*>", html[folder.end():], re.I):
-        depth += -1 if tag.group().startswith("</") else 1
-        if depth == 0:
-            close_at = folder.end() + tag.start()
-            break
-    if close_at is None:
-        raise ValueError("The bookmarks ARTPRICE folder is not closed.")
+    close_at = folder[1].start()
     line_start = html.rfind("\n", 0, close_at) + 1
     indentation = html[line_start:close_at]
     if indentation.strip():
@@ -141,4 +133,5 @@ def add_resolution_bookmarks(html: str, records: Iterable[dict[str, str]]) -> tu
         f'{escape(record["name"])}: Artprice — Prints, past lots</A>{newline}'
         for record in sorted(additions.values(), key=lambda record: record["name"].casefold())
     ]
-    return html[:line_start] + "".join(lines) + html[line_start:], len(lines)
+    updated = html[:line_start] + "".join(lines) + html[line_start:]
+    return sync_artprice_visual_links(updated), len(lines)

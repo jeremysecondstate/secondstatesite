@@ -4,6 +4,19 @@ import re
 
 from artpricelinkgen.url_builder import ArtpriceURLBuilder
 from catalogapp.artprice_artist_links import _valid_artprice_artist_url
+from catalogapp.artprice_visual_links import artprice_visual_url, visual_url_for_id
+
+
+def group_visual_links(credits):
+    """Keep named sale-specific credits separate, including when only one has an ID."""
+    searches = {}
+    for credit in credits:
+        if credit.get("kind") == "search":
+            continue
+        url = artprice_visual_url(credit.get("url", ""))
+        if url and credit.get("artist"):
+            searches.setdefault(url, {"artist": credit["artist"], "url": url})
+    return list(searches.values())
 
 
 def artprice_research_links(artist_name: str, title: str, artist_url: str = "") -> dict[str, str]:
@@ -18,6 +31,7 @@ def artprice_research_links(artist_name: str, title: str, artist_url: str = "") 
     title = str(title or "").strip()
     parsed_artist = _valid_artprice_artist_url(artist_url)
     links = {
+        "artist_artprice_visual_url": visual_url_for_id(parsed_artist[0]) if parsed_artist else "",
         "artist_artprice_search_url": ArtpriceURLBuilder.build_artist_search_url(artist_name) if artist_name else "",
         "artprice_search_url": "",
         "artprice_search_scope": "",

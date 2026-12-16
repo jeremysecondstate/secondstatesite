@@ -9,7 +9,7 @@ Work in `C:/dev/secondstatesite`. Use `docs/artist-links.html` as the current co
 
 Jeremy has explicitly authorized full access to his one Render workspace and asked not to be asked again. Use confirmed workspace `tea-d4ttfuumcj7s7387dap0` (Jeremy's workspace) and production Postgres `dpg-d58sue6r433s73ffqn6g-a` (`secondstate-db`) for this task, passing the workspace ID on connector calls. This standing workspace choice does not need reconfirmation on new chats. Keep mutations within this updater's requested lot/bid/deduplication scope.
 
-The scheduled task is **SecondState Lot Updater**, every **two hours**, with **GPT-6 Astra**, reasoning effort **ultra**, starting a **new chat per run**. Those settings belong to the native Codex automation; invoking this skill does not modify them. Ignore the obsolete hourly/99-minute schedules, old PC paths, worker chat names and source-preference instructions in the older single-source briefs where they conflict with this combined task. Preserve unrelated schedules.
+The scheduled task is **SecondState Lot Updater**, every **eight hours**, with **GPT-6.3 Astra**, reasoning effort **ultra**, starting a **new chat per run**. Those settings belong to the native Codex automation; invoking this skill does not modify them. Ignore the obsolete hourly/99-minute schedules, old PC paths, worker chat names and source-preference instructions in the older single-source briefs where they conflict with this combined task. Preserve unrelated schedules.
 
 ## Start and durable state
 
@@ -103,6 +103,12 @@ For production, prefer the deployed `/calendar/reconciliation/` API through `scr
 **Verify the database target before using the management command.** Local settings default to `db.sqlite3` without a configured `DATABASE_URL`; changing that file does not change the live Calendar. The command remains a production alternative only with a verified production database binding, including for reviewed rollback. Do not claim a local audit or local write updated production. Reread fingerprints immediately before applying, and let a changed record require a fresh review.
 
 Verify the survivor and suppressed original on the actual Calendar, affected sale/day counts and preserved saved-work links. Confirm future syncs preserve the direct supersession and cannot resurrect the Drouot card. Record provider IDs, Calendar IDs, source URLs, sale/lot proof, chosen survivor and before/after counts.
+
+## Check Artprice visual search
+
+After sync and duplicate reconciliation, check new or changed cards on the surviving lot’s sale day. In Jeremy’s and Oliver’s main Catalogs and Random Lots, the Calendar derives the **Visual search** link beside LiveArt from the resolved `artist_artprice_url`. Check the local rendering or SecondState card data and confirm `artist_artprice_visual_url` uses the same numeric artist ID in `https://www.artprice.com/visual-search/search?filter_idartists=<id>&filter_idcategories=2` (Prints/Multiples). If the artist ID is unknown or ambiguous, omit the link. Never guess an ID or change a credit, roster or placement to obtain a link. Keep visual search URLs out of the lot’s saved `artprice_url` or research. Leave Artprice visits and image uploads to the user.
+
+When artist bookmarks change in `docs/artist-links.html`, run `.venv/Scripts/python.exe scripts/sync_artprice_visual_links.py --check`. For authorized bookmark edits, run the same command without `--check` to refresh the **ARTPRICE VISUAL SEARCH** folder, then check again.
 
 ## Finish
 

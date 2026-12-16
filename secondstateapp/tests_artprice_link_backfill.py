@@ -152,7 +152,10 @@ class ArtpriceRegistryPersistenceTests(SimpleTestCase):
         self.assertEqual(extracted[0].artist_id, "15231")
         self.assertIn("&amp;p=1", updated)
         self.assertEqual(add_resolution_bookmarks(updated, [evidence()]), (updated, 0))
-        self.assertEqual(updated.replace(next(line for line in updated.splitlines(keepends=True) if "<A " in line), ""), BOOKMARKS)
+        self.assertIn('filter_idartists=15231&amp;filter_idcategories=2', updated)
+        self.assertEqual(updated.count("ARTPRICE VISUAL SEARCH"), 1)
+        self.assertTrue(updated.startswith(BOOKMARKS.split("    </DL>")[0]))
+        self.assertTrue(updated.endswith("    </DL><p>\r\n</DL><p>\r\n"))
 
     def test_invalid_bookmark_folder_fails_before_write(self):
         with self.assertRaisesRegex(ValueError, "ARTPRICE folder"):
