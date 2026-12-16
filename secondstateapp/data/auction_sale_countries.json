@@ -1475,6 +1475,16 @@
       "verified_at": "2026-12-10"
     },
     {
+      "auction_house": "Hess Fine Art",
+      "source": "Invaluable",
+      "date": "2027-01-21",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/NK6S29TI69"],
+      "evidence_url": "https://www.auctionzip.com/auction-catalog/january-jubilee-auction-of-jewelry-watches-decor-fine-art-and-more_NK6S29TI69",
+      "evidence": "The January Jubilee catalog lists Saint Petersburg, Florida, on January 21 at 6 p.m. Eastern (23:00 UTC). George Rodrigue's lot 1396 confirms 1131 4th Street North and links to catalog NK6S29TI69 (https://www.auctionzip.com/auction-lot/lot_a4e8ee7c88).",
+      "verified_at": "2026-12-16"
+    },
+    {
       "auction_house": "Embassy Auctions International",
       "source": "Invaluable",
       "date": "2026-12-17",

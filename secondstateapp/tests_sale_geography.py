@@ -215,6 +215,21 @@ class SaleGeographyTests(SimpleTestCase):
                 self.assert_country("", **{**fields, **changed})
         self.assert_country("GB", **fields, location="London, UK")
 
+    def test_hess_january_jubilee_requires_the_verified_catalog(self):
+        fields = dict(auction_house="Hess Fine Art", source="Invaluable",
+                      event_at=datetime(2027, 1, 21, 23, tzinfo=timezone.utc),
+                      sale_url="https://www.invaluable.com/catalog/NK6S29TI69")
+        self.assert_country("US", **fields)
+        self.assert_country("GB", **fields, location="London, UK")
+        for changed in (
+            {"source": "Drouot"}, {"auction_house": "Hess Fine Art affiliate"},
+            {"event_at": datetime(2027, 1, 22, 0, tzinfo=timezone.utc)},
+            {"sale_url": "https://www.invaluable.com/catalog/NK6S29TI690"},
+            {"sale_url": ""}, {"location": "Unconfirmed venue"},
+        ):
+            with self.subTest(changed=changed):
+                self.assert_country("", **{**fields, **changed})
+
     def test_aisne_sale_location_requires_exact_sale_identity(self):
         fields = dict(auction_house="Aisne Enchères", source="Drouot", currency="",
                       event_at=datetime(2026, 12, 5, 13, tzinfo=timezone.utc),
