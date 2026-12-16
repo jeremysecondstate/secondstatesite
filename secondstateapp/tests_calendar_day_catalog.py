@@ -38,7 +38,7 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual(len(rows), first["total"])
         return rows
 
-    def test_complete_wright_catalog_in_both_scopes_with_original_source_links(self):
+    def test_wright_links_preserved_across_roster_and_random_lots(self):
         day = "2026-12-16"
         expected = {}
         for number in range(100, 308):
@@ -47,28 +47,30 @@ class CalendarDayCatalogLinkTests(TestCase):
                 auction_house="Wright", event_at=calendar_wright.START,
                 sale_title="", sale_url=calendar_wright.INVALUABLE if number % 2 else "",
                 lot_url=f"https://www.invaluable.com/auction-lot/work-{number}-c-1234567890",
-                artist="Louise Nevelson", artist_watchlist_name="", random_lot=True,
+                artist={100: "Joan Miró", 101: ""}.get(number, "Louise Nevelson"),
+                artist_watchlist_name="Joan Miró", random_lot=number == 100,
             )
             expected[lot.pk] = lot
         response = self.client.get(reverse("auction_calendar"), {"month": "2026-12", "day": day})
         for scope in ("calendar_sales_data", "oliver_calendar_sales_data"):
             self.assertEqual([(sale["sale_url"], sale["lot_count"]) for sale in response.context[scope][day]],
-                             [(calendar_wright.URL, 208)])
+                             [(calendar_wright.URL, 1)])
         rows = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
-        self.assertCountEqual([row["id"] for row in rows], expected)
-        for row in rows:
+        self.assertEqual([row["lot_number"] for row in rows], ["100"])
+        combined = rows + self.random_cards(day)
+        self.assertCountEqual([row["id"] for row in combined], expected)
+        for row in combined:
             original = expected[row["id"]]
             self.assertEqual(row["wright_lot_url"], f"{calendar_wright.URL}/{original.lot_number}")
             self.assertEqual(row["url"], original.lot_url)
             self.assertTrue(row["oliver_house"])
             self.assertEqual((row["numbering_baseline"], row["sale_title"]), (100, calendar_wright.TITLE))
-        self.assertFalse(self.random_cards(day))
 
-    def test_wright_selection_cannot_leak_by_house_number_credit_or_catalog_alone(self):
+    def test_wright_links_require_the_verified_sale_and_number_pair(self):
         day = "2026-12-16"
         common = dict(auction_house="Wright", event_at=calendar_wright.START, sale_url=calendar_wright.INVALUABLE,
                       artist="Louise Nevelson", artist_watchlist_name="")
-        valid = watch_lot(**common, source_lot_id="208014230", lot_number="118")
+        valid = watch_lot(**(common | {"artist": "Joan Miró"}), source_lot_id="208014230", lot_number="118")
         watch_lot(**common, source_lot_id="208014231", lot_number="119", superseded_by=valid, active=False)
         others = [
             watch_lot(**(common | changes), source_lot_id=identity, lot_number=number)
@@ -85,6 +87,7 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertFalse(any(is_regular_catalog_lot(lot, tracked) for lot in others))
         rows = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
         self.assertEqual([row["id"] for row in rows], [valid.pk])
+        self.assertEqual(rows[0]["wright_lot_url"], f"{calendar_wright.URL}/118")
         random = self.random_cards(day)
         self.assertCountEqual([row["id"] for row in random], [lot.pk for lot in others])
         self.assertFalse(any("wright_lot_url" in row for row in random))

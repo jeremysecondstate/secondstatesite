@@ -3026,7 +3026,6 @@ def auction_calendar_random_lot_membership(request):
     # verifies the whole batch without changing audit flags or saved work.
     by_id = AuctionWatchLot.objects.only(
         "pk", "source", "source_lot_id", "event_at", "superseded_by", "artist", "artist_watchlist_name",
-        "auction_house", "sale_url", "lot_number",
     ).in_bulk(expected)
     receipts = []
     tracked = calendar_tracked_credit()
@@ -3218,9 +3217,7 @@ def _create_random_lots(prepared, zone):
     for source, identity, defaults, _name, artist_key in prepared:
         # A concurrent sync can insert the source identity after the audit's
         # latest census. The unique constraint and get_or_create preserve that row.
-        regular = is_regular_catalog_lot(
-            AuctionWatchLot(source=source, source_lot_id=identity, **defaults), tracked,
-        )
+        regular = tracked(defaults["artist"], defaults["artist_watchlist_name"])
         lot, created = AuctionWatchLot.objects.select_for_update().get_or_create(
             source=source, source_lot_id=identity,
             defaults={**defaults, "watchlist_artist_id": artist_ids.get(artist_key), "random_lot": not regular},

@@ -35,13 +35,13 @@ class RandomLotMembershipTests(TestCase):
         row = dict(source="Invaluable", source_lot_id="208014230", auction_house="Wright", lot_number="118",
                    artist="Louise Nevelson", calendar_day="2026-12-16", event_at="2026-12-16T17:00:00Z")
         result = self.post(self.sync, {"mode": self.create_mode, "lots": [row]}).json()["lots"][0]
-        self.assertTrue(result["created"] and result["regular_catalog"])
-        self.assertFalse(result["random_lot"])
+        self.assertTrue(result["created"] and result["random_lot"])
+        self.assertFalse(result["regular_catalog"])
         lot = AuctionWatchLot.objects.get(pk=result["id"])
-        self.assertFalse(lot.random_lot)
+        self.assertTrue(lot.random_lot)
         check = self.post(self.membership, {"lots": [row | {"id": lot.pk}], "verify_only": True}).json()
-        self.assertTrue(check["lots"][0]["regular_catalog"])
-        self.assertFalse(check["lots"][0]["random_lot"])
+        self.assertFalse(check["lots"][0]["regular_catalog"])
+        self.assertTrue(check["lots"][0]["random_lot"])
         self.post(self.sync, {"mode": self.create_mode, "lots": [row | {"artist": "Different credit"}]})
         lot.refresh_from_db()
         self.assertEqual(lot.artist, "Louise Nevelson")

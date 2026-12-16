@@ -12,7 +12,9 @@ Posted Invaluable sale results sync as separate `sold_price` and `sold_currency`
 
 ## Data flow
 
-The December 16, 2026 [Wright Editions & Works on Paper](https://www.wright20.com/auctions/2026/12/editions-works-on-paper) sale is an explicit exception to the artist roster. Both main Catalogs include all 208 surviving lots, numbered 100–307. Each card links directly to Wright and retains its [Invaluable listing](https://www.invaluable.com/catalog/ZSDKYGJLP1). The matching rule checks the provider, house, start time, catalog if supplied, and each verified provider ID and lot number pair. It applies only to this sale and leaves the artist list unchanged.
+Both main Calendars and Catalogs require a credit matching the [Calendar artist list](invaluable-bulk-artists.md). Oliver’s house restrictions also apply. All other surviving lots, including uncredited works, appear only in Random Lots on their Pacific sale day. A search result or a full catalog import cannot qualify a lot on its own.
+
+For the December 16, 2026 [Wright Editions & Works on Paper](https://www.wright20.com/auctions/2026/12/editions-works-on-paper) sale, cards in both areas link directly to Wright and retain their [Invaluable listings](https://www.invaluable.com/catalog/ZSDKYGJLP1). Link matching checks the provider, house, start time, catalog if supplied, and each verified provider ID and lot number pair.
 
 Doyle and Phillips whole-sale imports include artists without individual watchlist bookmarks. Phillips lots retain their published session dates; date-only Doyle catalog snapshots stay all-day entries and use `Lot N` when artwork titles are absent. Saved catalog images use the same validated image-upload path as Heritage. Re-imports retain source identities, snapshot observation times, saved research, and Email Tray state.
 
