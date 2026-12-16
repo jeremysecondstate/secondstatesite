@@ -12,6 +12,15 @@ from .tests_calendar import watch_lot
 
 
 class ArtistResearchRegistryTests(SimpleTestCase):
+    def test_corita_kent_credits_use_mary_corita_kents_print_history(self):
+        url = "https://www.artprice.com/artist/79659/mary-corita-kent/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
+        for credit in ("Mary Corita Kent", "Corita Kent", "Corita Kent (Sister Mary Corita)"):
+            with self.subTest(credit=credit):
+                self.assertEqual(artist_research_urls(credit, bookmarks_only=True)[0], url)
+        for credit in ("Rockwell Kent", "After Corita Kent", "Corita Kent & Andy Warhol"):
+            with self.subTest(credit=credit):
+                self.assertNotEqual(artist_research_urls(credit)[0], url)
+
     def test_takahashi_print_history_matches_the_credited_artist(self):
         url = "https://www.artprice.com/artist/83732/hiroaki-takahashi/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
         for credit in (
@@ -132,6 +141,25 @@ class ArtistResearchRegistryTests(SimpleTestCase):
 
 
 class CalendarBookmarkFallbackTests(TestCase):
+    def test_wright_corita_kent_card_keeps_the_source_credit_and_auction_links(self):
+        from . import calendar_wright
+
+        self.client.force_login(get_user_model().objects.create_user("kent-calendar", is_staff=True))
+        lot = watch_lot(
+            source_lot_id="208014337", auction_house="Wright", lot_number="225",
+            event_at=calendar_wright.START, sale_url=calendar_wright.INVALUABLE,
+            artist="Corita Kent (Sister Mary Corita)", artist_watchlist_name="", title="if i",
+        )
+        params = {"day": "2026-12-16"}
+        card, = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
+        self.assertEqual((card["id"], card["artist_source"]), (lot.pk, lot.artist))
+        self.assertTrue(card["oliver_house"])
+        self.assertEqual(card["wright_lot_url"], f"{calendar_wright.URL}/225")
+        self.assertEqual(card["lot_url"], lot.lot_url)
+        self.assertEqual(card["artist_artprice_url"], artist_research_urls("Mary Corita Kent")[0])
+        self.assertIn("idartist=79659", card["artprice_search_url"])
+        self.assertEqual(self.client.get(reverse("auction_calendar_random_lots"), params).json()["lots"], [])
+
     def test_moran_bamboo_wood_uses_hiroshi_yoshidas_print_history_in_both_scopes(self):
         self.client.force_login(get_user_model().objects.create_user("yoshida-calendar", is_staff=True))
         lot = watch_lot(

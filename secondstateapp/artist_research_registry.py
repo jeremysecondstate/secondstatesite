@@ -42,6 +42,8 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Rembrandt Harmensz. van Rijn", "Rembrandt van Rijn"),
         ("Clifton Carhu", "Clifton Karhu"),
         ("Carhu, Clifton", "Clifton Karhu"),
+        ("Corita Kent", "Mary Corita Kent"),
+        ("Corita Kent (Sister Mary Corita)", "Mary Corita Kent"),
         ("R. C. Gorman", "Rudolph Carl Gorman"),
         ("RC Gorman", "Rudolph Carl Gorman"),
         ("Gorman, R. C.", "Rudolph Carl Gorman"),
