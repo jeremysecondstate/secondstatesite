@@ -3604,6 +3604,19 @@ button.day-gallery-visual {
   column-gap: 6px;
 }
 
+.lot-copy-status {
+  flex-basis: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--calendar-muted);
+}
+
+.lot-copy-status a {
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 .day-gallery-actions :is(button, a) {
   display: inline-flex;
   align-items: center;

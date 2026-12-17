@@ -8,7 +8,7 @@ from functools import lru_cache
 from io import BytesIO
 import os
 from pathlib import Path
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlencode
 from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
 
@@ -24,7 +24,7 @@ from django.views.decorators.http import require_safe
 from PIL import Image as PILImage, ImageOps
 import requests
 
-from .calendar_images import is_saved_calendar_image_url
+from .calendar_images import MAX_PHOTO_BYTES, is_saved_calendar_image_url, read_auction_photo
 from .calendar_views import _calendar_image_url
 from .models import HouseProposalEntry
 
@@ -148,27 +148,16 @@ class ProposalPhotoError(ValueError):
 
 def _photo_bytes(url):
     """Read a hash-addressed image or a bounded HTTPS image on a known auction host."""
-    limit = 8 * 1024 * 1024
     if is_saved_calendar_image_url(url):
         directory = Path(settings.MEDIA_ROOT).resolve() / "calendar-lots"
         path = directory / url.rsplit("/", 1)[1]
-        if path.resolve() != path or path.stat().st_size > limit:
+        if path.resolve() != path or path.stat().st_size > MAX_PHOTO_BYTES:
             raise ProposalPhotoError("The saved photograph is unavailable.")
         return path.read_bytes()
-    parts = urlsplit(url)
-    if (not _calendar_image_url(url) or parts.scheme != "https" or parts.port not in (None, 443)
-            or parts.username is not None or parts.password is not None):
+    remote = _calendar_image_url(url)
+    if not remote:
         raise ProposalPhotoError("The photograph needs a saved image.")
-    with requests.get(url, timeout=(3, 6), allow_redirects=False, stream=True,
-                      headers={"Accept": "image/*"}) as response:
-        if response.status_code != 200:
-            raise ProposalPhotoError("The source photograph is unavailable.")
-        data = bytearray()
-        for block in response.iter_content(64 * 1024):
-            data.extend(block)
-            if len(data) > limit:
-                raise ProposalPhotoError("The source photograph is too large.")
-        return bytes(data)
+    return read_auction_photo(remote)
 
 
 def _photo(entry):

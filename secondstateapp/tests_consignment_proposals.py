@@ -80,7 +80,7 @@ class ConsignmentProposalTests(TestCase):
 
     def test_unsupported_or_missing_photo_cannot_create_a_partial_catalog(self):
         entry = self.add_work(image_url="https://elsewhere.example/photo.jpg")
-        with patch("requests.get") as get:
+        with patch("requests.Session.get") as get:
             self.assertContains(self.client.get(self.pdf, self.params), "saved object photograph", status_code=422)
             get.assert_not_called()
         entry.image_url = "/media/calendar-lots/" + "0" * 64 + ".jpg"

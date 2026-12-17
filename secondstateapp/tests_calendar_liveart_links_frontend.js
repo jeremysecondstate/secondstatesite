@@ -5,6 +5,7 @@ const path = require("node:path");
 const {test} = require("node:test");
 
 const template = fs.readFileSync(path.join(__dirname, "../templates/calendar/calendar.html"), "utf8");
+const visualSearch = fs.readFileSync(path.join(__dirname, "static/secondstateapp/calendar_visual_search.js"), "utf8");
 function productionBlock(startMarker, endMarker) {
   const start = template.indexOf(startMarker);
   const end = template.indexOf(endMarker, start + startMarker.length);
@@ -59,6 +60,7 @@ function renderer(lot) {
     researchLotCache: new Map(), appendArchiveGallery: () => new Element("figure"),
     appendArtpriceAnalysis() {}, activateArchiveStage() {},
   };
+  new Function("window", visualSearch)(context.window);
   return new Function(...Object.keys(context),
     `let researchIndex = 0; let researchRenderedKey = "";\n${source}\n`
     + "return {galleryCard, appendArtpriceEditor, research() { renderResearchWorkspace(); return researchLotCard; }};",
@@ -97,7 +99,22 @@ function assertVisualSearch(parent, artist) {
   assert.equal(links[0].target, "_blank");
   assert.equal(links[0].rel, "noopener noreferrer");
   assert.equal(links[0].attributes["aria-label"], `Open Artprice Visual Search for ${artist} in Prints/Multiples (opens in a new tab)`);
+  assert.equal(links[0].events.click, undefined, "an imageless lot keeps native link navigation");
 }
+
+test("Catalog and Research offer image copying only on the Visual Search link", () => {
+  assert.match(template, /<script src="[^"]*calendar_visual_search\.js/);
+  const source = lot({images: ["/media/calendar-lots/print.jpg"]});
+  const render = renderer(source);
+  for (const card of [render.galleryCard(source, 0), render.research()]) {
+    const [link] = withClass(card, "lot-artprice-visual-link");
+    assert.equal(typeof link.events.click, "function");
+    assert.match(link.attributes["aria-label"], /Copy.*image.*Artprice Visual Search/i);
+    assert.equal(link.href, visualUrl);
+    assert.equal(withClass(card, "lot-artist-liveart-link")[0].events.click, undefined);
+    assert.equal(withClass(card, "lot-artist-link")[0].events.click, undefined);
+  }
+});
 
 test("Archive Research dossier adds LiveArt beside the existing source links without changing lot state", () => {
   const source = lot({artist: "After Picasso, Pablo", attribution_label: "After", email_tray_selected: true});

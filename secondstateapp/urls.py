@@ -36,6 +36,8 @@ urlpatterns = [
         name="saved_artprice_image",
     ),
     path("calendar/day-lots/", calendar_views.auction_calendar_day_lots, name="auction_calendar_day_lots"),
+    path("calendar/lots/<int:lot_id>/clipboard-image/", calendar_views.auction_lot_clipboard_image,
+         name="auction_lot_clipboard_image"),
     path("calendar/random-lots/", calendar_views.auction_calendar_random_lots, name="auction_calendar_random_lots"),
     path("calendar/random-lots/membership/", calendar_views.auction_calendar_random_lot_membership,
          name="auction_calendar_random_lot_membership"),

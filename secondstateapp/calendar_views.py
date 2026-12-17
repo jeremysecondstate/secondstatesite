@@ -28,7 +28,7 @@ from django.core.validators import URLValidator
 from django.db import connection, transaction
 from django.db.models import Count, F, Max, Q
 from django.db.models.functions import TruncDate
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -82,8 +82,10 @@ from .calendar_market_review import (
 from .calendar_published_catalogs import published_catalog
 from .calendar_sales import calendar_event_at, combined_catalog_starts, verified_sale, verified_timed_catalog
 from .calendar_images import (
+    clipboard_png,
     is_saved_calendar_image_url,
     prepare_saved_calendar_image,
+    read_auction_photo,
     store_saved_calendar_image,
 )
 from .currency import convert_to_usd
@@ -433,6 +435,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "sale_url": sale_url,
         "images": [image_url] if image_url else [],
         "image_urls": [image_url] if image_url else [],
+        **({"clipboard_image_url": action_url("auction_lot_clipboard_image") + "?v=" + _photo_version(image_url)}
+           if image_url and not is_saved_calendar_image_url(image_url) else {}),
         "currency": lot.currency,
         "estimate_low": _decimal_json(lot.estimate_low),
         "estimate_high": _decimal_json(lot.estimate_high),
@@ -686,6 +690,30 @@ def _calendar_lot_image(lot):
     ):
         return candidate
     return ""
+
+
+def _photo_version(url: str) -> str:
+    return hashlib.sha256(url.encode()).hexdigest()[:16]
+
+
+@never_cache
+@staff_member_required
+@require_http_methods(["GET"])
+def auction_lot_clipboard_image(request, lot_id: int):
+    """Supply a PNG when the displayed auction photo blocks browser pixel access."""
+    lot = get_object_or_404(
+        AuctionWatchLot.objects.only("image_url", "auction_house", "source", "source_lot_id", "lot_number"),
+        pk=lot_id,
+    )
+    # Use only the stored card source. A sync may have changed it since the card was rendered.
+    url = _calendar_lot_image(lot)
+    if not url or is_saved_calendar_image_url(url) or request.GET.get("v") != _photo_version(url):
+        return HttpResponse(status=404)
+    try:
+        content = clipboard_png(read_auction_photo(url))
+    except (ValueError, OSError):
+        return HttpResponse(status=502)
+    return HttpResponse(content, content_type="image/png")
 
 
 def _random_lots_by_day(zone, catalog_artist_filter):

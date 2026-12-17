@@ -1,4 +1,4 @@
-"""Validate and store the artwork images supplied with authenticated calendar syncs."""
+"""Read, validate, and store calendar lot photographs."""
 
 from __future__ import annotations
 
@@ -10,12 +10,15 @@ import os
 from pathlib import Path
 import re
 import tempfile
+from urllib.parse import urlsplit
 import warnings
 
 from django.conf import settings
 from PIL import Image, ImageOps, UnidentifiedImageError
+import requests
 
 
+MAX_PHOTO_BYTES = 8 * 1024 * 1024
 MAX_SAVED_IMAGE_BYTES = 512 * 1024
 MAX_SAVED_IMAGE_PIXELS = 4_000_000
 MAX_SAVED_IMAGE_EDGE = 1600
@@ -25,6 +28,42 @@ SAVED_IMAGE_URL_PATTERN = re.compile(r"/media/calendar-lots/[0-9a-f]{64}\.jpg\Z"
 
 def is_saved_calendar_image_url(value) -> bool:
     return isinstance(value, str) and SAVED_IMAGE_URL_PATTERN.fullmatch(value) is not None
+
+
+def read_auction_photo(url: str) -> bytes:
+    """Download one photograph after the calendar has vetted its host and path."""
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not re.fullmatch(r"[a-zA-Z0-9.-]+(?::443)?", parts.netloc):
+        raise ValueError("Unsupported photograph address.")
+    headers = {"Accept": "image/*", "User-Agent": "SecondState/1.0 (Calendar lot photo, +https://secondstate.art/)"}
+    with requests.Session() as session:
+        session.trust_env = False  # Never forward .netrc credentials to a photo host.
+        with session.get(url, timeout=(3, 6), allow_redirects=False, stream=True, headers=headers) as response:
+            if response.status_code != 200:
+                raise ValueError("The source photograph is unavailable.")
+            data = bytearray()
+            for block in response.iter_content(64 * 1024):
+                if len(data) + len(block) > MAX_PHOTO_BYTES:
+                    raise ValueError("The source photograph is too large.")
+                data.extend(block)
+            return bytes(data)
+
+
+def clipboard_png(content: bytes) -> bytes:
+    """Expose only decoded still-image pixels, never a provider's raw response."""
+    try:
+        with Image.open(BytesIO(content), formats=("JPEG", "PNG", "WEBP")) as source:
+            if (source.width * source.height > 20_000_000 or min(source.size) < 9
+                    or getattr(source, "is_animated", False)):
+                raise ValueError("Unsupported photograph.")
+            source.thumbnail((MAX_SAVED_IMAGE_EDGE, MAX_SAVED_IMAGE_EDGE), Image.Resampling.LANCZOS)
+            image = ImageOps.exif_transpose(source).convert("RGBA")
+            image.info.clear()
+            output = BytesIO()
+            image.save(output, format="PNG", compress_level=2)
+            return output.getvalue()
+    except (Image.DecompressionBombError, SyntaxError) as exc:
+        raise ValueError("Invalid photograph.") from exc
 
 
 def prepare_saved_calendar_image(value) -> bytes:

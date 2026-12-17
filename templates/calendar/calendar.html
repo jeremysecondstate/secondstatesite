@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=visual-search-20261216">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=visual-copy-20261216">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
@@ -512,6 +512,7 @@
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=catalog-order-20261215"></script>
 <script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=random-lots-artist-search-20261128"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
+<script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261216"></script>
 <script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/liveart_manual_entry.js' %}?v=archive-fx-modes-20261028"></script>
 <script src="{% static 'secondstateapp/research_queue.js' %}?v=queue-20261118"></script>
@@ -930,6 +931,7 @@
       link.title = description;
       link.setAttribute("aria-label", `${description} (opens in a new tab)`);
       parent.appendChild(link);
+      return link;
     };
     if (lot.artist_liveart_url) {
       add(lot.artist_liveart_url, "lot-artist-liveart-link", "LiveArt ↗", `Open ${lot.artist || "artist"} on LiveArt`);
@@ -942,7 +944,8 @@
       if (!url || seen.has(url)) continue;
       seen.add(url);
       const label = searches?.length ? `Visual Search · ${artist} ↗` : "Visual Search ↗";
-      add(url, "lot-artprice-visual-link", label, `Open Artprice Visual Search for ${artist} in Prints/Multiples`);
+      const link = add(url, "lot-artprice-visual-link", label, `Open Artprice Visual Search for ${artist} in Prints/Multiples`);
+      window.CalendarVisualSearch?.attach(link, lot);
     }
   };
 

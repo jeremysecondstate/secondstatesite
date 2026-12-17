@@ -6,14 +6,19 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from unittest.mock import patch
+from unittest.mock import ANY, patch
+from urllib.parse import urlsplit
 
+from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 from PIL import Image
+import requests
 
 from .calendar_images import MAX_SAVED_IMAGE_BYTES, prepare_saved_calendar_image
-from .calendar_views import _calendar_image_url
+from .calendar_views import _calendar_image_url, _lot_json, _photo_version
 from .models import AuctionEmailBatch, AuctionEmailBatchItem, AuctionWatchArtist, AuctionWatchLot
+from .tests_calendar import CALENDAR_ZONE, watch_lot
 
 
 def encoded_image(*, image_format="JPEG", size=(40, 60), color="gold", exif=None):
@@ -90,6 +95,89 @@ class SavedCalendarImageValidationTests(SimpleTestCase):
         ):
             with self.subTest(url=url):
                 self.assertEqual(_calendar_image_url(url), "")
+
+
+class CalendarClipboardImageTests(TestCase):
+    def setUp(self):
+        session = self.enterContext(patch("secondstateapp.calendar_images.requests.Session"))
+        self.session = session.return_value.__enter__.return_value
+        self.get = self.session.get
+        self.remote = self.get.return_value.__enter__.return_value
+        self.remote.status_code = 200
+        self.client.force_login(get_user_model().objects.create_user("clipboard-staff", is_staff=True))
+        self.lot = watch_lot(auction_house="Michaan's Auctions", lot_number="4043",
+                             image_url="https://cdn.drouot.com/d/lot/ftall/3176/189395/example")
+        self.lot.refresh_from_db()
+        self.path = reverse("auction_lot_clipboard_image", args=[self.lot.pk])
+        self.url = _lot_json(self.lot, CALENDAR_ZONE)["clipboard_image_url"]
+
+    def test_only_fetches_recorded_photo_on_request_and_returns_clean_oriented_png(self):
+        self.assertEqual(urlsplit(self.url).path, self.path)
+        self.get.assert_not_called()
+        exif = Image.Exif()
+        exif[274] = 6
+        exif[270] = "Private source metadata"
+        self.remote.iter_content.return_value = [base64.b64decode(encoded_image(exif=exif))]
+        response = self.client.get(self.url + "&url=https://www.artprice.com/other.jpg")
+        self.assertEqual(response.status_code, 200)
+        self.get.assert_called_once_with(self.lot.image_url, allow_redirects=False, stream=True,
+                                         headers=ANY, timeout=(3, 6))
+        self.assertFalse(self.session.trust_env)
+        self.assertIn("SecondState", self.get.call_args.kwargs["headers"]["User-Agent"])
+        self.assertIn("no-store", response["Cache-Control"])
+        self.assertEqual(response["Content-Type"], "image/png")
+        with Image.open(BytesIO(response.content)) as image:
+            self.assertEqual(image.format, "PNG")
+            self.assertEqual(image.size, (60, 40))
+            self.assertFalse(image.getexif())
+            self.assertGreater(image.getpixel((5, 5))[0], 240)
+
+    def test_only_staff_get_of_current_photo_can_contact_the_provider(self):
+        self.assertEqual(self.client.post(self.url).status_code, 405)
+        self.assertEqual(self.client.get(self.path).status_code, 404)
+        self.lot.image_url = "https://image.invaluable.com/housePhotos/Example/other.jpg"
+        self.lot.save()
+        self.assertEqual(self.client.get(self.url).status_code, 404)
+        current = _lot_json(self.lot, CALENDAR_ZONE)["clipboard_image_url"]
+        self.client.force_login(get_user_model().objects.create_user("visitor"))
+        self.assertEqual(self.client.get(current).status_code, 302)
+        self.client.logout()
+        self.assertEqual(self.client.get(current).status_code, 302)
+        self.get.assert_not_called()
+
+    def test_no_download_of_missing_local_or_unapproved_images(self):
+        for url in ("", "/media/calendar-lots/" + "a" * 64 + ".jpg", "https://www.artprice.com/lot.jpg",
+                    "https://image.invaluable.com.evil.test/image.jpg", "https://localhost/image.jpg"):
+            with self.subTest(url=url):
+                self.lot.image_url = url
+                self.lot.save()
+                self.assertNotIn("clipboard_image_url", _lot_json(self.lot, CALENDAR_ZONE))
+                self.assertEqual(self.client.get(self.path, {"v": _photo_version(url)}).status_code, 404)
+        self.get.assert_not_called()
+
+    def test_rejects_redirects_timeouts_invalid_images_and_excess_bytes(self):
+        self.remote.status_code = 302
+        self.assertEqual(self.client.get(self.url).status_code, 502)
+        self.remote.iter_content.assert_not_called()
+        self.remote.status_code = 200
+        for content in (b"<svg/>", base64.b64decode(encoded_image(size=(1, 1)))):
+            self.remote.iter_content.return_value = [content]
+            self.assertEqual(self.client.get(self.url).status_code, 502)
+        with patch("secondstateapp.calendar_images.MAX_PHOTO_BYTES", 10):
+            self.remote.iter_content.return_value = [b"123456", b"78901"]
+            self.assertEqual(self.client.get(self.url).status_code, 502)
+        self.get.side_effect = requests.Timeout("private upstream details")
+        self.assertNotContains(self.client.get(self.url), "private upstream details", status_code=502)
+
+    def test_random_lots_supports_the_verified_kiefer_manifest_fallback(self):
+        watch_lot(source="Drouot", source_lot_id="35868096", auction_house="Kiefer", lot_number="2917",
+                  image_url="", artist="Off-list artist", artist_watchlist_name="")
+        row, = self.client.get(reverse("auction_calendar_random_lots")).json()["lots"]
+        self.remote.iter_content.return_value = [base64.b64decode(encoded_image(size=(1800, 900)))]
+        response = self.client.get(row["clipboard_image_url"])
+        self.assertEqual(self.get.call_args.args[0], "https://www.kiefer.de/Abbildungen/146/146-2917-01.jpg")
+        with Image.open(BytesIO(response.content)) as image:
+            self.assertEqual(image.size, (1600, 800))
 
 
 @override_settings(CALENDAR_TIME_ZONE="America/New_York")
