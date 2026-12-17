@@ -1,11 +1,11 @@
 # Calendar artists
 
-The main Calendar and Catalog include **121 artists**. The first five columns follow BULK-1A through BULK-3A in the [Invaluable bookmarks](artist-links.html). The last column lists additional Calendar artists. BULK-3B is a separate discovery search with overlapping artists. Each lot still needs a credit matching this table.
+The main Calendar and Catalog include **122 artists**. The first five columns follow BULK-1A through BULK-3A in the [Invaluable bookmarks](artist-links.html). The last column lists additional Calendar artists. BULK-3B is a separate discovery search with overlapping artists. Each lot still needs a credit matching this table.
 
-|    # | BULK-1A (25)               | BULK-1B (23)              | BULK-2A (33)                | BULK-2B (38)             | BULK-3A (1)            | Calendar additions (1) |
+|    # | BULK-1A (25)               | BULK-1B (23)              | BULK-2A (33)                | BULK-2B (38)             | BULK-3A (2)            | Calendar additions (1) |
 | ---: | -------------------------- | ------------------------- | --------------------------- | ------------------------ | ---------------------- | ---------------------- |
 |    1 | George Rodrigue            | Josef Albers              | Elizabeth Catlett           | Jim Dine                 | Taro Okamoto           | Hiroshi Yoshida        |
-|    2 | Joan Miró                  | Pierre Alechinsky         | Willem De Kooning           | Karel Appel              |                        |                        |
+|    2 | Joan Miró                  | Pierre Alechinsky         | Willem De Kooning           | Karel Appel              | Alice Neel             |                        |
 |    3 | Francisco de Goya          | Arman                     | Max Ernst                   | Wayne Thiebaud           |                        |                        |
 |    4 | Banksy                     | Romare Howard Bearden     | Richard Estes               | Richard Diebenkorn       |                        |                        |
 |    5 | Andy Warhol                | Fernando Botero           | Pedro Friedeberg            | Gustave Baumann          |                        |                        |
