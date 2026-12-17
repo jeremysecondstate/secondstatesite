@@ -29,6 +29,7 @@ urlpatterns = [
     path("account/", views.account_profile, name="account_profile"),
     path("u/<str:username>/", views.public_profile, name="public_profile"),
     path("capital-dashboard/", capital_dashboard_views.capital_dashboard, name="capital_dashboard"),
+    path("capital-dashboard/sync/", capital_dashboard_views.capital_sync, name="capital_sync"),
     path("calendar/", calendar_views.auction_calendar, name="auction_calendar"),
     re_path(
         r"^calendar/artprice-images/(?P<digest>[0-9a-f]{64})\.jpg\Z",

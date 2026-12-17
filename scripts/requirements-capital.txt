@@ -1,0 +1,11 @@
+# Optional local indexing dependencies, in addition to the site requirements.
+pypdf>=6,<8
+pypdfium2>=5,<6
+pillow-heif>=1,<2
+winrt-Windows.Media.Ocr; sys_platform == "win32"
+winrt-Windows.Graphics.Imaging; sys_platform == "win32"
+winrt-Windows.Storage.Streams; sys_platform == "win32"
+winrt-Windows.Foundation.Collections; sys_platform == "win32"
+winrt-Windows.Foundation; sys_platform == "win32"
+winrt-Windows.Globalization; sys_platform == "win32"
+winrt-Windows.Graphics; sys_platform == "win32"

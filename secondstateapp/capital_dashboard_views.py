@@ -1,12 +1,64 @@
+import hashlib
+
 from django.contrib.admin.views.decorators import staff_member_required
+from django.core.exceptions import RequestDataTooBig
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
+from django.views.decorators.cache import never_cache
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_POST, require_safe
 
 from .capital_dashboard import save_uploaded_workbook, saved_workbook_info
 from .capital_dashboard_supreme import build_dashboard
+from . import capital_snapshot
 
 
+@never_cache
 @staff_member_required
 def capital_dashboard(request):
+    if capital_snapshot.location().is_file():
+        return _books(request)
+    return _legacy(request)
+
+
+@require_safe
+def _books(request):
+    data = capital_snapshot.read()
+    response = render(request, "capital/books.html", {"books": data})
+    response["Referrer-Policy"] = "no-referrer"
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    response["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+        "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    )
+    return response
+
+
+@never_cache
+@csrf_exempt  # No cookie-based authority. Each body requires an independent signature.
+@require_POST
+def capital_sync(request):
+    if request.content_type != "application/json":
+        return HttpResponse(status=415)
+    signature = request.headers.get("X-Capital-Signature", "")
+    if len(signature) != 128:
+        return HttpResponse(status=403)
+    try:
+        body = request.body
+        capital_snapshot.accept(body, signature)
+    except (RequestDataTooBig, OverflowError):
+        return HttpResponse(status=413)
+    except PermissionError:
+        return HttpResponse(status=403)
+    except FileExistsError:
+        return HttpResponse(status=409)
+    except (ValueError, KeyError, TypeError):
+        return HttpResponse(status=400)
+    return JsonResponse({"sha256": hashlib.sha256(body).hexdigest()})
+
+
+def _legacy(request):
+    # Keep the saved workbook accessible during rollout and on unsynced installations.
     dashboard = None
     error = None
     saved_message = None

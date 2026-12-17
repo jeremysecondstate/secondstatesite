@@ -2,6 +2,7 @@ asgiref
 beautifulsoup4
 certifi
 charset-normalizer
+cryptography>=41
 dj-config-url
 dj-database-url
 Django

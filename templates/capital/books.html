@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+{% block vendor_css %}{% endblock %}
+{% block title %}Capital Dashboard · SecondState{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'secondstateapp/capital.css' %}">{% endblock %}
+{% block main_class %}books{% endblock %}
+{% block content %}
+  <header class="mast">
+    <div>
+      <div class="context"><span class="pulse"></span> Staff only <span class="rule"></span> <span id="asof"></span></div>
+      <h1>Capital Dashboard</h1>
+    </div>
+    <nav class="switch" aria-label="Accounting view">
+      <a href="#internal" data-book="internal"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 5a3.5 3.5 0 0 1 0 6.5M18 14a6 6 0 0 1 4 6"/></svg>Internal</a>
+      <a href="#ledger" data-book="ledger"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V5a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0 0 4h14M18 17v4M8 7h7M8 11h5"/></svg>General ledger</a>
+    </nav>
+  </header>
+  <nav id="sections" aria-label="Dashboard sections"></nav>
+  <div id="view" tabindex="-1"></div>
+  <noscript>Enable JavaScript to browse the books.</noscript>
+  <footer id="provenance"></footer>
+  <dialog id="inspect" aria-labelledby="detail-title">
+    <header><span class="eyebrow" id="detail-label"></span><button type="button" aria-label="Close details" class="close">×</button></header>
+    <div id="detail"></div>
+  </dialog>
+  {{ books|json_script:"book-data" }}
+{% endblock %}
+{% block extra_js %}<script src="{% static 'secondstateapp/capital.js' %}" defer></script>{% endblock %}
