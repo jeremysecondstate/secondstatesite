@@ -2811,6 +2811,20 @@ class CalendarSyncApiTests(TestCase):
         )
 
     @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
+    def test_invaluable_directory_refresh_keeps_clars_cover_until_a_photo_arrives(self):
+        cover = "https://images-cdn.auctionmobility.com/is3/auctionmobility-static/IpWA-1-OJD2F/1-DQOFIZ/9087_1.jpg"
+        folder = "https://image.invaluable.com/housePhotos/"
+        listing = {"auction_house": "Clars Auctions", "lot_number": "9087"}
+        for incoming, expected in (
+            (folder, ""), (cover, cover), (folder, cover), ("", cover),
+            (folder + "clars/new.jpg", folder + "clars/new.jpg"),
+            (folder, folder + "clars/new.jpg"),
+        ):
+            with self.subTest(incoming=incoming):
+                self.assertEqual(self._sync(self._payload(**listing, image_url=incoming)).status_code, 200)
+                self.assertEqual(AuctionWatchLot.objects.get().image_url, expected)
+
+    @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
     def test_partial_invaluable_sync_preserves_photo_only_for_the_same_listing(self):
         original = self._payload()
         self.assertEqual(self._sync(original).status_code, 200)

@@ -82,6 +82,18 @@ class SavedCalendarImageValidationTests(SimpleTestCase):
         self.assertEqual(_calendar_image_url("https://other.blob.core.windows.net/123.jpg"), "")
         self.assertEqual(_calendar_image_url("https://dist.phillips.com.evil.test/123.jpg"), "")
 
+    def test_clars_cover_requires_its_exact_cdn_account_and_lot_path(self):
+        photo = "https://images-cdn.auctionmobility.com/is3/auctionmobility-static/Q7Bf-1-OJD2F/1-DQOFIX/9086_1.jpg"
+        self.assertEqual(_calendar_image_url(photo), photo)
+        for bad in (
+            photo.replace("OJD2F", "OTHER"), photo.replace("https:", "http:"),
+            photo.replace(".com/", ".com.example/"), photo.replace("1-DQOFIX", ".."),
+            photo.replace("9086_1.jpg", ""), photo + "?other=1",
+            "https://image.invaluable.com/housePhotos/",
+        ):
+            with self.subTest(bad=bad):
+                self.assertEqual(_calendar_image_url(bad), "")
+
     def test_forum_images_require_the_exact_public_bucket_and_lot_path(self):
         base = "https://am-s3-bucket-assets.s3.eu-west-2.amazonaws.com"
         valid = base + "/forum/prod/lot_images/large/123/456.webp"

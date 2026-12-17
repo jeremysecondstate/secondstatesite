@@ -33,6 +33,14 @@ def card(number="116", *, artist="Alexander Calder", day="2026-10-22T15:00:00-04
 
 
 class SavedInvaluablePagesTests(TestCase):
+    def test_catalog_photo_path_must_include_a_file(self):
+        base = "https://image.invaluable.com/housePhotos/"
+        for path in ("/", "housePhotos/", "/housePhotos/", base, base + "?size=large"):
+            with self.subTest(path=path):
+                self.assertEqual(InvaluableAdapter._catalog_image_url({"photoPath": path}), "")
+        self.assertEqual(InvaluableAdapter._catalog_image_url({"photoPath": "/housePhotos/clars/a.jpg"}),
+                         base + "clars/a.jpg")
+
     def setUp(self):
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)

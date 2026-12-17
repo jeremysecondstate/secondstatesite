@@ -123,6 +123,11 @@ LIVEART_ARTIST_YEAR_MARKER = re.compile(
 )
 # Heritage serves lot photographs separately from its bookmarked auction pages.
 CALENDAR_IMAGE_DOMAINS = (*DEFAULT_ALLOWED_DOMAINS, "heritagestatic.com", "goauctiondoyle.blob.core.windows.net")
+# Clars' own catalog stores lot covers under its Auction Mobility account.
+CLARS_COVER = re.compile(
+    r"https://images-cdn\.auctionmobility\.com/is3/auctionmobility-static/"
+    r"[A-Za-z0-9]+-1-OJD2F/1-[A-Z0-9]+/[0-9]+_1\.jpg"
+)
 # The grid can paint without waiting for hundreds of detailed sidebar records.
 CALENDAR_INLINE_SIDEBAR_LIMIT = 100
 
@@ -3175,6 +3180,10 @@ def _calendar_image_url(value) -> str:
     host = (parsed.hostname or "").casefold()
     if parsed.scheme != "https":
         return ""
+    if host == "image.invaluable.com" and parsed.path.strip("/").casefold() == "housephotos":
+        return ""
+    if CLARS_COVER.fullmatch(candidate):
+        return candidate
     if host == "am-s3-bucket-assets.s3.eu-west-2.amazonaws.com":
         path = unquote(parsed.path)
         if (path.startswith("/forum/prod/lot_images/")
@@ -3472,7 +3481,8 @@ def sync_auction_calendar(request):
                     defaults.pop("image_url", None)
                 elif (
                     source == "Invaluable" and not defaults["image_url"]
-                    and existing_lot.image_url.startswith("https://image.invaluable.com/housePhotos/")
+                    and (existing_lot.image_url.startswith("https://image.invaluable.com/housePhotos/")
+                         or CLARS_COVER.fullmatch(existing_lot.image_url))
                     and existing_lot.lot_url and existing_lot.lot_url == defaults["lot_url"]
                     and existing_lot.lot_number == defaults["lot_number"]
                     and existing_lot.auction_house == defaults["auction_house"]

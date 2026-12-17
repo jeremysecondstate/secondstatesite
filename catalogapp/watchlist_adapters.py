@@ -718,6 +718,9 @@ class InvaluableAdapter(BookmarkSourceAdapter):
         if not photo_path:
             return ""
         parsed = urlsplit(photo_path)
+        # Some catalog entries supply the CDN directory with no image filename.
+        if not parsed.path.strip("/") or parsed.path.strip("/").casefold() == "housephotos":
+            return ""
         if parsed.scheme in {"http", "https"} and parsed.netloc:
             return photo_path
         if photo_path.startswith("//"):
