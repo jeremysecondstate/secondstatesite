@@ -43,6 +43,8 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Clifton Carhu", "Clifton Karhu"),
         ("Carhu, Clifton", "Clifton Karhu"),
         ("Corita Kent", "Mary Corita Kent"),
+        ("Salvatore Dali", "Salvador Dalí"),
+        ("Fernand Le'ger", "Fernand Léger"),
         ("Corita Kent (Sister Mary Corita)", "Mary Corita Kent"),
         ("R. C. Gorman", "Rudolph Carl Gorman"),
         ("RC Gorman", "Rudolph Carl Gorman"),

@@ -141,6 +141,29 @@ class ArtistResearchRegistryTests(SimpleTestCase):
 
 
 class CalendarBookmarkFallbackTests(TestCase):
+    def test_full_credit_variants_keep_source_names_and_use_the_roster_artists_print_links(self):
+        self.client.force_login(get_user_model().objects.create_user("credit-calendar", is_staff=True))
+        expected = {}
+        for source, credit, artist_id in (
+            ("Drouot", "Salvatore Dali", "6866"),
+            ("Tiroche Auction House", "Fernand Le'ger", "16980"),
+        ):
+            lot = watch_lot(source=source, artist=credit, artist_watchlist_name="", random_lot=True)
+            expected[lot.pk] = (credit, artist_id)
+        params = {"day": "2026-07-25"}
+        cards = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
+        self.assertCountEqual([card["id"] for card in cards], expected.keys())
+        for card in cards:
+            credit, artist_id = expected[card["id"]]
+            self.assertEqual(card["artist_source"], credit)
+            self.assertIn(f"/artist/{artist_id}/", card["artist_artprice_url"])
+            self.assertEqual(
+                card["artist_artprice_visual_url"],
+                f"https://www.artprice.com/visual-search/search?filter_idartists={artist_id}&filter_idcategories=2",
+            )
+            self.assertEqual(card["artprice_url"], "")
+        self.assertEqual(self.client.get(reverse("auction_calendar_random_lots"), params).json()["lots"], [])
+
     def test_wright_corita_kent_card_keeps_the_source_credit_and_auction_links(self):
         from . import calendar_wright
 

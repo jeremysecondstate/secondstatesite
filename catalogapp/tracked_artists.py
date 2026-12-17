@@ -19,6 +19,12 @@ _ALIASES = {
     # Michaan's lot 4071 names the Estate of Roy Lichtenstein in the description.
     # https://auction.michaans.com/online-auctions/michaans/roy-lichenstein-mirror-screenprint-9627826
     "Roy Lichtenstein": ("Roy Lichenstein",),
+    # Cuxhaven 378 lot 5030 gives 1904–1989 and the 1958 Place des Vosges print (M&L 63).
+    # https://www.artcurial.com/en/sales/IT6271/lots/71-a
+    "Salvador Dalí": ("Salvatore Dali",),
+    # Tiroche 369 lot 525, Composition with Dominoes, 1947 (Saphire E20).
+    # https://www.tiroche.co.il/auction/369-israeli-international-art-en/lot-525-fernand-leger
+    "Fernand Léger": ("Fernand Le'ger",),
     # Clars lot 9082, Anais, 1890–1978. https://www.nationalgalleries.org/art-and-artists/102739
     "Gerald Leslie Brockhurst": ("Gerald Brockhurst",),
     "Will Barnet": ("Will R. Barnet", "Will Barnett"),
