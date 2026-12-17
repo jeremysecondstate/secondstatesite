@@ -164,6 +164,11 @@ class CalendarRandomLotsTests(TestCase):
         panel = dom.find(id=trigger["aria-controls"])
         self.assertEqual(panel["data-url"], self.url)
         self.assertTrue(panel.has_attr("hidden"))
+        toggle = panel.select_one("button#random-lots-hide-attributed")
+        self.assertEqual(toggle.get_text(strip=True), "Hide After & Attributed")
+        self.assertEqual(toggle["aria-pressed"], "false")
+        self.assertIn("random-lots-grid", toggle["aria-controls"].split())
+        self.assertEqual(toggle["aria-describedby"], "random-lots-status")
         self.assertEqual(response.context["random_lots_count"], 0)
         cells = dom.select(".calendar-grid .calendar-day")
         self.assertGreaterEqual(len(cells), 28)
@@ -247,6 +252,70 @@ class CalendarRandomLotsTests(TestCase):
         next_day = self.client.get(self.url, {"day": "2026-07-26", "facets": "1"}).json()
         self.assertEqual(next_day["day_total"], 1)
         self.assertEqual(next_day["facets"]["artists"], [{"key": "other artist", "label": "Other artist", "count": 1}])
+
+    def test_hide_attributed_uses_card_credits_and_keeps_hidden_selections_available(self):
+        params = {"day": "2026-07-25", "facets": "1"}
+        after = watch_lot(source_lot_id="after", artist="After Tracey Emin", artist_watchlist_name="",
+                          auction_house="Zephyr")
+        titled = watch_lot(source_lot_id="titled", artist="Tracey Emin", artist_watchlist_name="",
+                           title="Attributed to Tracey Emin: Portrait")
+        survivor = watch_lot(source_lot_id="survivor", artist="Tracey Emin", artist_watchlist_name="")
+        watch_lot(source_lot_id="copy", artist="D’après Tracey Emin", artist_watchlist_name="",
+                  superseded_by=survivor, active=False, event_at=datetime(2026, 7, 24, 17, tzinfo=timezone.utc))
+        direct = watch_lot(source_lot_id="direct", artist="Tracey Emin", artist_watchlist_name="",
+                           title="After the Party")
+        unknown = watch_lot(source_lot_id="unknown", artist="", artist_watchlist_name="")
+        watch_lot(source_lot_id="regular", artist="After Joan Miró")
+
+        # The main Catalog's own setting must not activate the Random Lots filter.
+        full = self.client.get(self.url, {**params, "hide_attributed": "1"}).json()
+        self.assertEqual((full["day_total"], full["total"], full["attribution_hidden"]), (5, 5, 0))
+        self.assertEqual({row["id"]: row["attribution_label"] for row in full["lots"]}, {
+            after.pk: "After", titled.pk: "Attributed to", survivor.pk: "After", direct.pk: "", unknown.pk: "",
+        })
+
+        filtered = {**params, "collection_hide_attributed": "1"}
+        data = self.client.get(self.url, filtered).json()
+        self.assertEqual((data["day_total"], data["total"], data["attribution_hidden"]), (5, 2, 3))
+        self.assertEqual({row["id"] for row in data["lots"]}, {direct.pk, unknown.pk})
+        self.assertEqual(data["facets"]["houses"], [{"key": "bonhams", "label": "Bonhams", "count": 2}])
+        self.assertEqual({r["key"]: r["count"] for r in data["facets"]["artists"]},
+                         {"emin, tracey": 1, "unknown artist": 1})
+        empty = self.client.get(self.url, {
+            **filtered, "collection_artist": "after emin, tracey", "collection_house": "zephyr",
+        }).json()
+        self.assertEqual((empty["day_total"], empty["total"], empty["attribution_hidden"], empty["lots"]),
+                         (5, 0, 3, []))
+        self.assertEqual(empty["facets"]["houses"], [{"key": "zephyr", "label": "Zephyr", "count": 0}])
+        self.assertEqual(empty["facets"]["artists"],
+                         [{"key": "after emin, tracey", "label": "After Emin, Tracey", "count": 0}])
+
+    def test_hide_attributed_precedes_sort_pagination_and_usd_prices_without_per_lot_queries(self):
+        visible = []
+        for number in range(1, 52):
+            lot = watch_lot(
+                source_lot_id=f"attribution-{number}", lot_number=str(number), estimate_low=number,
+                artist="Tracey Emin" if number % 2 else "Attributed to Tracey Emin",
+                artist_watchlist_name="Tracey Emin",
+            )
+            if number % 2:
+                visible.append(lot.pk)
+        params = {"day": "2026-07-25", "sort": "estimate-desc", "facets": "1"}
+        with CaptureQueriesContext(connection) as queries:
+            self.client.get(self.url, params)
+        params["collection_hide_attributed"] = "1"
+        # One additional query reads retained credits for the entire day.
+        with self.assertNumQueries(len(queries) + 1):
+            first = self.client.get(self.url, params).json()
+        self.assertEqual((first["day_total"], first["attribution_hidden"]), (51, 25))
+        second = self.client.get(self.url, {**params, "page": 2}).json()
+        visible.reverse()
+        for page, cards, ids in ((1, first, visible[:24]), (2, second, visible[24:])):
+            prices = self.client.get(self.url, {**params, "page": page, "prices": "usd"}).json()
+            for payload in (cards, prices):
+                self.assertEqual((payload["total"], payload["pages"], payload["page"]), (26, 2, page))
+                self.assertEqual([row["id"] for row in payload["lots"]], ids)
+        self.assertEqual(self.client.get(self.url, {**params, "page": 3}).status_code, 404)
 
     def test_facets_keep_disjoint_selections_and_count_the_uncredited_survivor_once(self):
         today = {"day": "2026-07-25", "facets": "1"}

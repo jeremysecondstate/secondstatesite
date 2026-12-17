@@ -271,7 +271,8 @@ test("Random Lots cards use the saved owner's dossier, Email Tray and retained b
     email_tray_update_url: "/email/21", retained_saved_work: [lot(22, {saved_bid_board: board("25")})]});
   const p = page(regular);
   useResearchNavigation(p);
-  p.window.location.search = "?collection=random&collection_page=3&collection_sort=artist&collection_house=phillips&artists=all";
+  p.window.location.search = "?collection=random&collection_page=3&collection_sort=artist&collection_house=phillips&artists=all"
+    + "&hide_attributed=1&collection_hide_attributed=0";
   Object.assign(p, {saved, URLSearchParams, syncLotInstances() {}, artpriceEditorInstances: new Map(), updateEmailTrayCount() {}});
   p.run(block("  const refreshGalleryLot =", "  const appendLotBrowserMedia =")
     + block("  const updateGalleryEmailButton =", "  const galleryPrice ="));
@@ -288,6 +289,8 @@ test("Random Lots cards use the saved owner's dossier, Email Tray and retained b
     assert.equal(destination.searchParams.get("collection_page"), "3");
     assert.equal(destination.searchParams.get("collection_sort"), "artist");
     assert.equal(destination.searchParams.get("collection_house"), "phillips");
+    assert.equal(destination.searchParams.get("hide_attributed"), "1");
+    assert.equal(destination.searchParams.get("collection_hide_attributed"), "0");
     assert.equal(destination.searchParams.get("lot"), selector === ".lot-board-provenance" ? "22" : "21");
   }
   const star = card.querySelector(".day-gallery-email");

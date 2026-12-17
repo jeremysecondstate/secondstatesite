@@ -12,6 +12,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
   const next = element("random-lots-next");
   const retry = element("random-lots-retry");
   const countBadge = element("random-lots-count");
+  const attributionToggle = element("random-lots-hide-attributed");
   const orderSelect = element("random-lots-sort");
   const sortNote = element("random-lots-sort-note");
   const artistSearch = element("random-lots-artist-search");
@@ -25,11 +26,16 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
   let saleDay = "";
   let loadedDay = "";
   let loadedOrder = "catalog";
-  let filters = {house: "", artist: ""};
+  let filters = {house: "", artist: "", hideAttributed: false};
   let choices = {houses: [], artists: []};
   let lots = [];
   let page = 0;
   let pending = null;
+
+  function filtersChanged(selection) {
+    return selection.house !== filters.house || selection.artist !== filters.artist ||
+      selection.hideAttributed !== filters.hideAttributed;
+  }
 
   function writeLocation(number, method, order = loadedOrder, selection = filters) {
     const url = new URL(window.location.href);
@@ -42,6 +48,13 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
     for (const name of Object.keys(facetControls)) {
       if (number && selection[name]) url.searchParams.set("collection_" + name, selection[name]);
       else url.searchParams.delete("collection_" + name);
+    }
+    // Inherit the Catalog setting until overridden, including an explicit “show all”.
+    const inherited = url.searchParams.get("hide_attributed") === "1";
+    if (number && selection.hideAttributed != null && selection.hideAttributed !== inherited) {
+      url.searchParams.set("collection_hide_attributed", selection.hideAttributed ? "1" : "0");
+    } else {
+      url.searchParams.delete("collection_hide_attributed");
     }
     window.history[method](window.history.state, "", url);
   }
@@ -136,7 +149,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
     pending = request;
     const day = saleDay;
     const changedDay = day !== loadedDay;
-    const changedFilters = selection.house !== filters.house || selection.artist !== filters.artist;
+    const changedFilters = filtersChanged(selection);
     loadedDay = day;
     loadedOrder = order;
     filters = selection;
@@ -160,6 +173,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
     url.searchParams.set("page", number);
     url.searchParams.set("sort", order);
     url.searchParams.set("facets", "1");
+    if (selection.hideAttributed) url.searchParams.set("collection_hide_attributed", "1");
     for (const name of Object.keys(facetControls)) {
       if (selection[name]) url.searchParams.set("collection_" + name, selection[name]);
     }
@@ -187,7 +201,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
       grid.setAttribute("aria-busy", "false");
       page = data.page;
       if (number !== page) writeLocation(page, "replaceState");
-      const filtered = Boolean(selection.house || selection.artist);
+      const filtered = Boolean(selection.house || selection.artist || selection.hideAttributed);
       if (data.day_total != null || !filtered) countBadge.textContent = String(data.day_total ?? data.total);
       if (filtered && data.day_total !== 0) {
         status.textContent = data.total
@@ -197,6 +211,9 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
         status.textContent = data.total
           ? `${data.total} saved lot${data.total === 1 ? "" : "s"} for this date`
           : "No saved lots for this date.";
+      }
+      if (selection.hideAttributed && data.attribution_hidden) {
+        status.textContent += `${data.total ? " · " : " "}${data.attribution_hidden} After / Attributed hidden`;
       }
       element("random-lots-page").textContent = `Page ${page} of ${data.pages}`;
       previous.disabled = page <= 1;
@@ -227,11 +244,17 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
       const number = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
       const requestedOrder = params.get("collection_sort");
       const order = orders.has(requestedOrder) ? requestedOrder : "catalog";
-      const selection = {house: params.get("collection_house") || "", artist: params.get("collection_artist") || ""};
+      const selection = {
+        house: params.get("collection_house") || "",
+        artist: params.get("collection_artist") || "",
+        hideAttributed: (params.get("collection_hide_attributed") ?? params.get("hide_attributed")) === "1",
+      };
+      attributionToggle.setAttribute("aria-pressed", String(selection.hideAttributed));
       orderSelect.value = order;
       sortNote.hidden = !order.startsWith("estimate-");
-      if (loadedDay !== saleDay || number !== page || order !== loadedOrder ||
-          filters.house !== selection.house || filters.artist !== selection.artist) loadPage(number, order, selection);
+      if (loadedDay !== saleDay || number !== page || order !== loadedOrder || filtersChanged(selection)) {
+        loadPage(number, order, selection);
+      }
       if (!wasVisible) heading.focus();
     } else if (wasVisible) {
       pending?.abort();
@@ -261,6 +284,10 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
   });
   element("random-lots-back").addEventListener("click", () => {
     writeLocation(0, "replaceState");
+    syncPanel();
+  });
+  attributionToggle.addEventListener("click", () => {
+    writeLocation(1, "pushState", loadedOrder, {...filters, hideAttributed: !filters.hideAttributed});
     syncPanel();
   });
   orderSelect.addEventListener("change", () => {

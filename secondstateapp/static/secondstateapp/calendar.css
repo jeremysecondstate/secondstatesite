@@ -2751,6 +2751,23 @@ body:has(.lot-browser[open]) {
   display: none;
 }
 
+#random-lots-hide-attributed {
+  justify-content: center;
+}
+
+@media (min-width: 581px) {
+  .day-gallery-header-actions.random-lots-actions {
+    width: max-content;
+    max-width: 100%;
+    grid-template-columns: auto auto;
+    column-gap: 16px;
+  }
+
+  #random-lots-back {
+    grid-column: 1 / -1;
+  }
+}
+
 #random-lots-grid {
   margin-top: 24px;
 }

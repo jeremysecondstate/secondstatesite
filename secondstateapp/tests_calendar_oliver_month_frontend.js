@@ -274,7 +274,7 @@ test("a Random Lots dossier stays isolated and returns to the same date and coll
   p.retainedResearchLot = lot(99, true, {random_research: true, calendar_day: dayA});
   p.retainedResearchId = 99;
   p.randomLotsByDay[dayA] = 40;
-  p.setLocation(p.window.location.href + "&lot=99&artists=all&collection_page=2");
+  p.setLocation(p.window.location.href + "&lot=99&artists=all&collection_page=2&collection_hide_attributed=1");
   p.researchDaySelect = new Element();
   p.run(between("  const galleryDays =", "  const updateGalleryEmailButton ="));
   p.run('setCalendarView("research")');
@@ -291,9 +291,11 @@ test("a Random Lots dossier stays isolated and returns to the same date and coll
   assert.equal(url.searchParams.get("day"), dayA);
   assert.equal(url.searchParams.get("collection"), "random");
   assert.equal(url.searchParams.get("collection_page"), "2");
+  assert.equal(url.searchParams.get("collection_hide_attributed"), "1");
   assert.equal(url.searchParams.has("lot"), false);
   p.run('setCalendarView("oliver-calendar")');
   assert.deepEqual(p.sidebarIds(), [1]);
+  assert.equal(new URL(p.window.location.href).searchParams.has("collection_hide_attributed"), false);
   assert.equal(new URL(p.window.location.href).searchParams.has("collection"), false);
 });
 

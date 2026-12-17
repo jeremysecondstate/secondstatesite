@@ -167,6 +167,11 @@ def _artist_label(lot: AuctionWatchLot) -> str:
     return watch or credit or "Unknown artist"
 
 
+def _lot_credit(lot: AuctionWatchLot) -> tuple[str, str]:
+    artist = _artist_label(lot)
+    return artist, artist_attribution_label(lot.artist, artist, title=lot.title)
+
+
 def _calendar_house_label(lot: AuctionWatchLot) -> str:
     return clean_display_text(lot.auction_house) or clean_display_text(lot.source) or "Auction"
 
@@ -337,7 +342,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     selected_lot_ids = selected_lot_ids or set()
     image_url = _calendar_lot_image(lot)
     canonical_oliver_house = oliver_lot_house(lot)
-    source_artist = _artist_label(lot)
+    source_artist, attribution = _lot_credit(lot)
     official = RAGO.lot(lot.source, lot.source_lot_id, lot.event_at)
     soulis = SOULIS.lot(lot.source, lot.source_lot_id, lot.event_at)
     simpson = SIMPSON.lot(lot.source, lot.source_lot_id, lot.event_at)
@@ -400,7 +405,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "artist": "; ".join(design["artist"] for design in designs) or artist_display_name(source_artist) or "Unknown artist",
         **({"designs": designs} if designs else {}),
         "artist_source": source_artist,
-        "attribution_label": artist_attribution_label(lot.artist, source_artist, title=lot.title),
+        "attribution_label": attribution,
         "artist_sort_key": artist_sort_key(source_artist),
         "title": clean_display_text(lot.title, strip_lot_markers=True) or "Untitled lot",
         "auction_house": _calendar_house_label(lot),
@@ -514,10 +519,10 @@ def _market_review_projections(lots):
     rows = []
     for lot in lots:
         row = {name: getattr(lot, name) for name in CATALOG_FIELDS}
-        artist = _artist_label(lot)
+        artist, attribution = _lot_credit(lot)
         geography = sale_geography(lot)
         row.update(
-            artist_source=artist, attribution_label=artist_attribution_label(lot.artist, artist, title=lot.title),
+            artist_source=artist, attribution_label=attribution,
             sale_country=geography["country_code"], sale_region=geography["region"],
             active=lot.active, sold_price=lot.sold_price, sold_currency=lot.sold_currency,
         )
@@ -739,7 +744,17 @@ def _random_house_order(label):
     return not house, house
 
 
-def _filter_random_lots(lots, house, artist, include_facets):
+def _attributed_lot_ids(lots):
+    """Match the Gallery card labels, including retained credits, before paging."""
+    rows = []
+    for lot in lots:
+        artist, attribution = _lot_credit(lot)
+        rows.append({"id": lot.pk, "artist_source": artist, "attribution_label": attribution})
+    _attach_superseded_attribution({"lots": rows})
+    return {row["id"] for row in rows if row["attribution_label"] in ("After", "Attributed to")}
+
+
+def _filter_random_lots(lots, house, artist, include_facets, hidden_ids):
     houses, artists, matches = {}, {}, []
     display_artist = lru_cache(maxsize=1024)(artist_display_name)
 
@@ -755,8 +770,9 @@ def _filter_random_lots(lots, house, artist, include_facets):
         # The Calendar artist picker groups the full displayed credit, including
         # attribution qualifiers. Its surname sorting key deliberately omits them.
         house_key, artist_key = house_label.lower(), artist_label.lower()
-        matches_house = not house or house_key == house
-        matches_artist = not artist or artist_key == artist
+        visible = lot.pk not in hidden_ids
+        matches_house = visible and (not house or house_key == house)
+        matches_artist = visible and (not artist or artist_key == artist)
         if matches_house and matches_artist:
             matches.append(lot)
         if include_facets:
@@ -792,21 +808,25 @@ def auction_calendar_random_lots(request):
     estimate_sort = sort in ("estimate-desc", "estimate-asc")
     house = request.GET.get("collection_house", "")
     artist = request.GET.get("collection_artist", "")
+    hide_attributed = request.GET.get("collection_hide_attributed") == "1"
     prices_only = request.GET.get("prices") == "usd"
     include_facets = request.GET.get("facets") == "1" and not prices_only
     fields = ["event_at", "auction_house", "lot_number"]
     if house or include_facets:
         fields.append("source")
-    if sort == "artist" or artist or include_facets:
+    if sort == "artist" or artist or include_facets or hide_attributed:
         fields.extend(("artist", "artist_watchlist_name"))
+    if hide_attributed:
+        fields.append("title")
     if estimate_sort:
         fields.extend(("currency", "estimate_low", "estimate_high"))
     collection = _calendar_display_lots(request, day_bounds=day_bounds, random=True)
     lots = list(collection.order_by().only(*fields))
     day_total = len(lots)
+    hidden_ids = _attributed_lot_ids(lots) if hide_attributed else set()
     facets = None
-    if house or artist or include_facets:
-        lots, facets = _filter_random_lots(lots, house, artist, include_facets)
+    if house or artist or include_facets or hidden_ids:
+        lots, facets = _filter_random_lots(lots, house, artist, include_facets, hidden_ids)
     # Repeated estimates, including unavailable conversions, share a result
     # during this request. The USD response can reuse it for the selected page.
     convert = lru_cache(maxsize=1024)(convert_to_usd) if estimate_sort else convert_to_usd
@@ -855,7 +875,7 @@ def auction_calendar_random_lots(request):
             card["research_url"] = f"{reverse('auction_calendar')}?{urlencode(params)}" if day else ""
     payload = {"total": pages.count, "page": page.number, "pages": pages.num_pages, "lots": cards}
     if facets is not None:
-        payload.update(day_total=day_total, facets=facets)
+        payload.update(day_total=day_total, attribution_hidden=len(hidden_ids), facets=facets)
     if day_bounds:
         payload["day"] = selected_day.isoformat()
     return JsonResponse(payload)

@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=visual-copy-20261216">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=random-attribution-20261217">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
@@ -325,8 +325,9 @@
           <h2 id="random-lots-title" tabindex="-1">Random Lots<span aria-hidden="true">.</span></h2>
           <p id="random-lots-status" role="status"></p>
         </div>
-        <div class="day-gallery-header-actions">
+        <div class="day-gallery-header-actions random-lots-actions">
           <button id="random-lots-back" class="day-gallery-browser-launch" type="button">← Back to catalog</button>
+          <button id="random-lots-hide-attributed" class="day-gallery-filter" type="button" aria-pressed="false" aria-controls="random-lots-grid random-lots-artist-filters random-lots-house-filters" aria-describedby="random-lots-status" title="Hide works marked After or Attributed to. Saved selections are kept.">Hide After &amp; Attributed</button>
           <label class="day-gallery-sort-label" for="random-lots-sort">Sort lots
             <select id="random-lots-sort" class="day-gallery-sort" aria-controls="random-lots-grid" aria-describedby="random-lots-sort-note">
               <option value="catalog">Catalog order</option>
@@ -510,7 +511,7 @@
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=catalog-order-20261215"></script>
-<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=random-lots-artist-search-20261128"></script>
+<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=random-attribution-20261217"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261216"></script>
 <script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>
@@ -3991,7 +3992,8 @@
       url.searchParams.set("lot", String(lot.id));
       url.searchParams.set("look", look);
       const current = new URLSearchParams(window.location.search);
-      for (const key of ["collection_page", "collection_sort", "collection_house", "collection_artist"]) {
+      for (const key of ["collection_page", "collection_sort", "collection_house", "collection_artist",
+                         "hide_attributed", "collection_hide_attributed"]) {
         if (current.has(key)) url.searchParams.set(key, current.get(key));
       }
       return url.href;
@@ -5013,6 +5015,7 @@
       url.searchParams.delete("collection_page");
       url.searchParams.delete("collection_house");
       url.searchParams.delete("collection_artist");
+      url.searchParams.delete("collection_hide_attributed");
     }
     writeGalleryOrganization(url);
     if (activeView !== "calendar") url.searchParams.set("view", activeView);

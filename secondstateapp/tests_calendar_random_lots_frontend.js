@@ -55,6 +55,7 @@ test("opening and paging the saved collection preserves the selected catalog day
   const g = gallery(search, async url => {
     const day = url.searchParams.get("day");
     const page = Number(url.searchParams.get("page"));
+    assert.equal(url.searchParams.get("collection_hide_attributed"), "1");
     requests.push([day, page]);
     return response(day, page);
   });
@@ -66,6 +67,7 @@ test("opening and paging the saved collection preserves the selected catalog day
 
   g.click("random-lots-open");
   await completeRequests();
+  assert.equal(g.element("random-lots-hide-attributed")["aria-pressed"], "true");
   assert.equal(g.element("random-lots-panel").hidden, false);
   assert.deepEqual(g.element("random-lots-grid").children, [31796]);
   assert.equal(g.element("random-lots-previous").disabled, true);
@@ -80,6 +82,86 @@ test("opening and paging the saved collection preserves the selected catalog day
   g.click("random-lots-back");
   assert.equal(g.element("random-lots-panel").hidden, true);
   assert.equal(g.location.searchParams.toString(), search);
+});
+
+test("Random Lots can show attributions independently of the Catalog and restore a filtered page", async () => {
+  const day = "2026-12-17";
+  const catalog = `view=catalog&day=${day}&hide_attributed=1&sale_region=us&sort=price_asc`;
+  const query = catalog + "&collection=random&collection_sort=estimate-desc&collection_page=2&collection_house=house&collection_artist=artist";
+  const requests = [];
+  const g = gallery(query, async url => {
+    const params = url.searchParams;
+    const hide = params.get("collection_hide_attributed") === "1";
+    const page = Number(params.get("page"));
+    requests.push([hide, page, params.has("prices")]);
+    assert.equal(params.get("collection_house"), "house");
+    assert.equal(params.get("collection_artist"), "artist");
+    assert.equal(params.get("sort"), "estimate-desc");
+    assert.equal(params.has("hide_attributed"), false);
+    return {ok: true, json: async () => ({
+      day, page, pages: 2, day_total: 50, total: hide ? 25 : 30, attribution_hidden: hide ? 7 : 0,
+      lots: [{id: hide ? 1 : 2, currency: "EUR", estimate_low: "50"}],
+    })};
+  });
+  const toggle = g.element("random-lots-hide-attributed");
+  g.controller.syncView("catalog", day, 50);
+  await completeRequests();
+  const original = g.location.href;
+  assert.equal(toggle["aria-pressed"], "true");
+  assert.match(g.element("random-lots-status").textContent, /25 matching.*7 After \/ Attributed hidden/);
+  assert.equal(g.element("random-lots-count").textContent, "50");
+  toggle.focus();
+  g.click("random-lots-hide-attributed");
+  await completeRequests();
+  assert.equal(g.document.activeElement, toggle);
+  assert.equal(toggle["aria-pressed"], "false");
+  assert.equal(g.location.searchParams.get("hide_attributed"), "1");
+  assert.equal(g.location.searchParams.get("collection_hide_attributed"), "0");
+  assert.equal(g.location.searchParams.has("collection_page"), false);
+  assert.deepEqual(g.element("random-lots-grid").children, [2]);
+  assert.doesNotMatch(g.element("random-lots-status").textContent, /hidden/);
+  g.location.href = original;
+  g.controller.syncView("catalog", day, 50);
+  await completeRequests();
+  assert.equal(toggle["aria-pressed"], "true");
+  assert.deepEqual(g.element("random-lots-grid").children, [1]);
+  assert.deepEqual(requests, [
+    [true, 2, false], [true, 2, true], [false, 1, false], [false, 1, true], [true, 2, false], [true, 2, true],
+  ]);
+  g.click("random-lots-back");
+  assert.equal(g.location.searchParams.toString(), catalog);
+});
+
+test("a Random-only attribution toggle cancels stale cards and can undo an empty result", async () => {
+  const day = "2026-12-17";
+  const catalog = `view=catalog&day=${day}`;
+  let finish;
+  const g = gallery(catalog + "&collection=random", async url => {
+    if (url.searchParams.get("collection_hide_attributed") === "1") {
+      return {ok: true, json: async () => ({
+        day, page: 1, pages: 1, total: 0, day_total: 2, attribution_hidden: 2, lots: [],
+      })};
+    }
+    if (!finish) return new Promise(resolve => { finish = resolve; });
+    return response(day, 1, 2);
+  });
+  g.controller.syncView("catalog", day, 2);
+  assert.equal(g.element("random-lots-hide-attributed")["aria-pressed"], "false");
+  g.click("random-lots-hide-attributed");
+  await completeRequests();
+  finish(response(day, 1, 2));
+  await completeRequests();
+  assert.equal(g.location.searchParams.get("collection_hide_attributed"), "1");
+  assert.equal(g.location.searchParams.has("hide_attributed"), false);
+  assert.deepEqual(g.controller.lots, []);
+  assert.match(g.element("random-lots-status").textContent, /No saved lots match.*2 After \/ Attributed hidden/);
+  assert.equal(g.element("random-lots-count").textContent, "2");
+  g.click("random-lots-hide-attributed");
+  await completeRequests();
+  assert.equal(g.location.searchParams.has("collection_hide_attributed"), false);
+  assert.deepEqual(g.element("random-lots-grid").children, [31796]);
+  g.click("random-lots-back");
+  assert.equal(g.location.searchParams.toString(), catalog);
 });
 
 test("cards are usable before USD conversion and a late quote cannot change the next page", async () => {
