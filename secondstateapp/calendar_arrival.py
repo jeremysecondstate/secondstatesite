@@ -7,7 +7,7 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 from .calendar_dec15_arrivals import catalog_estimate, kanerz_closing
-from .calendar_linked_sales import invaluable_catalog_ref
+from .calendar_linked_sales import invaluable_catalog_matches, invaluable_catalog_ref
 from .calendar_sessions_2026 import NUMBERED_SESSIONS, drouot_url_matches, invaluable_image_catalog_matches
 from .calendar_sales import verified_timed_catalog
 
@@ -46,6 +46,9 @@ CLARS_FRIDAY_PACE_URL = "https://clars.com/resources/first-time-bidders/"
 # https://auctions.milleabros.com/auction-catalog/millea-bros-select-day-3-of-3_BM4DYMU7U9
 _MILLEA_DAY3_START = datetime(2026, 12, 11, 15, tzinfo=timezone.utc)
 _MILLEA_DAY3_NUMBERS = range(3001, 3307)
+# Jeremy confirmed lot 7000 starts the December Gallery Auction at 9:30 AM Pacific.
+# https://www.invaluable.com/catalog/Y8ZYNEMTZL
+_CLARS_DEC18_START = datetime(2026, 12, 18, 17, 30, tzinfo=timezone.utc)
 # The 674 lots in Clars catalog 1-DMJYO5 run from 4000 through 4673.
 # https://live.clars.com/auctions/1-DMJYO5/november-gallery-auction-featuring-important-works-of-fine-art
 _CLARS_NOV20_START = datetime(2026, 11, 20, 17, 30, tzinfo=timezone.utc)
@@ -261,6 +264,13 @@ def sale_numbering_baseline(lot):
     """Apply an explicit sale baseline without changing saved source fields."""
     event = lot.event_at
     if lot.is_all_day or not event or event.utcoffset() is None:
+        return None
+    if event == _CLARS_DEC18_START and lot.auction_house == "Clars Auctions":
+        if (re.fullmatch(r"7[0-9]{3}[A-Za-z]?", str(lot.lot_number).strip())
+                and invaluable_catalog_matches(
+                    lot, catalog_ref="Y8ZYNEMTZL", photo_prefix="/housePhotos/clars/70/824070/H0054",
+                )):
+            return 7000
         return None
     session = NUMBERED_SESSIONS.get((lot.auction_house, event))
     if session is not None:

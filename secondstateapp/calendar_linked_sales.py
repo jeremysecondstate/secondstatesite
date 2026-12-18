@@ -86,6 +86,19 @@ def _invaluable_catalog(lot):
     return (lot.auction_house, lot.event_at, photo[1]), ref
 
 
+def invaluable_catalog_matches(lot, *, catalog_ref, photo_prefix):
+    """Use a numbered lot and catalog photo prefix only when the sale link is absent."""
+    if lot.source != "Invaluable":
+        return False
+    if lot.sale_url:
+        return invaluable_catalog_ref(lot.sale_url) == catalog_ref.lower()
+    evidence = _invaluable_catalog(lot)
+    if not evidence:
+        return False
+    (_, _, prefix), _ = evidence
+    return prefix == photo_prefix
+
+
 def published_invaluable_link(lot, evidence=None):
     """Match a numbered provider lot and its catalog's verified photo directory."""
     if lot.source != "Invaluable" or not lot.event_at or lot.is_all_day:

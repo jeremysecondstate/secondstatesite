@@ -511,6 +511,21 @@ test("per-lot arrival preserves source data and calculates elapsed minutes throu
   assert.equal(JSON.stringify(lot), before);
 });
 
+test("Clars December Gallery arrivals start at 7000 and stay on December 18 Pacific", () => {
+  const base = {auction_house: "Clars Auctions", event_at: "2026-12-18T17:30:00Z",
+    time: "9:30 AM", numbering_baseline: 7000};
+  const zone = "America/Los_Angeles";
+  for (const [lot_number, expected] of [
+    ["7000", "9:30 AM"], ["7232A", "1:22 PM"], ["7241", "1:31 PM"], ["7242", "1:32 PM"], ["7257", "1:47 PM"],
+  ]) {
+    assert.equal(CalendarArtists.formatLotArrival({...base, lot_number}, zone), expected);
+  }
+  const [artist] = CalendarArtists.summarize(["7242", "7241"].map(lot_number =>
+    ({...base, lot_number, artist: "Friedeberg, Pedro"})));
+  assert.equal(CalendarArtists.formatArrival(artist, zone), "1:31 PM");
+  assert.equal(artist.timeLabel, "9:30 AM");
+});
+
 test("DuMouchelles Ting prints count from lot 1000 in both arrival labels and artist summaries", () => {
   const base = {artist: "Ting, Walasse", auction_house: "DuMouchelles", event_at: "2026-11-13T16:00:00Z",
     time: "8:00 AM", numbering_baseline: 1000, email_tray_selected: true, won_by_us: true};

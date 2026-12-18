@@ -156,6 +156,39 @@ class December15ArrivalTests(TestCase):
             self.assertIsNone(published_lot_arrival(source_lot(**(vars(lot) | changes))))
 
 
+class ClarsDecemberGalleryTests(SimpleTestCase):
+    def lot(self, number="7241", **changes):
+        return source_lot(**(dict(
+            source="Invaluable", auction_house="Clars Auctions", lot_number=number,
+            event_at=datetime(2026, 12, 18, 17, 30, tzinfo=timezone.utc),
+            sale_url="https://www.invaluable.com/catalog/Y8ZYNEMTZL",
+            lot_url=f"https://www.invaluable.com/auction-lot/print-{number.lower()}-c-379ca4d0bb",
+            image_url="https://image.invaluable.com/housePhotos/clars/70/824070/H0054-L8eBmeLokrAqrL.jpg",
+        ) | changes))
+
+    def test_gallery_lots_with_and_without_sale_links_count_from_7000(self):
+        for number in ("7000", "7232A", "7241", "7242", "7255B", "7257", "7709"):
+            for lot in (self.lot(number, image_url=""), self.lot(number, sale_url="")):
+                with self.subTest(number=number, sale=lot.sale_url):
+                    self.assertEqual(sale_numbering_baseline(lot), 7000)
+                    self.assertIsNone(sale_arrival_estimate(lot))
+                    self.assertIsNone(published_lot_arrival(lot))
+
+    def test_requires_the_gallery_session_and_catalog_identity(self):
+        for changes in (
+            dict(event_at=datetime(2026, 12, 19, 17, 30, tzinfo=timezone.utc)),
+            dict(auction_house="Other Auctions"), dict(source="Drouot"), dict(is_all_day=True),
+            dict(number="6999"), dict(number="7241-42"), dict(number="9081"),
+            dict(sale_url="https://www.invaluable.com/catalog/C2QRGQTXV3"),
+            dict(sale_url="", image_url=""),
+            dict(sale_url="", image_url=self.lot().image_url.replace("70/824070", "71/824071")),
+            dict(sale_url="", lot_url=self.lot("7242").lot_url),
+            dict(number="7232A", sale_url="", lot_url=self.lot("7232").lot_url),
+        ):
+            with self.subTest(changes=changes):
+                self.assertIsNone(sale_numbering_baseline(self.lot(**changes)))
+
+
 class ClarsNovemberGalleryTests(SimpleTestCase):
     def lot(self, number, **changes):
         return source_lot(**(dict(source="Invaluable", auction_house="Clars Auctions",
