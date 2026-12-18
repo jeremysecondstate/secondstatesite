@@ -13,7 +13,7 @@ const photos = [
 ].map(value => Buffer.from(value, "base64"));
 const endpoint = id => `/calendar/lots/${id}/clipboard-image/?v=sample`;
 
-function browser({denied, blocked, stale, pending} = {}) {
+function browser({denied, blocked, status, corsDenied, pending} = {}) {
   const requests = [], writes = [], tabs = [];
   const location = new URL("https://secondstate.test/calendar/");
   class ClipboardItem {
@@ -22,15 +22,21 @@ function browser({denied, blocked, stale, pending} = {}) {
   const clipboard = {async write([item]) {
     writes.push(item.data);
     if (denied) throw new Error("Clipboard denied");
-    await item.data["image/png"];
+    // A browser can hide an image retrieval failure behind a clipboard error.
+    try { await item.data["image/png"]; } catch { throw new Error("Clipboard write failed"); }
     await pending;
   }};
   const fetch = async (url, options) => {
     requests.push([url, options.mode, options.redirect]);
-    if (stale) return new Response(null, {status: 404});
+    if (options.mode === "same-origin" && status) return new Response(null, {status});
+    if (options.mode === "cors" && corsDenied) throw new TypeError("Failed to fetch");
     return new Response(photos[url === endpoint(4043) ? 0 : 1], {headers: {"Content-Type": "image/png"}});
   };
-  const document = {createElement: () => ({
+  const createImageBitmap = async blob => ({width: 16, height: 16, blob, close() {}});
+  const document = {createElement: tag => tag === "canvas" ? {
+    getContext() { return {drawImage: image => { this.image = image; }}; },
+    toBlob(done) { done(this.image.blob); },
+  } : ({
     setAttribute() {}, remove() { this.removed = true; },
     replaceChildren(message, action) { Object.assign(this, {message, action}); },
   })};
@@ -42,8 +48,8 @@ function browser({denied, blocked, stale, pending} = {}) {
     tabs.push(tab);
     return tab;
   }};
-  new Function("window", "document", "navigator", "location", "fetch", "ClipboardItem", script)(
-    window, document, {clipboard}, location, fetch, ClipboardItem,
+  new Function("window", "document", "navigator", "location", "fetch", "ClipboardItem", "createImageBitmap", script)(
+    window, document, {clipboard}, location, fetch, ClipboardItem, createImageBitmap,
   );
   const link = id => {
     const photo = {src: `https://cdn.drouot.com/d/lot/ftall/${id}`};
@@ -114,16 +120,38 @@ test("modifier clicks leave the native link and clipboard alone", async () => {
   assert.deepEqual([requests, writes, tabs], [[], [], []]);
 });
 
-test("a rejected copy, stale photo, or blocked popup leaves the exact manual destination", async () => {
-  for (const failure of ["denied", "stale", "blocked"]) {
-    const {link, requests, tabs} = browser({[failure]: true});
+test("each failure gives appropriate recovery and the exact manual destination without opening a tab", async () => {
+  for (const [options, message] of [
+    [{denied: true}, /Allow clipboard access.*Copy image/],
+    [{status: 404}, /Refresh the page/],
+    [{status: 403}, /load the photo.*Copy image/],
+    [{status: 302}, /load the photo.*Copy image/],
+    [{status: 502, corsDenied: true}, /load the photo.*Copy image/],
+    [{blocked: true}, /Image copied/],
+  ]) {
+    const {link, requests, tabs} = browser(options);
     const card = link(4043);
     await card.click(primary());
     assert.equal(tabs.length, 0);
-    assert.equal(requests.length, 1);
-    assert.match(card.status.message, failure === "blocked" ? /Image copied/ : /Copy image/);
+    assert.equal(requests.length, options.corsDenied ? 2 : 1);
+    assert.match(card.status.message, message);
     assert.equal(card.status.action.href, visualUrl);
     assert.equal(card.status.action.target, "_blank");
     assert.equal(card.status.action.rel, "noopener noreferrer");
+  }
+});
+
+test("a server error retries the displayed photo via CORS within the original clipboard write", async () => {
+  for (const status of [500, 502, 503, 504]) {
+    const {link, requests, tabs, writes} = browser({status});
+    await link(4044).click(primary());
+    assert.deepEqual(requests, [
+      [endpoint(4044), "same-origin", "error"],
+      ["https://cdn.drouot.com/d/lot/ftall/4044", "cors", "error"],
+    ]);
+    assert.equal(writes.length, 1);
+    assert.deepEqual(Buffer.from(await (await writes[0]["image/png"]).arrayBuffer()), photos[1]);
+    assert.equal(tabs.length, 1);
+    assert.equal(tabs[0].url, visualUrl);
   }
 });

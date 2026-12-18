@@ -73,6 +73,7 @@ from .calendar_discoveries import catalog_signals
 from . import calendar_wright
 from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
 from .calendar_house_bid_links import verified_house_bid_links
+from .calendar_invaluable_photos import catalog_photo, replacement_photo
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
 from .calendar_rago import RAGO
@@ -83,6 +84,7 @@ from .calendar_market_review import (
 from .calendar_published_catalogs import published_catalog
 from .calendar_sales import calendar_event_at, combined_catalog_starts, verified_sale, verified_timed_catalog
 from .calendar_images import (
+    RetiredPhoto,
     clipboard_png,
     is_saved_calendar_image_url,
     prepare_saved_calendar_image,
@@ -694,7 +696,7 @@ def _random_lot_manifest():
 
 
 def _calendar_lot_image(lot):
-    image = _calendar_image_url(lot.image_url)
+    image = catalog_photo(lot, _calendar_image_url(lot.image_url))
     if image or lot.auction_house != "Kiefer" or not re.fullmatch(r"[0-9]{4}", lot.lot_number):
         return image
     # Kiefer's sale 146 photographs are matched to verified provider IDs.
@@ -713,13 +715,24 @@ def _photo_version(url: str) -> str:
     return hashlib.sha256(url.encode()).hexdigest()[:16]
 
 
+def _clipboard_photo(lot, url):
+    try:
+        return read_auction_photo(url)
+    except RetiredPhoto:
+        replacement = replacement_photo(lot, url)
+        if not replacement:
+            raise
+        return read_auction_photo(replacement)
+
+
 @never_cache
 @staff_member_required
 @require_http_methods(["GET"])
 def auction_lot_clipboard_image(request, lot_id: int):
     """Supply a PNG when the displayed auction photo blocks browser pixel access."""
     lot = get_object_or_404(
-        AuctionWatchLot.objects.only("image_url", "auction_house", "source", "source_lot_id", "lot_number"),
+        AuctionWatchLot.objects.only("image_url", "auction_house", "source", "source_lot_id", "lot_number",
+                                     "lot_url", "sale_url"),
         pk=lot_id,
     )
     # Use only the stored card source. A sync may have changed it since the card was rendered.
@@ -727,7 +740,7 @@ def auction_lot_clipboard_image(request, lot_id: int):
     if not url or is_saved_calendar_image_url(url) or request.GET.get("v") != _photo_version(url):
         return HttpResponse(status=404)
     try:
-        content = clipboard_png(read_auction_photo(url))
+        content = clipboard_png(_clipboard_photo(lot, url))
     except (ValueError, OSError):
         return HttpResponse(status=502)
     return HttpResponse(content, content_type="image/png")

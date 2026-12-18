@@ -30,6 +30,10 @@ def is_saved_calendar_image_url(value) -> bool:
     return isinstance(value, str) and SAVED_IMAGE_URL_PATTERN.fullmatch(value) is not None
 
 
+class RetiredPhoto(ValueError):
+    """The provider denied or removed this specific file."""
+
+
 def read_auction_photo(url: str) -> bytes:
     """Download one photograph after the calendar has vetted its host and path."""
     parts = urlsplit(url)
@@ -39,6 +43,8 @@ def read_auction_photo(url: str) -> bytes:
     with requests.Session() as session:
         session.trust_env = False  # Never forward .netrc credentials to a photo host.
         with session.get(url, timeout=(3, 6), allow_redirects=False, stream=True, headers=headers) as response:
+            if response.status_code in (403, 404, 410):
+                raise RetiredPhoto("The source photograph is unavailable.")
             if response.status_code != 200:
                 raise ValueError("The source photograph is unavailable.")
             data = bytearray()

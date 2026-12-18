@@ -6,7 +6,7 @@ import json
 import os
 from pathlib import Path
 import tempfile
-from unittest.mock import ANY, patch
+from unittest.mock import ANY, Mock, patch
 from urllib.parse import urlsplit
 
 from django.contrib.auth import get_user_model
@@ -180,6 +180,104 @@ class CalendarClipboardImageTests(TestCase):
             self.assertEqual(self.client.get(self.url).status_code, 502)
         self.get.side_effect = requests.Timeout("private upstream details")
         self.assertNotContains(self.client.get(self.url), "private upstream details", status_code=502)
+
+    def test_clars_cards_and_copies_use_verified_replacements_without_changing_observations(self):
+        base = "https://image.invaluable.com/housePhotos/clars/70/824070/H0054-"
+        self.remote.iter_content.return_value = [base64.b64decode(encoded_image())]
+        for number, oid, ref, old, new in (
+            ("7241", "208081510", "379ca4d0bb", "L8eBmeLokrAqrL.jpg", "LAgI9qCtEbVbuO.jpg"),
+            ("7242", "208081654", "5de5e91712", "LL5AuvzoqVYr1o.jpg", "L6piJMZ8RQEtlt.jpg"),
+        ):
+            lot = watch_lot(source_lot_id=oid, auction_house="Clars Auctions", lot_number=number,
+                            sale_url="", lot_url=f"https://www.invaluable.com/auction-lot/print-{number}-c-{ref}",
+                            image_url=base + old)
+            lot.refresh_from_db()
+            row = _lot_json(lot, CALENDAR_ZONE)
+            self.assertEqual(row["images"], [base + new])
+            self.assertEqual(self.client.get(row["clipboard_image_url"]).status_code, 200)
+            self.assertEqual(self.get.call_args.args[0], base + new)
+            lot.refresh_from_db()
+            self.assertEqual(lot.image_url, base + old)
+            lot.sale_url = "https://www.invaluable.com/catalog/C2QRGQTXV3"
+            self.assertEqual(_lot_json(lot, CALENDAR_ZONE)["images"], [base + old])
+            lot.sale_url = ""
+            lot.image_url = base + "Lnewer.jpg"
+            self.assertEqual(_lot_json(lot, CALENDAR_ZONE)["images"], [lot.image_url])
+        self.session.post.assert_not_called()
+
+    def _retired_photo(self):
+        self.lot.source_lot_id = "12345"
+        self.lot.lot_url = "https://www.invaluable.com/auction-lot/print-4043-c-aabbccddee"
+        self.lot.sale_url = "https://www.invaluable.com/catalog/12345ABCDE"
+        self.lot.image_url = "https://image.invaluable.com/housePhotos/example/70/824070/H0071-Lold.jpg"
+        self.lot.save()
+        self.remote.status_code = 403
+        self.catalog = self.session.post.return_value.__enter__.return_value
+        self.catalog.status_code = 200
+        self.hit = dict(objectID="12345", lotNumber="4043", lotRef="AABBCCDDEE", catalogRef="12345ABCDE",
+                        houseName=self.lot.auction_house, photoPath="example/70/824070/H0071-Lnew.JPG")
+        return _lot_json(self.lot, CALENDAR_ZONE)["clipboard_image_url"]
+
+    def test_retired_photo_retries_once_with_the_current_photo_of_the_same_listing(self):
+        url = self._retired_photo()
+        self.get.assert_not_called()
+        self.session.post.assert_not_called()
+        self.catalog.iter_content.return_value = [json.dumps({"results": [{"nbHits": 1, "hits": [self.hit]}]}).encode()]
+        replacement = Mock(status_code=200)
+        replacement.iter_content.return_value = [base64.b64decode(encoded_image())]
+        self.get.return_value.__enter__.side_effect = [self.remote, replacement]
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/png")
+        self.assertEqual([call.args[0] for call in self.get.call_args_list], [
+            self.lot.image_url, "https://image.invaluable.com/housePhotos/example/70/824070/H0071-Lnew.JPG",
+        ])
+        self.session.post.assert_called_once_with("https://www.invaluable.com/catResults", json=ANY,
+                                                  timeout=(2, 3), allow_redirects=False, stream=True, headers=ANY)
+        params = self.session.post.call_args.kwargs["json"]["requests"][0]["params"]
+        self.assertEqual(params["filters"], "channelIDs:1 AND objectID:12345")
+        self.assertFalse(self.session.trust_env)
+
+    def test_unverified_catalog_responses_never_trigger_a_second_download(self):
+        url = self._retired_photo()
+        for change in (
+            dict(objectID="54321"), dict(lotNumber="4044"), dict(lotRef="1122334455"), dict(houseName="Other"),
+            dict(catalogRef="ABCDE12345"), dict(photoPath="example/70/824070/H0071-Lold.jpg"),
+            dict(photoPath="example/70/824071/H0071-Lnew.jpg"), dict(photoPath="example/70/824070/H0072-Lnew.jpg"),
+            dict(photoPath="https://other.example/file.jpg"), dict(photoPath="example/70/824070/H0071-../file.jpg"),
+        ):
+            with self.subTest(change=change):
+                hit = self.hit | change
+                self.catalog.iter_content.return_value = [json.dumps({"results": [{"nbHits": 1, "hits": [hit]}]}).encode()]
+                self.get.reset_mock()
+                self.assertEqual(self.client.get(url).status_code, 502)
+                self.get.assert_called_once()
+        for body in (b"{}", b"<html>", b"x" * 65537, b'{"results":[{"nbHits":0,"hits":[]}]}'):
+            self.catalog.iter_content.return_value = [body]
+            self.assertEqual(self.client.get(url).status_code, 502)
+        self.catalog.status_code = 302
+        self.catalog.iter_content.reset_mock()
+        self.assertEqual(self.client.get(url).status_code, 502)
+        self.catalog.iter_content.assert_not_called()
+
+    def test_no_lookup_for_foreign_hosts_redirects_or_untrusted_listing_ids(self):
+        self.remote.status_code = 404
+        self.assertEqual(self.client.get(self.url).status_code, 502)
+        url = self._retired_photo()
+        self.remote.status_code = 302
+        self.assertEqual(self.client.get(url).status_code, 502)
+        self.remote.status_code = 410
+        self.lot.source_lot_id = "12345 OR objectID:54321"
+        self.lot.save()
+        self.assertEqual(self.client.get(url).status_code, 502)
+        self.session.post.assert_not_called()
+
+    def test_retired_replacement_does_not_start_another_lookup(self):
+        url = self._retired_photo()
+        self.catalog.iter_content.return_value = [json.dumps({"results": [{"nbHits": 1, "hits": [self.hit]}]}).encode()]
+        self.assertEqual(self.client.get(url).status_code, 502)
+        self.assertEqual(self.get.call_count, 2)
+        self.session.post.assert_called_once()
 
     def test_random_lots_supports_the_verified_kiefer_manifest_fallback(self):
         watch_lot(source="Drouot", source_lot_id="35868096", auction_house="Kiefer", lot_number="2917",

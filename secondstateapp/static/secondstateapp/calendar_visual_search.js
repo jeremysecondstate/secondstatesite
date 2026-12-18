@@ -16,6 +16,8 @@
     });
   };
 
+  class StalePhotoError extends Error {}
+
   const photoPng = async (photo, source, endpoint, signal) => {
     const local = new URL(source, location.href).origin === location.origin;
     if (local && photo?.complete && photo.naturalWidth) return asPng(photo);
@@ -24,7 +26,8 @@
     if (!local && endpoint) {
       const response = await fetch(endpoint, {mode: "same-origin", redirect: "error", signal});
       if (response.ok && response.headers.get("Content-Type") === "image/png") return response.blob();
-      if (response.status !== 502) throw new Error("Photo unavailable");
+      if (response.status === 404) throw new StalePhotoError();
+      if (response.status < 500 || response.status >= 600) throw new Error("Photo unavailable");
     }
     // Also works on image hosts that allow the browser to read the file directly.
     const response = await fetch(source, {
@@ -84,6 +87,7 @@
       const controller = new AbortController();
       pending = {link, status, controller};
       const timeout = setTimeout(() => controller.abort(), 12000);
+      let photoError;
       try {
         if (!navigator.clipboard?.write || !window.ClipboardItem) throw new Error("Clipboard unavailable");
         const photo = link.closest("article")?.querySelector(
@@ -96,11 +100,20 @@
           controller.signal.throwIfAborted();
           return blob;
         });
-        png.catch(() => {}); // The browser can deny clipboard access before reading the promise.
+        // Some browsers replace a failed image promise with a generic clipboard error.
+        png.catch(error => { photoError = error; });
         await navigator.clipboard.write([new ClipboardItem({"image/png": png})]);
         if (pending?.controller !== controller || !link.isConnected) return;
+        controller.signal.throwIfAborted();
       } catch {
-        if (pending?.controller === controller) manual("Image wasn’t copied. Right-click the lot photo and choose “Copy image”.");
+        if (pending?.controller !== controller || !link.isConnected) return;
+        if (photoError instanceof StalePhotoError) {
+          manual("This photo is out of date. Refresh the page and try again.");
+        } else if (photoError || controller.signal.aborted) {
+          manual("Couldn’t load the photo. Try again or right-click the photo and choose “Copy image”.");
+        } else {
+          manual("Allow clipboard access and try again, or right-click the photo and choose “Copy image”.");
+        }
         return;
       } finally {
         clearTimeout(timeout);
