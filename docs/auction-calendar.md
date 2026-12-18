@@ -18,6 +18,14 @@ Both main Calendars and Catalogs require a credit matching the [Calendar artist 
 
 **Worth a look** combines current market mismatches with lots whose title or medium suggests hand signing or edition numbering. Priority order shows market mismatches first, then both catalog signals, then signatures, then numbering. A lot can match several filters and appears once. The counts reflect the active house, artist and attribution filters. Catalog descriptions can be incomplete and require independent verification. These cues do not establish authenticity or value.
 
+**Analyst recommendations** are separate, evidence-backed reviews of individual discoveries. Choose **Priority Research** for a specific next check, **Curatorial Picks** for exceptional or historically significant work, **Market Opportunities** for a comparison against sold evidence, or **Artists to Watch** for a reason to follow an artist beyond one lot. A review can carry several labels. Each recommendation includes an explanation, a review date, source links and any cautions. An empty selection can include work awaiting review. **All lots** returns to the full selection.
+
+Staff can mark **Interesting**, **Pass** or **Consider tracking artist** on a card. Select the same choice again to clear it. Each lot has one shared staff response. This feedback informs later reviews. It never changes the artist roster, Catalog, email selections, saved research or bids.
+
+The independent Discoveries rounds follow the Fine Art Print Audit. The audit still checks placement across the complete sale. The reviewer starts from current and future off-roster survivors, including those outside the audit. It uses a private collecting profile and saves only its conclusions and public sources to the staff site.
+
+Migration `0064_discovery_reviews` creates separate tables for reviews and feedback. The sync-key endpoint `/calendar/discoveries/review/` supports paged GET, exact-ID readback and atomic POST of up to 100 reviewed IDs. Changed evidence hides an outdated recommendation. A stale version, changed feedback or a departure from Discoveries prevents the entire write. Feedback uses the separate CSRF-protected staff route. Keep private research, the profile, keys and worker receipts off the website and out of version control.
+
 Choose **Explore artists** under **Sort lots** for one work per artist before repeats, in catalog order within each round. Uncredited lots share one turn per round. Every matching lot stays available.
 
 **Hide After & Attributed** in Discoveries starts with the Catalog’s setting. Toggle it beside **Sort lots** to filter the entire sale day and return to page one. **Jeremy’s Catalog** restores the original Catalog settings. These controls leave saved research, artist tracking and lot placement unchanged.

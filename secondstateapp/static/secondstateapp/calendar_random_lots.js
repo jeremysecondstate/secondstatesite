@@ -26,12 +26,20 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     artist: {details: element("random-lots-artists"), list: element("random-lots-artist-filters"),
       summary: element("random-lots-artists-summary"), all: "All artists"},
   };
+  const recommendations = {
+    priority: "Priority Research", curatorial: "Curatorial Picks",
+    market: "Market Opportunities", watch: "Artists to Watch",
+  };
   const guides = {
     all: "Worth a look highlights market mismatches and works cataloged as hand-signed or numbered.",
     picks: "These lots have a market mismatch or a catalog reference to a hand signature or edition number.",
     mismatch: "A current market review identifies a stronger resale venue. Each card explains why.",
     signed: "The catalog describes a hand, pencil or ink signature. Check the image and attribution.",
     numbered: "The catalog suggests a numbered edition. Check the impression in the original listing.",
+    priority: "The analyst recommends researching these lots first. Each note explains what to check.",
+    curatorial: "The analyst selected these works for their artistic or historical interest.",
+    market: "The analyst sees a market opportunity worth investigating. Check the evidence and cautions on each lot.",
+    watch: "These artists merit a closer look. Saving feedback leaves the watchlist unchanged.",
   };
   const focuses = Object.keys(guides);
   const orders = new Set(["catalog", "explore", "artist", "house", "estimate-desc", "estimate-asc"]);
@@ -98,6 +106,12 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     for (const key of focuses) {
       element("discovery-" + key + "-count").textContent = counts?.[key] == null ? "–" : String(counts[key]);
     }
+    if (!counts) return;
+    const keys = Object.keys(recommendations);
+    const hasMatches = keys.some(key => counts[key] > 0);
+    element("discovery-analyst").hidden = !keys.some(key => counts[key] != null);
+    element("discovery-recommendations").hidden = !hasMatches && !keys.includes(filters.focus);
+    element("discovery-analyst-empty").hidden = hasMatches || keys.includes(filters.focus);
   }
 
   const searchText = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -161,6 +175,140 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     }
     list.replaceChildren(...buttons);
     if (focusedKey !== undefined) (focusTarget || buttons[0]).focus({preventScroll: true});
+  }
+
+  const reviewDate = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles", month: "short", day: "numeric", year: "numeric",
+  });
+
+  function node(tag, className, text) {
+    const item = document.createElement(tag);
+    item.className = className;
+    if (text) item.textContent = text;
+    return item;
+  }
+
+  function analystNote(review) {
+    const names = Object.keys(recommendations).filter(key => review.labels.includes(key)).map(key => recommendations[key]);
+    const note = node("section", "discovery-review");
+    note.setAttribute("aria-label", "Analyst review");
+    const title = node("div", "discovery-review-heading");
+    title.append(node("strong", "", names.join(" · ") || "Analyst note"));
+    const when = new Date(review.reviewed_at);
+    if (review.reviewed_at && Number.isFinite(when.getTime())) {
+      const time = node("time", "", reviewDate.format(when));
+      time.dateTime = when.toISOString();
+      title.append(time);
+    }
+    note.append(title);
+    // Full reviews can run to several thousand characters. Keep the lead and
+    // any cautions visible while users compare neighboring cards.
+    if (review.reason.length > 340) {
+      const lead = review.reason.slice(0, 260).replace(/\s+\S*$/, "");
+      const detail = node("details", "");
+      detail.append(node("summary", "", "Full review"), node("p", "", review.reason));
+      note.append(node("p", "discovery-review-lead", lead + "…"), detail);
+    } else if (review.reason) note.append(node("p", "", review.reason));
+    if (review.cautions) note.append(node("p", "discovery-cautions", "Caution — " + review.cautions));
+    const links = [];
+    for (const source of review.sources) {
+      let url;
+      try { url = new URL(source.url); } catch { continue; }
+      if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) continue;
+      const link = node("a", "", (source.label || url.hostname) + " ↗");
+      link.href = url.href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      links.push(link);
+    }
+    if (links.length) {
+      const sources = node("details", "discovery-sources");
+      sources.append(node("summary", "", "Sources (" + links.length + ")"), ...links);
+      note.append(sources);
+    }
+    return note;
+  }
+
+  const saving = new Map();
+  const feedbackNames = {interesting: "Interesting", pass: "Pass", track: "Consider tracking artist"};
+
+  async function saveFeedback(id, fingerprint, feedback) {
+    const response = await window.fetch(panel.dataset.feedbackUrl, {
+      method: "POST", credentials: "same-origin",
+      headers: {"X-CSRFToken": element("calendar-csrf-token").dataset.token,
+        "Content-Type": "application/json", Accept: "application/json"},
+      body: JSON.stringify({id, fingerprint, feedback}),
+    });
+    if (response.status === 409) return {stale: true};
+    if (!response.ok) throw new Error("Feedback unavailable");
+    const result = await response.json();
+    if (!result.ok || result.id !== id || result.feedback !== feedback) throw new Error("Unexpected feedback");
+    return result;
+  }
+
+  function feedbackControls(lot) {
+    const review = lot.discovery;
+    const key = () => lot.id + "/" + review.fingerprint;
+    const group = node("div", "discovery-feedback");
+    group.setAttribute("role", "group");
+    group.setAttribute("aria-label", "Feedback for " + (lot.title || "lot " + lot.id));
+    const message = node("div", "discovery-feedback-status");
+    message.setAttribute("role", "status");
+    const buttons = Object.entries(feedbackNames).map(([value, name]) => {
+      const button = node("button", "", name);
+      button.type = "button";
+      button.value = value;
+      if (value === "track") button.title = "Saves feedback only. Your artist watchlist stays unchanged.";
+      button.addEventListener("click", () => {
+        const version = key();
+        if (saving.has(version)) return;
+        const next = review.feedback === value ? "" : value;
+        const request = saveFeedback(lot.id, review.fingerprint, next).finally(() => saving.delete(version));
+        saving.set(version, request);
+        follow(request);
+      });
+      return button;
+    });
+    group.append(...buttons, message);
+    function update(busy) {
+      for (const button of buttons) {
+        button.setAttribute("aria-pressed", String(review.feedback === button.value));
+        button.setAttribute("aria-disabled", String(busy));
+      }
+    }
+    async function follow(request) {
+      update(true);
+      message.textContent = "Saving…";
+      try {
+        const result = await request;
+        if (result.stale) {
+          message.textContent = "This lot changed. Refresh the page before saving feedback.";
+          return;
+        }
+        review.feedback = result.feedback;
+        if (result.fingerprint) review.fingerprint = result.fingerprint;
+        message.textContent = review.feedback === "track" ? "Feedback saved. The watchlist is unchanged."
+          : review.feedback ? "Feedback saved." : "Feedback removed.";
+      } catch {
+        message.textContent = "Couldn’t save feedback. Please try again.";
+      } finally {
+        update(false);
+      }
+    }
+    // Keep the controls in sync when filtering redraws a card while saving.
+    if (saving.has(key())) follow(saving.get(key()));
+    else update(false);
+    return group;
+  }
+
+  function discoveryCard(lot) {
+    const card = renderCard(lot);
+    if (lot.discovery) {
+      const controls = card.querySelector(".lot-controls");
+      if (lot.discovery.reviewed_at) controls.before(analystNote(lot.discovery));
+      controls.before(feedbackControls(lot));
+    }
+    return card;
   }
 
   async function loadPrices(url, request) {
@@ -241,7 +389,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
         renderChoices("artist");
       }
       lots = data.lots;
-      grid.replaceChildren(...lots.map(renderCard));
+      grid.replaceChildren(...lots.map(discoveryCard));
       grid.setAttribute("aria-busy", "false");
       page = data.page;
       if (number !== page) writeLocation(page, "replaceState");

@@ -9,6 +9,7 @@ from . import (
     capital_dashboard_views,
     catalog_api_views,
     consignment_proposals,
+    discovery_views,
     ordering_views,
     research_queue_views,
     resale_research,
@@ -54,6 +55,8 @@ urlpatterns = [
     path("calendar/sync/", calendar_views.sync_auction_calendar, name="auction_calendar_sync"),
     path("calendar/reconciliation/", calendar_reconciliation_views.calendar_reconciliation, name="calendar_reconciliation"),
     path("calendar/market-review/", calendar_market_review_views.calendar_market_review, name="calendar_market_review"),
+    path("calendar/discoveries/review/", discovery_views.discovery_review, name="discovery_review"),
+    path("calendar/discoveries/feedback/", discovery_views.discovery_feedback, name="discovery_feedback"),
     path("calendar/watchlist/", watchlist_shared_views.shared_artist_watchlist, name="shared_artist_watchlist"),
     path("calendar/inventory/", calendar_views.auction_calendar_inventory, name="auction_calendar_inventory"),
     path(

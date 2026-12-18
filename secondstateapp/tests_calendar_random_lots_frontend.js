@@ -6,10 +6,10 @@ const CalendarCurrency = require("./static/secondstateapp/calendar_currency.js")
 
 function gallery(search, fetchPage, options) {
   const elements = new Map();
-  function createElement() {
+  function createElement(tagName) {
     const node = new EventTarget();
     return Object.assign(node, {
-      value: "",
+      tagName, value: "",
       dataset: {},
       children: [],
       classList: {toggle() {}},
@@ -31,11 +31,21 @@ function gallery(search, fetchPage, options) {
   }
   const document = {getElementById: element, createElement, activeElement: null};
   element("random-lots-panel").dataset.url = "/calendar/random-lots/";
+  element("random-lots-panel").dataset.feedbackUrl = "/calendar/discoveries/feedback/";
+  element("calendar-csrf-token").dataset.token = "calendar-token";
   const location = new URL("/calendar/?" + search, "https://secondstate.art");
   const navigate = (_state, _title, url) => { location.href = url; };
   const window = {location, history: {pushState: navigate, replaceState: navigate}, fetch: fetchPage, CalendarCurrency};
   const prices = [];
-  const controller = createRandomLotsGallery(document, window, lot => lot.id,
+  const controller = createRandomLotsGallery(document, window, lot => {
+    if (!lot.discovery) return lot.id;
+    const card = createElement("article");
+    card.querySelector = selector => {
+      assert.equal(selector, ".lot-controls");
+      return {before: child => card.append(child)};
+    };
+    return card;
+  },
     (_grid, lots, quotes) => prices.push({lots, quotes}), options);
   return {
     element, location, controller, prices, document,
@@ -49,6 +59,126 @@ function response(day, page, total = 25) {
     lots: total ? [{id: page === 1 ? 31796 : 31342}] : [],
   })};
 }
+
+test("analyst recommendations are distinct from catalog signals and preserve sorting and history", async () => {
+  const day = "2026-12-18";
+  const g = gallery(`view=catalog&day=${day}&collection=random&collection_sort=artist&collection_page=3`, async url => ({
+    ok: true, json: async () => ({
+      day, page: Number(url.searchParams.get("page")), pages: 3, total: 55, day_total: 55, lots: [],
+      focus_counts: {all: 55, picks: 24, priority: 1, curatorial: 4, market: 2, watch: 0},
+    }),
+  }), {days: [day, "2026-12-19"]});
+  g.controller.syncView("catalog", day, 55);
+  await completeRequests();
+  assert.equal(g.element("discovery-analyst").hidden, false);
+  assert.equal(g.element("discovery-recommendations").hidden, false);
+  assert.equal(g.element("discovery-analyst-empty").hidden, true);
+  assert.equal(g.element("discovery-picks-count").textContent, "24");
+  for (const [key, total] of [["priority", "1"], ["curatorial", "4"], ["market", "2"], ["watch", "0"]]) {
+    g.click("discovery-" + key);
+    await completeRequests();
+    assert.equal(g.element("discovery-" + key + "-count").textContent, total);
+    assert.equal(g.element("discovery-" + key)["aria-pressed"], "true");
+    assert.equal(g.element("discovery-picks")["aria-pressed"], "false");
+    assert.equal(g.location.searchParams.get("collection_focus"), key);
+    assert.equal(g.location.searchParams.get("collection_sort"), "artist");
+    assert.equal(g.location.searchParams.has("collection_page"), false);
+    assert.equal(new URL(g.element("discoveries-later").href).searchParams.get("collection_focus"), key);
+  }
+  g.click("discovery-all");
+  assert.equal(g.location.searchParams.has("collection_focus"), false);
+  g.location.searchParams.set("collection_focus", "priority");
+  g.controller.syncView("catalog", day, 55);
+  await completeRequests();
+  assert.equal(g.element("discovery-priority")["aria-pressed"], "true");
+  assert.match(g.element("discovery-guide").textContent, /researching/);
+});
+
+const review = {
+  labels: ["priority", "watch"], reason: "<script>catalog wording</script>", cautions: "Confirm signature",
+  sources: [
+    {label: "<b>House</b>", url: "https://example.com/lot/1"},
+    {label: "Bad", url: "javascript:bad()"}, {label: "Bad", url: "/local"},
+    {label: "Bad", url: "https://spoof@example.com/"},
+  ],
+  feedback: "interesting", fingerprint: "abc", reviewed_at: "2026-12-19T03:45:00Z",
+};
+
+function feedbackGallery(discovery, post) {
+  const day = "2026-12-18";
+  const g = gallery(`view=catalog&day=${day}&collection=random`, async (url, options) => {
+    if (options.method === "POST") return post(url, options);
+    return {ok: true, json: async () => ({
+      day, total: 1, page: 1, pages: 1, focus_counts: {all: 1, priority: 0, curatorial: 0, market: 0, watch: 0},
+      lots: [{id: 11, title: "Untitled", discovery: {...discovery}}],
+    })};
+  });
+  g.controller.syncView("catalog", day, 1);
+  return g;
+}
+
+test("review labels, Pacific dates, cautions and public links render as safe text", async () => {
+  const g = feedbackGallery(review);
+  await completeRequests();
+  const [note, feedback] = g.element("random-lots-grid").children[0].children;
+  const [heading, reason, warning, sources] = note.children;
+  assert.equal(heading.children[0].textContent, "Priority Research · Artists to Watch");
+  assert.equal(heading.children[1].textContent, "Dec 18, 2026");
+  assert.equal(reason.textContent, review.reason);
+  assert.match(warning.textContent, /Confirm signature/);
+  assert.equal(sources.children.length, 2);
+  const link = sources.children[1];
+  assert.equal(link.href, review.sources[0].url);
+  assert.equal(link.rel, "noopener noreferrer");
+  assert.equal(link.textContent, "<b>House</b> ↗");
+  assert.equal(feedback.children[0]["aria-pressed"], "true");
+});
+
+test("unreviewed lots still save, replace and clear feedback with staff CSRF and lot identity", async () => {
+  const calls = [];
+  const g = feedbackGallery({feedback: "", fingerprint: "abc", reviewed_at: null}, (url, options) => {
+    calls.push([url, options]);
+    const {id, feedback, fingerprint} = JSON.parse(options.body);
+    return {ok: true, json: async () => ({ok: true, id, feedback, fingerprint: fingerprint + "x"})};
+  });
+  await completeRequests();
+  assert.equal(g.element("discovery-recommendations").hidden, true);
+  assert.equal(g.element("discovery-analyst-empty").hidden, false);
+  const card = g.element("random-lots-grid").children[0];
+  assert.equal(card.children.length, 1);
+  const [interesting, pass, track, message] = card.children[0].children;
+  for (const [button, feedback] of [[interesting, "interesting"], [pass, "pass"], [track, "track"], [track, ""]]) {
+    button.dispatchEvent(new Event("click"));
+    assert.equal(button["aria-disabled"], "true");
+    button.dispatchEvent(new Event("click"));
+    await completeRequests();
+    const [url, options] = calls.at(-1);
+    assert.equal(url, "/calendar/discoveries/feedback/");
+    assert.equal(options.credentials, "same-origin");
+    assert.equal(options.headers["X-CSRFToken"], "calendar-token");
+    assert.deepEqual(JSON.parse(options.body), {id: 11, feedback, fingerprint: "abc" + "x".repeat(calls.length - 1)});
+    assert.equal(g.controller.lots[0].discovery.feedback, feedback);
+    assert.equal(button["aria-disabled"], "false");
+    assert.equal(button["aria-pressed"], String(Boolean(feedback)));
+    if (feedback === "track") assert.match(message.textContent, /watchlist is unchanged/);
+  }
+  assert.equal(calls.length, 4);
+  assert.match(message.textContent, /removed/);
+});
+
+test("feedback conflicts and failed responses preserve the saved decision", async () => {
+  const responses = [{ok: false, status: 409}, {ok: true, json: async () => ({ok: true, id: 42, feedback: "pass"})}];
+  const g = feedbackGallery(review, () => responses.shift());
+  await completeRequests();
+  const [interesting, pass, , message] = g.element("random-lots-grid").children[0].children[1].children;
+  for (const error of [/Refresh/, /try again/]) {
+    pass.dispatchEvent(new Event("click"));
+    await completeRequests();
+    assert.match(message.textContent, error);
+    assert.equal(interesting["aria-pressed"], "true");
+    assert.equal(pass["aria-pressed"], "false");
+  }
+});
 
 test("Discoveries opens from Jeremy’s Calendar and stays separate from both Oliver views", async () => {
   const day = "2026-12-18";

@@ -72,6 +72,7 @@ class CalendarDiscoveryTests(TestCase):
                 self.assertEqual([card["id"] for card in result["lots"]], [lot.pk for lot in order])
                 self.assertEqual(result["focus_counts"], {
                     "all": 6, "picks": 5, "mismatch": 2, "signed": 3, "numbered": 3,
+                    "priority": 0, "curatorial": 0, "market": 0, "watch": 0,
                 })
         picks = self.gallery("picks", sort="estimate-asc")
         self.assertEqual([r["id"] for r in picks["lots"]], [lot.pk for lot in expected[1:]])
@@ -115,7 +116,10 @@ class CalendarDiscoveryTests(TestCase):
         data = self.gallery("signed", **options)
         self.assertEqual((data["day_total"], data["attribution_hidden"], data["total"]), (5, 1, 1))
         self.assertEqual([row["id"] for row in data["lots"]], [signed.pk])
-        self.assertEqual(data["focus_counts"], {"all": 2, "picks": 1, "mismatch": 0, "signed": 1, "numbered": 0})
+        self.assertEqual(data["focus_counts"], {
+            "all": 2, "picks": 1, "mismatch": 0, "signed": 1, "numbered": 0,
+            "priority": 0, "curatorial": 0, "market": 0, "watch": 0,
+        })
         self.assertEqual({r["key"]: r["count"] for r in data["facets"]["houses"]}, {"bonhams": 1, "other house": 1})
         self.assertEqual({r["key"]: r["count"] for r in data["facets"]["artists"]}, {"emin, tracey": 1})
         empty = self.gallery("numbered", **options)

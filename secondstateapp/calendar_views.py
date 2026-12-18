@@ -90,6 +90,7 @@ from .calendar_images import (
     store_saved_calendar_image,
 )
 from .currency import convert_to_usd
+from .discovery_reviews import LABELS as DISCOVERY_LABELS, current_review, discovery_state, evidence_fingerprint
 from .liveart_artist import liveart_artist_names_match, liveart_artist_search_name
 from .liveart_client import LiveArtAPIError, LiveArtClient, LiveArtConfigurationError
 from .liveart_manual import MAX_MANUAL_SALES, find_existing_sale, is_manual_web, normalize_manual_entry, retained_manual_candidates
@@ -115,7 +116,7 @@ MAX_SYNC_LOTS = 1000
 MAX_SYNC_BYTES = 2_000_000
 RANDOM_LOTS_CREATE_MODE = "random_lots_create_only"
 RANDOM_LOTS_BATCH = 100
-DISCOVERY_FOCUSES = ("all", "picks", "mismatch", "signed", "numbered")
+DISCOVERY_FOCUSES = ("all", "picks", "mismatch", "signed", "numbered", *DISCOVERY_LABELS)
 UNKNOWN_ARTIST_LABELS = {
     "unknown", "unknown artist", "anonymous", "anonymous artist", "uncredited", "unidentified", "unidentified artist",
 }
@@ -764,15 +765,20 @@ def _collection_credits(lots):
     return {row["id"]: row for row in rows}
 
 
-def _discovery_signals(collection, lots, credits):
+def _discovery_matches(collection, lots, credits):
     signals = {lot.pk: catalog_signals(lot) for lot in lots}
+    recommendations = {}
     if not signals:
-        return signals
-    # Only the small subset previously flagged needs full facts and evidence.
-    # Use the same retained attributions and venue rules as the visible cards.
+        return signals, recommendations
+    # Check the same facts as the cards, only for potential positive matches.
+    # Pending lots and reviewed passes don't need full records until their page.
     candidates = list(collection.filter(
-        market_review__status=AuctionLotMarketReview.Status.MISMATCH,
-    ).order_by().select_related("market_review").only(*CATALOG_FIELDS, "image_url", "market_review"))
+        Q(market_review__status=AuctionLotMarketReview.Status.MISMATCH)
+        | (Q(discovery_review__isnull=False) & ~Q(discovery_review__labels=[]))
+    ).order_by().select_related("market_review", "discovery_review").only(
+        *CATALOG_FIELDS, "image_url", "current_bid", "bid_count", "active", "sold_price", "sold_currency",
+        "market_review", "discovery_review",
+    ))
     if credits is None:
         credits = _collection_credits(candidates)
     for lot in candidates:
@@ -780,9 +786,13 @@ def _discovery_signals(collection, lots, credits):
             continue
         geography = sale_geography(lot)
         row = {**credits[lot.pk], "sale_country": geography["country_code"], "sale_region": geography["region"]}
-        if market_review_fields(lot, row)["market_mismatch"]:
+        row.update(market_review_fields(lot, row))
+        if row["market_mismatch"]:
             signals[lot.pk] = ["mismatch", *signals[lot.pk]]
-    return signals
+        review = getattr(lot, "discovery_review", None)
+        if review and (current := current_review(review, evidence_fingerprint(lot, row))):
+            recommendations[lot.pk] = current["labels"]
+    return signals, recommendations
 
 
 def _discovery_rank(signals):
@@ -814,7 +824,7 @@ def _explore_artists(catalog):
     return [lot for group in rounds for lot in group]
 
 
-def _filter_random_lots(lots, house, artist, include_facets, hidden_ids, focus, signals):
+def _filter_random_lots(lots, house, artist, include_facets, hidden_ids, focus, signals, recommendations):
     houses, artists, matches = {}, {}, []
     counts = dict.fromkeys(DISCOVERY_FOCUSES, 0) if focus else None
 
@@ -835,12 +845,14 @@ def _filter_random_lots(lots, house, artist, include_facets, hidden_ids, focus, 
         matches_artist = visible and (not artist or artist_key == artist)
         in_focus = True
         if focus:
-            labels = signals[lot.pk]
-            in_focus = focus == "all" or (focus == "picks" and bool(labels)) or focus in labels
+            # Automated catalog signals and reviewed recommendations can overlap.
+            # Keep the original Picks set independent of worker decisions.
+            labels = [*signals[lot.pk], *recommendations.get(lot.pk, ())]
+            in_focus = focus == "all" or (focus == "picks" and bool(signals[lot.pk])) or focus in labels
             # Each picker counts its options with the other filters applied.
             if matches_house and matches_artist:
                 counts["all"] += 1
-                counts["picks"] += int(bool(labels))
+                counts["picks"] += int(bool(signals[lot.pk]))
                 for label in labels:
                     counts[label] += 1
         if matches_house and matches_artist and in_focus:
@@ -900,11 +912,11 @@ def auction_calendar_random_lots(request):
     day_total = len(lots)
     credits = _collection_credits(lots) if hide_attributed else None
     hidden_ids = {pk for pk, row in (credits or {}).items() if row["attribution_label"] in ("After", "Attributed to")}
-    signals = _discovery_signals(collection, lots, credits) if focus else None
+    signals, recommendations = _discovery_matches(collection, lots, credits) if focus else ({}, {})
     facets = focus_counts = None
     if house or artist or include_facets or hidden_ids or focus:
         lots, facets, focus_counts = _filter_random_lots(
-            lots, house, artist, include_facets, hidden_ids, focus, signals,
+            lots, house, artist, include_facets, hidden_ids, focus, signals, recommendations,
         )
     # Repeated estimates, including unavailable conversions, share a result
     # during this request. The USD response can reuse it for the selected page.
@@ -948,11 +960,14 @@ def auction_calendar_random_lots(request):
         prices = {row["id"]: row for row in _catalog_usd_prices(page_lots, convert=convert)}
         cards = [prices[pk] for pk in ids if pk in prices]
     elif ids:
-        details = _with_catalog_details(page_lots).in_bulk()
+        details = _with_catalog_details(page_lots).select_related("discovery_review", "discovery_feedback").in_bulk()
         ordered_lots = [details[pk] for pk in ids if pk in details]
         selected_lot_ids = set(AuctionEmailBatchItem.objects.filter(batch__is_active=True).values_list("lot_id", flat=True))
         cards, _ = _catalog_rows(request, ordered_lots, zone, selected_lot_ids, selected_queue_state())
         for card in cards:
+            state = discovery_state(details[card["id"]], card)
+            review = state.pop("review") or {"labels": [], "reason": "", "cautions": "", "sources": [], "reviewed_at": None}
+            card["discovery"] = {**review, **state}
             card["image_url"] = card["images"][0] if card["images"] else ""
             day = card["calendar_day"]
             params = {"view": "research", "day": day, "lot": card["id"], "look": "dossier", "collection": "random"}

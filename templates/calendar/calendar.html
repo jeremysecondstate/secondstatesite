@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=discoveries-20261217">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=discovery-reviews-20261217">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
@@ -323,7 +323,7 @@
     <div class="day-gallery-pagination">
       <button id="day-gallery-more" type="button" hidden>Show more lots</button>
     </div>
-    <div id="random-lots-panel" data-url="{% url 'auction_calendar_random_lots' %}" hidden>
+    <div id="random-lots-panel" data-url="{% url 'auction_calendar_random_lots' %}" data-feedback-url="{% url 'discovery_feedback' %}" hidden>
       <header class="day-gallery-header discoveries-heading">
         <div>
           <p id="random-lots-date" class="calendar-kicker"></p>
@@ -338,6 +338,18 @@
           <button id="random-lots-back" class="day-gallery-browser-launch" type="button">← Jeremy’s Catalog</button>
         </div>
       </header>
+      <div id="discovery-analyst" class="discovery-analyst" hidden>
+        <div class="discovery-analyst-heading">
+          <span id="discovery-analyst-label">Analyst recommendations</span>
+          <span id="discovery-analyst-empty" hidden>No recommendations for this selection yet.</span>
+        </div>
+        <div id="discovery-recommendations" class="discovery-recommendations" role="group" aria-labelledby="discovery-analyst-label" aria-describedby="discovery-guide">
+          <button type="button" id="discovery-priority" aria-pressed="false" aria-controls="random-lots-grid">Priority Research <span id="discovery-priority-count"></span></button>
+          <button type="button" id="discovery-curatorial" aria-pressed="false" aria-controls="random-lots-grid">Curatorial Picks <span id="discovery-curatorial-count"></span></button>
+          <button type="button" id="discovery-market" aria-pressed="false" aria-controls="random-lots-grid">Market Opportunities <span id="discovery-market-count"></span></button>
+          <button type="button" id="discovery-watch" aria-pressed="false" aria-controls="random-lots-grid">Artists to Watch <span id="discovery-watch-count"></span></button>
+        </div>
+      </div>
       <div class="discovery-tools">
         <div class="discovery-filters" role="group" aria-label="Filter discoveries" aria-describedby="discovery-guide">
           <button type="button" id="discovery-all" aria-pressed="true">All lots <span id="discovery-all-count"></span></button>
@@ -539,7 +551,7 @@
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=catalog-order-20261215"></script>
-<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=discoveries-20261217"></script>
+<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=discovery-reviews-20261217"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261216"></script>
 <script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>

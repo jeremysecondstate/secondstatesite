@@ -287,6 +287,33 @@ class AuctionLotMarketReview(models.Model):
     reviewed_at = models.DateTimeField(auto_now=True)
 
 
+class AuctionLotDiscoveryReview(models.Model):
+    """The worker's most recent decision, tied to the evidence for this lot."""
+
+    lot = models.OneToOneField(AuctionWatchLot, on_delete=models.CASCADE, related_name="discovery_review")
+    fingerprint = models.CharField(max_length=64)
+    revision = models.PositiveIntegerField(default=1)
+    labels = models.JSONField(default=list, blank=True)
+    reason = models.TextField()
+    cautions = models.TextField(blank=True)
+    sources = models.JSONField(default=list, blank=True)
+    reviewed_at = models.DateTimeField(auto_now=True)
+
+
+class AuctionLotDiscoveryFeedback(models.Model):
+    """Staff preference stays attached to the saved lot across worker reviews."""
+
+    class Choice(models.TextChoices):
+        INTERESTING = "interesting", "Interesting"
+        PASS = "pass", "Pass"
+        TRACK = "track", "Track"
+
+    lot = models.OneToOneField(AuctionWatchLot, on_delete=models.CASCADE, related_name="discovery_feedback")
+    feedback = models.CharField(max_length=16, choices=Choice.choices, blank=True)
+    updated_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class AuctionMaxBidAnalysis(models.Model):
     """Normalized Artprice comparables and maximum-bid calculations for one lot."""
 

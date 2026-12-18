@@ -165,7 +165,13 @@ class CalendarRandomLotsTests(TestCase):
         panel = dom.find(id=trigger["aria-controls"])
         self.assertEqual(panel["data-url"], self.url)
         self.assertTrue(panel.has_attr("hidden"))
-        self.assertEqual(len(panel.select(".discovery-filters button")), 5)
+        self.assertEqual(panel["data-feedback-url"], reverse("discovery_feedback"))
+        self.assertEqual([button["id"] for button in panel.select(".discovery-filters button")], [
+            "discovery-all", "discovery-picks", "discovery-mismatch", "discovery-signed", "discovery-numbered",
+        ])
+        self.assertEqual([button["id"] for button in panel.select(".discovery-recommendations button")], [
+            "discovery-priority", "discovery-curatorial", "discovery-market", "discovery-watch",
+        ])
         self.assertIsNotNone(panel.select_one('#random-lots-sort option[value="explore"]'))
         toggle = panel.select_one("button#random-lots-hide-attributed")
         self.assertEqual(toggle.get_text(strip=True), "Hide After & Attributed")
