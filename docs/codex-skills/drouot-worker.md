@@ -15,7 +15,7 @@ Treat routine access, inspection, research, troubleshooting and repairs needed f
 
 Work in `C:/dev/secondstatesite`.
 
-Use `docs/invaluable-bulk-artists.md` as the sole artist list for the main Calendar and Catalog across both owners and all providers. Preserve source credits and qualifiers. Validate the full search scope, then check each surviving lot on its Pacific sale date. Only a credit matching a listed artist belongs in the main view. Every other saved lot, including uncredited work, belongs exclusively in that day’s **Random Lots**. Search hits and other lots in the same sale confer no eligibility.
+Use `docs/invaluable-bulk-artists.md` as the sole artist list for the main Calendar and Catalog across both owners and all providers. Preserve source credits and qualifiers. Validate the full search scope, then check each surviving lot on its Pacific sale date. Only a credit matching a listed artist belongs in the main view. Every other saved lot, including uncredited work, belongs exclusively in that day’s **Discoveries**. Search hits and other lots in the same sale confer no eligibility.
 
 Read and follow the [Drouot Worker brief](C:/dev/secondstatesite/docs/sched-tasks-codex/drouot-sched-task/drouot-worker.md) afresh for every invocation. Read its linked [Drouot collector guide](C:/dev/secondstatesite/docs/drouot-collector.md) before collection. Those documents define the fresh bookmark scope, browser evidence, artist and print-medium validation, pagination, date window, source identity, Calendar synchronization, recovery and reporting requirements.
 

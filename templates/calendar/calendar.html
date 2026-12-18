@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=random-attribution-20261217">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=discoveries-20261217">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
@@ -25,7 +25,7 @@
     <div>
       <p class="calendar-kicker">Artist Watchlist</p>
       <h1 id="calendar-title">Auction Calendar</h1>
-      <p>Showing lots by tracked artists. Find other lots in each day’s Random Lots. Times use {{ timezone_label }}.</p>
+      <p>Follow tracked artists in the catalogs or explore other lots in Discoveries. Times use {{ timezone_label }}.</p>
     </div>
     <div class="calendar-sync-note" title="Lots synchronized from the desktop Artist Watchlist">
       <span class="sync-dot" aria-hidden="true"></span>
@@ -43,6 +43,15 @@
     <span>View day as</span>
     <button id="calendar-view-toggle" type="button" aria-controls="calendar-layout" aria-pressed="true">Jeremy’s Calendar</button>
     <button id="catalog-view-toggle" type="button" aria-controls="day-gallery-catalog" aria-pressed="false">Jeremy’s Catalog</button>
+    <button id="random-lots-open" class="discoveries-toggle" type="button" aria-controls="random-lots-panel" aria-pressed="false" hidden>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+        <circle cx="12" cy="12" r="10"/>
+        <path d="M17.5 6.5 14 14l-7.5 3.5L10 10z" stroke-linejoin="round"/>
+        <path d="m10 10 7.5-3.5L14 14z" fill="currentColor"/>
+      </svg>
+      <span>Discoveries</span>
+      <span id="random-lots-count">{{ random_lots_count }}</span>
+    </button>
     <button id="oliver-calendar-view-toggle" type="button" aria-controls="calendar-layout" aria-pressed="false">Oliver’s Calendar</button>
     <button id="oliver-view-toggle" type="button" aria-controls="day-gallery-catalog" aria-pressed="false">Oliver’s Catalog</button>
     <a class="calendar-tray-link" href="{% url 'auction_email_tray' %}">Email Tray · <span data-email-tray-count>{{ email_selected_count }}</span></a>
@@ -74,7 +83,7 @@
         <div class="calendar-weekdays" aria-hidden="true">
           <span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span>
         </div>
-        <div class="calendar-grid" role="group" data-month-label="{{ month_title }}" aria-label="{{ month_title }} Jeremy’s auction calendar">
+        <div class="calendar-grid" role="group" data-month="{{ month_value }}" data-month-label="{{ month_title }}" aria-label="{{ month_title }} Jeremy’s auction calendar">
           {% for week in weeks %}
             {% for day in week %}
               <div
@@ -125,8 +134,8 @@
                     class="day-random-lots-link"
                     data-calendar-scope="all"
                     href="?month={{ month_value }}&amp;day={{ day.iso }}&amp;view=catalog&amp;collection=random"
-                    aria-label="Random Lots for {{ day.date|date:'l, F j, Y' }}, {{ day.random_lots_count }} saved lot{{ day.random_lots_count|pluralize }}"
-                  >Random Lots <span>{{ day.random_lots_count }}</span></a>
+                    aria-label="Discoveries for {{ day.date|date:'l, F j, Y' }}, {{ day.random_lots_count }} saved lot{{ day.random_lots_count|pluralize }}"
+                  >Discoveries <span>{{ day.random_lots_count }}</span></a>
                 </div>
               </div>
             {% endfor %}
@@ -272,12 +281,8 @@
           <span id="day-gallery-houses-summary" class="day-gallery-section-summary"></span>
         </span>
       </summary>
-      <div class="day-gallery-house-filters" role="group" aria-label="Auction houses and saved lots">
+      <div class="day-gallery-house-filters" role="group" aria-label="Auction houses">
         <div id="day-gallery-house-filters" class="day-gallery-house-choices"></div>
-        <button id="random-lots-open" class="day-gallery-filter" type="button" aria-controls="random-lots-panel" hidden>
-          <span class="day-gallery-filter-name">Random Lots</span>
-          <span id="random-lots-count" class="day-gallery-filter-count">{{ random_lots_count }}</span>
-        </button>
       </div>
     </details>
     <details id="day-gallery-artists" class="day-gallery-section day-gallery-artists" data-time-zone="{{ calendar_timezone }}" hidden>
@@ -318,19 +323,35 @@
     <div class="day-gallery-pagination">
       <button id="day-gallery-more" type="button" hidden>Show more lots</button>
     </div>
-    <section id="random-lots-panel" aria-labelledby="random-lots-title" data-url="{% url 'auction_calendar_random_lots' %}" hidden>
-      <header class="day-gallery-header">
+    <div id="random-lots-panel" data-url="{% url 'auction_calendar_random_lots' %}" hidden>
+      <header class="day-gallery-header discoveries-heading">
         <div>
           <p id="random-lots-date" class="calendar-kicker"></p>
-          <h2 id="random-lots-title" tabindex="-1">Random Lots<span aria-hidden="true">.</span></h2>
+          <h2 id="random-lots-title" tabindex="-1">Discoveries<span aria-hidden="true">.</span></h2>
           <p id="random-lots-status" role="status"></p>
         </div>
-        <div class="day-gallery-header-actions random-lots-actions">
-          <button id="random-lots-back" class="day-gallery-browser-launch" type="button">← Back to catalog</button>
+        <div class="day-gallery-header-actions">
+          <nav class="day-gallery-month-nav" aria-label="Days with discoveries">
+            <a id="discoveries-earlier">← Previous day</a>
+            <a id="discoveries-later">Next day →</a>
+          </nav>
+          <button id="random-lots-back" class="day-gallery-browser-launch" type="button">← Jeremy’s Catalog</button>
+        </div>
+      </header>
+      <div class="discovery-tools">
+        <div class="discovery-filters" role="group" aria-label="Filter discoveries" aria-describedby="discovery-guide">
+          <button type="button" id="discovery-all" aria-pressed="true">All lots <span id="discovery-all-count"></span></button>
+          <button type="button" id="discovery-picks" aria-pressed="false">Worth a look <span id="discovery-picks-count"></span></button>
+          <button type="button" id="discovery-mismatch" aria-pressed="false">Market mismatches <span id="discovery-mismatch-count"></span></button>
+          <button type="button" id="discovery-signed" aria-pressed="false">Hand-signed <span id="discovery-signed-count"></span></button>
+          <button type="button" id="discovery-numbered" aria-pressed="false">Numbered <span id="discovery-numbered-count"></span></button>
+        </div>
+        <div class="discovery-sorting">
           <button id="random-lots-hide-attributed" class="day-gallery-filter" type="button" aria-pressed="false" aria-controls="random-lots-grid random-lots-artist-filters random-lots-house-filters" aria-describedby="random-lots-status" title="Hide works marked After or Attributed to. Saved selections are kept.">Hide After &amp; Attributed</button>
           <label class="day-gallery-sort-label" for="random-lots-sort">Sort lots
             <select id="random-lots-sort" class="day-gallery-sort" aria-controls="random-lots-grid" aria-describedby="random-lots-sort-note">
-              <option value="catalog">Catalog order</option>
+              <option id="discovery-default-order" value="catalog">Catalog order</option>
+              <option value="explore">Explore artists</option>
               <option value="artist">Artist surname A–Z</option>
               <option value="house">Auction house</option>
               <option value="estimate-desc">Highest estimate first</option>
@@ -338,36 +359,43 @@
             </select>
           </label>
         </div>
-      </header>
+      </div>
+      <p class="day-gallery-sort-note">
+        <span id="discovery-guide"></span>
+        <button type="button" id="discovery-explore" aria-controls="random-lots-sort random-lots-grid" hidden>Explore one lot per artist first →</button>
+        <span id="discovery-explore-note" hidden>Each artist gets one lot before repeats. Uncredited works share one slot per round.</span>
+      </p>
       <p id="random-lots-sort-note" class="day-gallery-sort-note" hidden>Uses the low estimate in USD, or the high estimate when no low estimate is available. Lots without a USD estimate appear last.</p>
-      <details id="random-lots-houses" class="day-gallery-section">
-        <summary class="day-gallery-section-toggle">
-          <span>
-            <span id="random-lots-houses-title" class="day-gallery-section-title">Auction houses</span>
-            <span id="random-lots-houses-summary" class="day-gallery-section-summary" aria-live="polite"></span>
-          </span>
-        </summary>
-        <div id="random-lots-house-filters" class="day-gallery-house-filters random-lots-filter-list" role="group" aria-labelledby="random-lots-houses-title"></div>
-      </details>
-      <details id="random-lots-artists" class="day-gallery-section">
-        <summary class="day-gallery-section-toggle">
-          <span>
-            <span id="random-lots-artists-title" class="day-gallery-section-title">Artists this day</span>
-            <span id="random-lots-artists-summary" class="day-gallery-section-summary" aria-live="polite"></span>
-          </span>
-        </summary>
-        <label class="random-lots-search-label" for="random-lots-artist-search">Find an artist</label>
-        <input id="random-lots-artist-search" type="search" aria-controls="random-lots-artist-filters" autocomplete="off">
-        <div id="random-lots-artist-filters" class="day-gallery-house-filters random-lots-filter-list" role="group" aria-labelledby="random-lots-artists-title"></div>
-      </details>
+      <div class="discovery-refinements">
+        <details id="random-lots-houses" class="day-gallery-section">
+          <summary class="day-gallery-section-toggle">
+            <span>
+              <span id="random-lots-houses-title" class="day-gallery-section-title">Auction houses</span>
+              <span id="random-lots-houses-summary" class="day-gallery-section-summary" aria-live="polite"></span>
+            </span>
+          </summary>
+          <div id="random-lots-house-filters" class="day-gallery-house-filters random-lots-filter-list" role="group" aria-labelledby="random-lots-houses-title"></div>
+        </details>
+        <details id="random-lots-artists" class="day-gallery-section">
+          <summary class="day-gallery-section-toggle">
+            <span>
+              <span id="random-lots-artists-title" class="day-gallery-section-title">Artists this day</span>
+              <span id="random-lots-artists-summary" class="day-gallery-section-summary" aria-live="polite"></span>
+            </span>
+          </summary>
+          <label class="random-lots-search-label" for="random-lots-artist-search">Find an artist</label>
+          <input id="random-lots-artist-search" type="search" aria-controls="random-lots-artist-filters" autocomplete="off">
+          <div id="random-lots-artist-filters" class="day-gallery-house-filters random-lots-filter-list" role="group" aria-labelledby="random-lots-artists-title"></div>
+        </details>
+      </div>
       <button id="random-lots-retry" class="day-gallery-filter" type="button" hidden>Retry loading lots</button>
       <div id="random-lots-grid" class="day-gallery-grid"></div>
-      <nav id="random-lots-pagination" class="day-gallery-pagination" aria-label="Random Lots pages" hidden>
+      <nav id="random-lots-pagination" class="day-gallery-pagination" aria-label="Discoveries pages" hidden>
         <button id="random-lots-previous" type="button">← Previous page</button>
         <span id="random-lots-page"></span>
         <button id="random-lots-next" type="button">Next page →</button>
       </nav>
-    </section>
+    </div>
   </section>
 
   <section id="day-research-workspace" class="research-workspace" data-look="dossier" aria-labelledby="research-workspace-title" hidden>
@@ -511,7 +539,7 @@
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=catalog-order-20261215"></script>
-<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=random-attribution-20261217"></script>
+<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=discoveries-20261217"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261216"></script>
 <script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>
@@ -661,7 +689,7 @@
     const lots = inOliverScope() ? (data[day] || []).filter((lot) => lot.oliver_house === true) : (data[day] || []);
     if (activeView !== "research" || typeof retainedResearchId === "undefined"
       || !retainedResearchId || retainedResearchLot?.id !== retainedResearchId) return lots;
-    // An explicit Random Lots dossier is never part of the day’s watched lot array.
+    // A Discoveries dossier is never part of the day’s watched lot array.
     if (retainedResearchLot.random_research) return day === retainedResearchLot.calendar_day ? [retainedResearchLot] : lots;
     return lots.map((lot) => lot.id === retainedResearchLot.retained_listing.canonical_id ? retainedResearchLot : lot);
   };
@@ -3687,7 +3715,7 @@
 
   const renderResearchDays = () => {
     const random = Boolean(dayLots()[0]?.random_research);
-    researchBack.textContent = random ? "← Random Lots" : "← Calendar views";
+    researchBack.textContent = random ? "← Discoveries" : "← Calendar views";
     researchDaySelect.disabled = random;
     researchDaySelect.replaceChildren();
     const days = random ? [selectedDay] : galleryDays.filter((day) => scopedDayCount(day) || day === selectedDay);
@@ -3992,7 +4020,7 @@
       url.searchParams.set("lot", String(lot.id));
       url.searchParams.set("look", look);
       const current = new URLSearchParams(window.location.search);
-      for (const key of ["collection_page", "collection_sort", "collection_house", "collection_artist",
+      for (const key of ["collection_page", "collection_sort", "collection_house", "collection_artist", "collection_focus",
                          "hide_attributed", "collection_hide_attributed"]) {
         if (current.has(key)) url.searchParams.set(key, current.get(key));
       }
@@ -4119,7 +4147,7 @@
     open.append(...galleryImage(lot));
     if (bidResearch) appendText(open, "span", "bid-research-dossier", "Gallery Dossier ↗");
     visual.appendChild(open);
-    appendText(visual, "span", "day-gallery-lot-number", lot.lot_number ? `LOT ${lot.lot_number}` : card.dataset.randomLotId ? "RANDOM LOT" : "WATCHED LOT");
+    appendText(visual, "span", "day-gallery-lot-number", lot.lot_number ? `LOT ${lot.lot_number}` : card.dataset.randomLotId ? "DISCOVERY" : "WATCHED LOT");
     const emailButton = document.createElement("button");
     emailButton.type = "button";
     emailButton.className = "day-gallery-email";
@@ -4129,6 +4157,13 @@
     visual.appendChild(emailButton);
     const caption = document.createElement("div");
     caption.className = "day-gallery-caption";
+    if (lot.discovery_signals?.length) {
+      const reasons = [];
+      if (lot.discovery_signals.includes("mismatch")) reasons.push("Market mismatch");
+      if (lot.discovery_signals.includes("signed")) reasons.push("Listed as hand-signed");
+      if (lot.discovery_signals.includes("numbered")) reasons.push("Numbered edition");
+      if (reasons.length) appendText(caption, "p", "discovery-reasons", reasons.join(" · "));
+    }
     if (lot.won_by_us) appendText(caption, "span", "lot-won-badge", "✓ Won by SECONDSTATE");
     const artist = document.createElement("div");
     artist.className = "day-gallery-artist";
@@ -4339,7 +4374,7 @@
     galleryNext.disabled = !nextGalleryDay();
     const randomOnlyCount = activeView === "catalog" && data[selectedDay]?.length === 0 ? randomLotsByDay[selectedDay] : 0;
     galleryBrowserLaunch.disabled = !lots.length && !randomOnlyCount;
-    galleryBrowserLaunch.textContent = randomOnlyCount ? `Random Lots (${randomOnlyCount}) →` : "Research this day →";
+    galleryBrowserLaunch.textContent = randomOnlyCount ? `Discoveries (${randomOnlyCount}) →` : "Research this day →";
     if (activeView === "oliver" && galleryOrganization.house && !availableHouses.has(galleryOrganization.house)) {
       galleryOrganization.house = "";
     }
@@ -4739,7 +4774,7 @@
     researchTitle.textContent = selectedDay
       ? formatCalendarDay(selectedDay, {weekday: "long", month: "long", day: "numeric", year: "numeric"})
       : "Research workspace";
-    researchSubtitle.textContent = lots[0]?.random_research ? "Random Lots · Research for the selected lot" : lots.length
+    researchSubtitle.textContent = lots[0]?.random_research ? "Discoveries · Research for the selected lot" : lots.length
       ? `${lots.length} watched lot${lots.length === 1 ? "" : "s"} · Collect sources, compare sales, and set conditional bid ceilings`
       : "Choose a day with watched lots in Jeremy’s Calendar or Jeremy’s Catalog.";
     researchPrevious.disabled = lots.length < 2 || researchIndex <= 0;
@@ -5010,6 +5045,7 @@
     } else if (activeView !== "catalog") {
       url.searchParams.delete("collection");
       url.searchParams.delete("collection_sort");
+      url.searchParams.delete("collection_focus");
     }
     if (url.searchParams.get("collection") !== "random" || (url.searchParams.has("day") && url.searchParams.get("day") !== selectedDay)) {
       url.searchParams.delete("collection_page");
@@ -5219,7 +5255,10 @@
   };
 
   calendarViewToggle.addEventListener("click", () => setCalendarView("calendar"));
-  catalogViewToggle.addEventListener("click", () => setCalendarView("catalog"));
+  catalogViewToggle.addEventListener("click", () => {
+    galleryCatalog.randomLots?.close();
+    setCalendarView("catalog");
+  });
   oliverViewToggle.addEventListener("click", () => setCalendarView("oliver"));
   oliverCalendarViewToggle.addEventListener("click", () => setCalendarView("oliver-calendar"));
   document.getElementById("day-market-mismatches-launch").addEventListener("click", showDayMarketMismatches);
@@ -5290,11 +5329,12 @@
   };
   const openCalendarDayLink = (event) => {
     const link = event.currentTarget;
-    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+    if (!link.href || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
       || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
     const destination = new URL(link.href);
     const params = destination.searchParams;
     if (destination.origin !== window.location.origin || destination.pathname !== window.location.pathname
+      || (params.has("month") && params.get("month") !== document.querySelector(".calendar-grid").dataset.month)
       || !["catalog", "oliver"].includes(params.get("view"))
       || !dayButtons.some((button) => button.dataset.calendarDay === params.get("day"))) return;
     event.preventDefault();
@@ -5467,7 +5507,7 @@
         const link = document.createElement("a");
         link.href = `?day=${selectedDay}&view=catalog&collection=random`;
         link.className = "day-random-lots-link";
-        link.textContent = `Random Lots (${randomLotsByDay[selectedDay]}) →`;
+        link.textContent = `Discoveries (${randomLotsByDay[selectedDay]}) →`;
         link.addEventListener("click", openCalendarDayLink);
         list.appendChild(link);
       }
@@ -5601,7 +5641,8 @@
   researchDaySelect.addEventListener("change", () => selectCalendarDay(researchDaySelect.value));
   galleryCatalog.randomLots = window.createRandomLotsGallery(document, window,
     (lot) => galleryCard(lot),
-    (grid, lots, quotes) => { applyCurrencyQuotes(lots, quotes); refreshCurrencyNodes(grid); });
+    (grid, lots, quotes) => { applyCurrencyQuotes(lots, quotes); refreshCurrencyNodes(grid); },
+    {showCatalog: () => setCalendarView("catalog"), days: Object.keys(randomLotsByDay).sort(), openCalendarDayLink});
   const initialParams = new URLSearchParams(window.location.search);
   galleryHideAttributed = initialParams.get("hide_attributed") === "1";
   restoreGalleryOrganization(initialParams);

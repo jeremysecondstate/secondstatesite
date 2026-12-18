@@ -26,7 +26,7 @@ Verify the fix with relevant existing checks and, for layout or interaction chan
 
 ## Responsibilities and boundaries
 
-For both Jeremy and Oliver, only lots credited to artists in `docs/invaluable-bulk-artists.md` belong in the main Calendar and Catalog. Keep every other surviving lot, including uncredited work, exclusively in **Random Lots** on its Pacific sale day. Check day and month totals, filters, artist and house lists, and cards. No sale, bookmark, saved selection or URL parameter can expand the artist list.
+For both Jeremy and Oliver, only lots credited to artists in `docs/invaluable-bulk-artists.md` belong in the main Calendar and Catalog. Keep every other surviving lot, including uncredited work, exclusively in **Discoveries** on its Pacific sale day. Check day and month totals, filters, artist and house lists, and cards. No sale, bookmark, saved selection or URL parameter can expand the artist list.
 
 Search for and **remove duplicate lots displayed on the Calendar**, following the [Duplicate-lot review](#duplicate-lot-review) below, including duplicates across sources with different wording. Generally clean things up i.e., beautify it; keep it looking nice. Make cosmetic improvements. Make functionality improvements.
 

@@ -12,7 +12,7 @@ Check the six named Invaluable bulk searches in `C:/dev/secondstatesite/docs/art
 
 Keep this task and its active or replacement chat titled exactly `Invaluable Worker`. This chat also handles Jeremy's direct Invaluable-related requests; scheduled checks are limited to the workflow below. Run scheduled checks every hour. 
 
-Use `docs/invaluable-bulk-artists.md` as the sole artist list for the main Calendar and Catalog across both owners and all providers. Preserve source credits and qualifiers. Validate the full search scope, then check each surviving lot on its Pacific sale date. Only a credit matching a listed artist belongs in the main view. Every other saved lot, including uncredited work, belongs exclusively in that day’s **Random Lots**. Search hits and other lots in the same sale confer no eligibility.
+Use `docs/invaluable-bulk-artists.md` as the sole artist list for the main Calendar and Catalog across both owners and all providers. Preserve source credits and qualifiers. Validate the full search scope, then check each surviving lot on its Pacific sale date. Only a credit matching a listed artist belongs in the main view. Every other saved lot, including uncredited work, belongs exclusively in that day’s **Discoveries**. Search hits and other lots in the same sale confer no eligibility.
 
 ## Collect, validate and sync
 

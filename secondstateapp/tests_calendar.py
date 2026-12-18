@@ -1076,7 +1076,7 @@ class AuctionCalendarViewTests(TestCase):
         )
         self.client.force_login(self.staff)
 
-        # Unknown and invalid artists are accessible only via Random Lots.
+        # Unknown and invalid artists are accessible only via Discoveries.
         response = self.client.get(reverse("auction_calendar"), {"month": "2026-07", "artists": "all"})
 
         details = {item["id"]: item for item in response.context["calendar_data"]["2026-07-25"]}

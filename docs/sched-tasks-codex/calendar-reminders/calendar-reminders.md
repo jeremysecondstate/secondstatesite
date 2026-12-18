@@ -13,7 +13,7 @@ The user explicitly authorized sending these recurring sales reminders through t
 
 Use these lists for scheduled reminders and open update drafts. Jeremy receives only Jeremy's stream. Oliver receives only Oliver's stream at his three addresses. Alex receives both streams. The timezone belongs to the stream. Jeremy's catalog includes all Calendar houses. Oliver's catalog uses the site's current `is_oliver_house()` filter. Their overlap is intentional.
 
-The main Calendar links for both owners show only lots credited to artists in `docs/invaluable-bulk-artists.md`. Other saved lots, including uncredited works, appear only in the Pacific sale day’s **Random Lots**. Respect these destinations when checking links. Never expand the main Calendar to match an all-artist inventory.
+The main Calendar links for both owners show only lots credited to artists in `docs/invaluable-bulk-artists.md`. Other saved lots, including uncredited works, appear only in the Pacific sale day’s **Discoveries**. Respect these destinations when checking links. Never expand the main Calendar to match an all-artist inventory.
 
 ## Send times
 

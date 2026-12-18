@@ -323,7 +323,7 @@ test("a zero-count Oliver house stays selected with no lot cards and All houses 
   assert.equal(context.galleryFilters.children[0].getAttribute("aria-pressed"), "true");
 });
 
-test("an empty watched catalog can open Random Lots without promoting a saved lot", () => {
+test("an empty watched catalog can open Discoveries without promoting a saved lot", () => {
   const p = page({[dayA]: []}, "catalog");
   for (const name of ["galleryDate", "gallerySummary", "galleryPrevious", "galleryNext", "galleryBrowserLaunch"]) {
     p[name] = new Element();
@@ -339,14 +339,14 @@ test("an empty watched catalog can open Random Lots without promoting a saved lo
   assert.equal(p.gallerySummary.textContent, "0 watched lots this day · 0 auction houses");
   assert.equal(p.galleryFilters.children[0].children[1].textContent, "0");
   assert.equal(p.galleryBrowserLaunch.disabled, false);
-  assert.match(p.galleryBrowserLaunch.textContent, /Random Lots \(27\)/);
+  assert.match(p.galleryBrowserLaunch.textContent, /Discoveries \(27\)/);
   p.galleryBrowserLaunch.click();
   assert.equal(opened, 1);
   assert.deepEqual(p.ids("dayLots()"), []);
   p.activeView = "oliver";
   p.run("renderGalleryCatalog()");
   assert.equal(p.galleryBrowserLaunch.disabled, true);
-  assert.doesNotMatch(p.galleryBrowserLaunch.textContent, /Random Lots/);
+  assert.doesNotMatch(p.galleryBrowserLaunch.textContent, /Discoveries/);
 });
 
 test("a random dossier requests its own price without filling the watched day's cache", async () => {

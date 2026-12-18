@@ -448,7 +448,7 @@ class SavedBidBoardCatalogTests(TestCase):
         other = self.create_lot("calendar-other", month=month)
         self.save_board(lot=other)
         no_board = self.create_lot("calendar-no-board", month=month)
-        # Exercise board joins on visible lots. The default fixture artist belongs in Random Lots.
+        # Exercise board joins on visible lots. The default fixture artist belongs in Discoveries.
         AuctionWatchLot.objects.filter(pk__in=[self.lot.pk, other.pk, no_board.pk]).update(artist="Joan Miró")
         with patch("secondstateapp.calendar_views.timezone.now", return_value=datetime(
             2026, 10, 15, 12, tzinfo=datetime_timezone.utc,

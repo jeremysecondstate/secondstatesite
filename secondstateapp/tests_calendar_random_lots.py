@@ -1,4 +1,4 @@
-"""Random Lots contains saved, off-catalog survivors on their current sale day."""
+"""Discoveries contains saved, off-catalog survivors on their current sale day."""
 
 import json
 from datetime import datetime, timezone
@@ -157,13 +157,16 @@ class CalendarRandomLotsTests(TestCase):
                   event_at=datetime(2026, 11, 23, 20, tzinfo=timezone.utc))
         response = self.client.get(reverse("auction_calendar"), {"day": "2026-11-24", "view": "catalog"})
         dom = BeautifulSoup(response.content, "html.parser")
-        houses = dom.select_one("#day-gallery-house-filters")
-        trigger = houses.find_next_sibling("button")
-        self.assertEqual(trigger.select_one(".day-gallery-filter-name").get_text(strip=True), "Random Lots")
-        self.assertEqual(trigger.select_one(".day-gallery-filter-count").get_text(strip=True), "0")
+        trigger = dom.select_one(".calendar-view-switch #catalog-view-toggle + #random-lots-open")
+        self.assertEqual(trigger.get_text(" ", strip=True), "Discoveries 0")
+        self.assertEqual(trigger["aria-pressed"], "false")
+        self.assertIsNone(dom.select_one("#day-gallery-houses #random-lots-open"))
+        self.assertNotIn("Random Lots", dom.get_text())
         panel = dom.find(id=trigger["aria-controls"])
         self.assertEqual(panel["data-url"], self.url)
         self.assertTrue(panel.has_attr("hidden"))
+        self.assertEqual(len(panel.select(".discovery-filters button")), 5)
+        self.assertIsNotNone(panel.select_one('#random-lots-sort option[value="explore"]'))
         toggle = panel.select_one("button#random-lots-hide-attributed")
         self.assertEqual(toggle.get_text(strip=True), "Hide After & Attributed")
         self.assertEqual(toggle["aria-pressed"], "false")
@@ -182,7 +185,7 @@ class CalendarRandomLotsTests(TestCase):
                 self.assertEqual(params["day"], [day])
                 self.assertEqual(params["collection"], ["random"])
                 self.assertEqual(params["view"], ["catalog"])
-                self.assertIn("Random Lots", link.get_text(" ", strip=True))
+                self.assertIn("Discoveries", link.get_text(" ", strip=True))
                 self.assertIn("1" if day == "2026-11-23" else "0", link.get_text(" ", strip=True))
 
     def test_empty_collection_and_page_limits(self):
@@ -267,7 +270,7 @@ class CalendarRandomLotsTests(TestCase):
         unknown = watch_lot(source_lot_id="unknown", artist="", artist_watchlist_name="")
         watch_lot(source_lot_id="regular", artist="After Joan Miró")
 
-        # The main Catalog's own setting must not activate the Random Lots filter.
+        # The main Catalog's own setting must not activate the Discoveries filter.
         full = self.client.get(self.url, {**params, "hide_attributed": "1"}).json()
         self.assertEqual((full["day_total"], full["total"], full["attribution_hidden"]), (5, 5, 0))
         self.assertEqual({row["id"]: row["attribution_label"] for row in full["lots"]}, {

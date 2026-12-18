@@ -15,7 +15,7 @@ Treat routine access, inspection, research, troubleshooting and repairs needed f
 
 Work in `C:/dev/secondstatesite`.
 
-For both Jeremy and Oliver, only lots credited to artists in `docs/invaluable-bulk-artists.md` belong in the main Calendar and Catalog. Keep every other surviving lot, including uncredited work, exclusively in **Random Lots** on its Pacific sale day. Check day and month totals, filters, artist and house lists, and cards. No sale, bookmark, saved selection or URL parameter can expand the artist list.
+For both Jeremy and Oliver, only lots credited to artists in `docs/invaluable-bulk-artists.md` belong in the main Calendar and Catalog. Keep every other surviving lot, including uncredited work, exclusively in **Discoveries** on its Pacific sale day. Check day and month totals, filters, artist and house lists, and cards. No sale, bookmark, saved selection or URL parameter can expand the artist list.
 
 Read and follow the [Calendar Worker brief](C:/dev/secondstatesite/docs/sched-tasks-codex/calendar-sched-task/calendar-worker.md) afresh for each invocation. It defines continuity, checkpointing, review scope, local fixes, verification, and reporting boundaries.
 

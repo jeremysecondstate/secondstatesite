@@ -264,7 +264,7 @@ test("retained board and research links follow the current owner after switching
   assert.equal(JSON.stringify(source), before, "navigation must not change saved records");
 });
 
-test("Random Lots cards use the saved owner's dossier, Email Tray and retained board controls", async () => {
+test("Discoveries cards use the saved owner's dossier, Email Tray and retained board controls", async () => {
   const regular = lot(20);
   const saved = lot(21, {calendar_day: "2026-11-04",
     research_url: "/calendar/?view=research&day=2026-11-04&lot=21&look=dossier&collection=random",

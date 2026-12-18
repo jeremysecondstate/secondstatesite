@@ -12,9 +12,15 @@ Posted Invaluable sale results sync as separate `sold_price` and `sold_currency`
 
 ## Data flow
 
-Both main Calendars and Catalogs require a credit matching the [Calendar artist list](invaluable-bulk-artists.md). Oliver’s house restrictions also apply. All other surviving lots, including uncredited works, appear only in Random Lots on their Pacific sale day. A search result or a full catalog import cannot qualify a lot on its own.
+Both main Calendars and Catalogs require a credit matching the [Calendar artist list](invaluable-bulk-artists.md). Oliver’s house restrictions also apply. All other surviving lots, including uncredited works, appear only in Discoveries on their Pacific sale day. A search result or a full catalog import cannot qualify a lot on its own.
 
-**Hide After & Attributed** in Random Lots starts with the Catalog’s setting. Toggle it beside **Sort lots** to filter the entire sale day and return to page one. House and artist counts reflect the filter. **Back to catalog** restores the original Catalog settings. The filter leaves saved research and lot placement unchanged.
+**Discoveries** opens beside Jeremy’s Catalog and from the link on each Calendar day. Its badge counts all discoveries on the selected Pacific day. Previous and next move between days with discoveries. Existing `collection=random` links, research dossiers and worker receipts keep their original identifiers.
+
+**Worth a look** combines current market mismatches with lots whose title or medium suggests hand signing or edition numbering. Priority order shows market mismatches first, then both catalog signals, then signatures, then numbering. A lot can match several filters and appears once. The counts reflect the active house, artist and attribution filters. Catalog descriptions can be incomplete and require independent verification. These cues do not establish authenticity or value.
+
+Choose **Explore artists** under **Sort lots** for one work per artist before repeats, in catalog order within each round. Uncredited lots share one turn per round. Every matching lot stays available.
+
+**Hide After & Attributed** in Discoveries starts with the Catalog’s setting. Toggle it beside **Sort lots** to filter the entire sale day and return to page one. **Jeremy’s Catalog** restores the original Catalog settings. These controls leave saved research, artist tracking and lot placement unchanged.
 
 For the December 16, 2026 [Wright Editions & Works on Paper](https://www.wright20.com/auctions/2026/12/editions-works-on-paper) sale, cards in both areas link directly to Wright and retain their [Invaluable listings](https://www.invaluable.com/catalog/ZSDKYGJLP1). Link matching checks the provider, house, start time, catalog if supplied, and each verified provider ID and lot number pair.
 

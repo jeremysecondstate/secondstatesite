@@ -151,7 +151,7 @@ test("a saved lot URL or title search alone cannot supply a visual search artist
   }
 });
 
-test("a multi-artist Random Lots card and its dossier offer each named visual search once", () => {
+test("a multi-artist Discoveries card and its dossier offer each named visual search once", () => {
   const icart = {artist: "Louis Icart", url: "https://www.artprice.com/visual-search/search?filter_idartists=14235&filter_idcategories=2"};
   const indiana = {artist: "Robert Indiana", url: "https://www.artprice.com/visual-search/search?filter_idartists=14269&filter_idcategories=2"};
   const source = lot({artist: "Multiple artists", calendar_day: "2026-12-16", research_url: "/calendar/?lot=123",

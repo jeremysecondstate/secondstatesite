@@ -1,9 +1,13 @@
-/* Saved lots page separately from the selected day's tracked lots. */
-function createRandomLotsGallery(document, window, renderCard, updatePrices) {
+/* Discoveries keeps the legacy collection=random links and its own paging and filters. */
+function createRandomLotsGallery(document, window, renderCard, updatePrices,
+    {showCatalog, days = [], openCalendarDayLink} = {}) {
   const element = (id) => document.getElementById(id);
   const catalog = element("day-gallery-catalog");
   const panel = element("random-lots-panel");
   const open = element("random-lots-open");
+  const catalogToggle = element("catalog-view-toggle");
+  const earlier = element("discoveries-earlier");
+  const later = element("discoveries-later");
   const heading = element("random-lots-title");
   const status = element("random-lots-status");
   const grid = element("random-lots-grid");
@@ -22,11 +26,20 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
     artist: {details: element("random-lots-artists"), list: element("random-lots-artist-filters"),
       summary: element("random-lots-artists-summary"), all: "All artists"},
   };
-  const orders = new Set(["catalog", "artist", "house", "estimate-desc", "estimate-asc"]);
+  const guides = {
+    all: "Worth a look highlights market mismatches and works cataloged as hand-signed or numbered.",
+    picks: "These lots have a market mismatch or a catalog reference to a hand signature or edition number.",
+    mismatch: "A current market review identifies a stronger resale venue. Each card explains why.",
+    signed: "The catalog describes a hand, pencil or ink signature. Check the image and attribution.",
+    numbered: "The catalog suggests a numbered edition. Check the impression in the original listing.",
+  };
+  const focuses = Object.keys(guides);
+  const orders = new Set(["catalog", "explore", "artist", "house", "estimate-desc", "estimate-asc"]);
+  let currentView = "";
   let saleDay = "";
   let loadedDay = "";
   let loadedOrder = "catalog";
-  let filters = {house: "", artist: "", hideAttributed: false};
+  let filters = {house: "", artist: "", hideAttributed: false, focus: "all"};
   let choices = {houses: [], artists: []};
   let lots = [];
   let page = 0;
@@ -34,13 +47,17 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
 
   function filtersChanged(selection) {
     return selection.house !== filters.house || selection.artist !== filters.artist ||
-      selection.hideAttributed !== filters.hideAttributed;
+      selection.hideAttributed !== filters.hideAttributed || selection.focus !== filters.focus;
   }
 
   function writeLocation(number, method, order = loadedOrder, selection = filters) {
     const url = new URL(window.location.href);
-    if (number) url.searchParams.set("collection", "random");
-    else url.searchParams.delete("collection");
+    if (number) {
+      url.searchParams.set("view", "catalog");
+      url.searchParams.set("collection", "random");
+    } else url.searchParams.delete("collection");
+    if (number && selection.focus && selection.focus !== "all") url.searchParams.set("collection_focus", selection.focus);
+    else url.searchParams.delete("collection_focus");
     if (number > 1) url.searchParams.set("collection_page", number);
     else url.searchParams.delete("collection_page");
     if (number && order !== "catalog") url.searchParams.set("collection_sort", order);
@@ -57,6 +74,30 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
       url.searchParams.delete("collection_hide_attributed");
     }
     window.history[method](window.history.state, "", url);
+  }
+
+  function dayLink(link, day) {
+    if (!day) {
+      link.removeAttribute("href");
+      link.setAttribute("aria-disabled", "true");
+      link.title = "";
+      return;
+    }
+    const url = new URL(window.location.href);
+    url.searchParams.set("day", day);
+    url.searchParams.set("month", day.slice(0, 7));
+    for (const key of ["collection_page", "collection_house", "collection_artist", "filter", "artist"]) {
+      url.searchParams.delete(key);
+    }
+    link.href = url.href;
+    link.setAttribute("aria-disabled", "false");
+    link.title = "Discoveries for " + day;
+  }
+
+  function showCounts(counts) {
+    for (const key of focuses) {
+      element("discovery-" + key + "-count").textContent = counts?.[key] == null ? "–" : String(counts[key]);
+    }
   }
 
   const searchText = text => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
@@ -154,6 +195,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
     loadedOrder = order;
     filters = selection;
     if (changedDay || changedFilters) {
+      showCounts(null);
       if (changedDay) {
         choices = {houses: [], artists: []};
         artistSearch.value = "";
@@ -167,12 +209,13 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
     grid.setAttribute("aria-busy", "true");
     pagination.hidden = true;
     retry.hidden = true;
-    status.textContent = "Loading saved lots…";
+    status.textContent = "Loading discoveries…";
     const url = new URL(panel.dataset.url, window.location.origin);
     url.searchParams.set("day", day);
     url.searchParams.set("page", number);
     url.searchParams.set("sort", order);
     url.searchParams.set("facets", "1");
+    url.searchParams.set("collection_focus", selection.focus);
     if (selection.hideAttributed) url.searchParams.set("collection_hide_attributed", "1");
     for (const name of Object.keys(facetControls)) {
       if (selection[name]) url.searchParams.set("collection_" + name, selection[name]);
@@ -186,11 +229,12 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
         writeLocation(1, "replaceState");
         return loadPage(1);
       }
-      if (!response.ok) throw new Error("Random Lots unavailable");
+      if (!response.ok) throw new Error("Discoveries unavailable");
       const data = await response.json();
       if (request !== pending) return;
       if (data.day !== day) throw new Error("Unexpected sale date");
       if (data.sort != null && data.sort !== order) throw new Error("Unexpected sort order");
+      showCounts(data.focus_counts);
       if (data.facets) {
         choices = data.facets;
         renderChoices("house");
@@ -201,16 +245,16 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
       grid.setAttribute("aria-busy", "false");
       page = data.page;
       if (number !== page) writeLocation(page, "replaceState");
-      const filtered = Boolean(selection.house || selection.artist || selection.hideAttributed);
+      const filtered = Boolean(selection.house || selection.artist || selection.hideAttributed || selection.focus !== "all");
       if (data.day_total != null || !filtered) countBadge.textContent = String(data.day_total ?? data.total);
       if (filtered && data.day_total !== 0) {
         status.textContent = data.total
-          ? `${data.total} matching saved lot${data.total === 1 ? "" : "s"} for this date`
-          : "No saved lots match these filters.";
+          ? `${data.total} matching lot${data.total === 1 ? "" : "s"} of ${countBadge.textContent} discoveries`
+          : "No discoveries match these filters.";
       } else {
         status.textContent = data.total
-          ? `${data.total} saved lot${data.total === 1 ? "" : "s"} for this date`
-          : "No saved lots for this date.";
+          ? `${data.total} lot${data.total === 1 ? "" : "s"} beyond the watchlist`
+          : "No discoveries for this date.";
       }
       if (selection.hideAttributed && data.attribution_hidden) {
         status.textContent += `${data.total ? " · " : " "}${data.attribution_hidden} After / Attributed hidden`;
@@ -222,7 +266,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
       await loadPrices(url, request);
     } catch {
       if (request !== pending) return;
-      status.textContent = "The saved lots couldn’t load.";
+      status.textContent = "Discoveries couldn’t load.";
       retry.hidden = false;
     } finally {
       if (request === pending) {
@@ -234,9 +278,11 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
 
   function syncPanel() {
     const params = new URL(window.location.href).searchParams;
-    const visible = !open.hidden && params.get("collection") === "random";
+    const visible = currentView === "catalog" && Boolean(saleDay) && params.get("collection") === "random";
     const wasVisible = !panel.hidden;
     panel.hidden = !visible;
+    open.setAttribute("aria-pressed", String(visible));
+    catalogToggle.setAttribute("aria-pressed", String(currentView === "catalog" && !visible));
     catalog.classList.toggle("is-random-lots-open", visible);
     catalog.setAttribute("aria-labelledby", visible ? "random-lots-title" : "day-gallery-title");
     if (visible) {
@@ -245,17 +291,28 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
       const requestedOrder = params.get("collection_sort");
       const order = orders.has(requestedOrder) ? requestedOrder : "catalog";
       const selection = {
+        focus: focuses.includes(params.get("collection_focus")) ? params.get("collection_focus") : "all",
         house: params.get("collection_house") || "",
         artist: params.get("collection_artist") || "",
         hideAttributed: (params.get("collection_hide_attributed") ?? params.get("hide_attributed")) === "1",
       };
+      for (const key of focuses) element("discovery-" + key).setAttribute("aria-pressed", String(selection.focus === key));
+      dayLink(earlier, days.findLast(day => day < saleDay));
+      dayLink(later, days.find(day => day > saleDay));
+      const priority = selection.focus === "picks" && order === "catalog";
+      element("discovery-guide").textContent = priority
+        ? "Market mismatches come first, then lots listed as both hand-signed and numbered, then those with either detail."
+        : guides[selection.focus];
+      element("discovery-default-order").textContent = selection.focus === "picks" ? "Priority order" : "Catalog order";
+      element("discovery-explore-note").hidden = order !== "explore";
+      element("discovery-explore").hidden = order === "explore" || selection.focus !== "all";
       attributionToggle.setAttribute("aria-pressed", String(selection.hideAttributed));
       orderSelect.value = order;
       sortNote.hidden = !order.startsWith("estimate-");
       if (loadedDay !== saleDay || number !== page || order !== loadedOrder || filtersChanged(selection)) {
         loadPage(number, order, selection);
       }
-      if (!wasVisible) heading.focus();
+      if (!wasVisible) heading.focus({preventScroll: true});
     } else if (wasVisible) {
       pending?.abort();
       pending = null;
@@ -263,29 +320,42 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
       lots = [];
       artistSearch.value = "";
       grid.replaceChildren();
-      if (!open.hidden) {
-        element("day-gallery-houses").open = true;
-        open.focus();
-      }
+      if (currentView === "catalog") catalogToggle.focus({preventScroll: true});
     }
   }
 
   function syncView(view, day, count, dayLabel = day) {
+    currentView = view;
     if (day !== saleDay) countBadge.textContent = String(count || 0);
     saleDay = day;
-    open.hidden = view !== "catalog" || !day;
-    element("random-lots-date").textContent = day ? `Jeremy’s Catalog / ${dayLabel}` : "";
+    open.hidden = !["calendar", "catalog"].includes(view) || !day;
+    element("random-lots-date").textContent = dayLabel;
     syncPanel();
   }
 
   open.addEventListener("click", () => {
+    if (!panel.hidden) return;
     writeLocation(1, "pushState", "catalog", {});
-    syncPanel();
+    if (currentView !== "catalog") showCatalog();
+    else syncPanel();
   });
-  element("random-lots-back").addEventListener("click", () => {
-    writeLocation(0, "replaceState");
+  function close() {
+    if (new URL(window.location.href).searchParams.get("collection") !== "random") return;
+    writeLocation(0, "pushState");
     syncPanel();
-  });
+  }
+  element("random-lots-back").addEventListener("click", close);
+  if (openCalendarDayLink) {
+    earlier.addEventListener("click", openCalendarDayLink);
+    later.addEventListener("click", openCalendarDayLink);
+  }
+  for (const focus of focuses) {
+    element("discovery-" + focus).addEventListener("click", () => {
+      if (filters.focus === focus) return;
+      writeLocation(1, "pushState", focus === "picks" ? "catalog" : loadedOrder, {...filters, focus});
+      syncPanel();
+    });
+  }
   attributionToggle.addEventListener("click", () => {
     writeLocation(1, "pushState", loadedOrder, {...filters, hideAttributed: !filters.hideAttributed});
     syncPanel();
@@ -293,6 +363,11 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
   orderSelect.addEventListener("change", () => {
     writeLocation(1, "replaceState", orderSelect.value);
     syncPanel();
+  });
+  element("discovery-explore").addEventListener("click", () => {
+    writeLocation(1, "pushState", "explore");
+    syncPanel();
+    orderSelect.focus({preventScroll: true});
   });
   artistSearch.addEventListener("input", () => renderChoices("artist"));
   for (const [name, control] of Object.entries(facetControls)) {
@@ -308,7 +383,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices) {
   previous.addEventListener("click", () => goToPage(page - 1));
   next.addEventListener("click", () => goToPage(page + 1));
   retry.addEventListener("click", () => loadPage(page));
-  return {syncView, get lots() { return lots; }};
+  return {syncView, close, get lots() { return lots; }};
 }
 
 if (typeof module !== "undefined" && module.exports) module.exports = {createRandomLotsGallery};

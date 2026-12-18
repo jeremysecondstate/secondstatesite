@@ -85,7 +85,7 @@ const sale = (house, count, changes = {}) => ({auction_house: house, lot_count: 
 function page(data, view = "calendar") {
   const elements = new Map();
   const listeners = new Map();
-  const grid = Object.assign(new Element(), {dataset: {monthLabel: "November 2026"}});
+  const grid = Object.assign(new Element(), {dataset: {month: "2026-11", monthLabel: "November 2026"}});
   const upcoming = ["all", "oliver"].map(scope => Object.assign(new Element(), {dataset: {calendarUpcomingScope: scope}}));
   const monthLinks = [{href: "https://secondstate.art/calendar/?month=2026-12"}];
   const dayButtons = Object.entries(data).map(([day, lots]) => {
@@ -212,7 +212,17 @@ test("month catalog links preserve edits, filters and scope without reloading th
   assert.equal(p.run("dayLots()[0]"), watched);
 });
 
-test("an in-flight day request can switch to Random Lots, retry and return without extra requests", async () => {
+test("disabled Discoveries arrows do nothing and changing months loads the destination grid", () => {
+  const p = page({[dayA]: [], "2026-12-01": []});
+  const link = p.randomLinks[1];
+  link.href = "";
+  assert.equal(follow(link).prevented, undefined);
+  link.href = "https://secondstate.art/calendar/?month=2026-12&day=2026-12-01&view=catalog&collection=random";
+  assert.equal(follow(link).prevented, undefined);
+  assert.equal(p.window.history.pushes, 0);
+});
+
+test("an in-flight day request can switch to Discoveries, retry and return without extra requests", async () => {
   const p = page({[dayA]: [lot(1, true)], [dayB]: [lot(2, false)]});
   delete p.data[dayB];
   const requests = [];
@@ -249,7 +259,7 @@ test("an in-flight day request can switch to Random Lots, retry and return witho
   assert.equal(requests.length, 2);
 });
 
-test("legacy artist scope parameters disappear from navigation, including days with only Random Lots", () => {
+test("legacy artist scope parameters disappear from navigation, including days with only Discoveries", () => {
   const p = page({[dayA]: [lot(1, true)], [dayB]: []});
   p.setLocation(p.window.location.href + "&artists=all");
   p.randomLotsByDay[dayB] = 12;
@@ -261,7 +271,7 @@ test("legacy artist scope parameters disappear from navigation, including days w
   p.run(`showDay("${dayB}")`);
   assert.deepEqual(p.sidebarIds(), []);
   assert.equal(p.researchLaunch.hidden, true);
-  assert.match(p.list.textContent, /Random Lots \(12\)/);
+  assert.match(p.list.textContent, /Discoveries \(12\)/);
   p.galleryCatalog.randomLots = {syncView(view, day, count) { p.panel = [view, day, count]; }};
   assert.equal(follow(p.randomLinks[1]).prevented, true);
   assert.deepEqual(p.panel, ["catalog", dayB, 12]);
@@ -269,7 +279,7 @@ test("legacy artist scope parameters disappear from navigation, including days w
   assert.equal(new URL(p.window.location.href).searchParams.get("collection"), "random");
 });
 
-test("a Random Lots dossier stays isolated and returns to the same date and collection page", () => {
+test("a Discoveries dossier stays isolated and returns to the same date and collection page", () => {
   const p = page({[dayA]: [lot(1, true)], [dayB]: [lot(2, true)]}, "research");
   p.retainedResearchLot = lot(99, true, {random_research: true, calendar_day: dayA});
   p.retainedResearchId = 99;
@@ -282,7 +292,7 @@ test("a Random Lots dossier stays isolated and returns to the same date and coll
   assert.equal(p.run(`dayLots("${dayB}")[0].id`), 2);
   assert.equal(p.researchDaySelect.disabled, true);
   assert.equal(p.researchDaySelect.value, dayA);
-  assert.match(p.researchBack.textContent, /Random Lots/);
+  assert.match(p.researchBack.textContent, /Discoveries/);
   assert.equal(new URL(p.window.location.href).searchParams.has("artists"), false);
   assert.equal(new URL(p.window.location.href).searchParams.get("collection"), "random");
   p.researchBack.events.click();

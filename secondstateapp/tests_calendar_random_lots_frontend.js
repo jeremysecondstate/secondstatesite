@@ -4,7 +4,7 @@ const {test} = require("node:test");
 const {createRandomLotsGallery} = require("./static/secondstateapp/calendar_random_lots.js");
 const CalendarCurrency = require("./static/secondstateapp/calendar_currency.js");
 
-function gallery(search, fetchPage) {
+function gallery(search, fetchPage, options) {
   const elements = new Map();
   function createElement() {
     const node = new EventTarget();
@@ -14,6 +14,7 @@ function gallery(search, fetchPage) {
       children: [],
       classList: {toggle() {}},
       setAttribute(name, value) { this[name] = value; },
+      removeAttribute(name) { delete this[name]; },
       replaceChildren(...children) { this.children = children; },
       append(...children) { this.children.push(...children); },
       contains(target) { return this === target || this.children.some(child => child?.contains?.(target)); },
@@ -35,7 +36,7 @@ function gallery(search, fetchPage) {
   const window = {location, history: {pushState: navigate, replaceState: navigate}, fetch: fetchPage, CalendarCurrency};
   const prices = [];
   const controller = createRandomLotsGallery(document, window, lot => lot.id,
-    (_grid, lots, quotes) => prices.push({lots, quotes}));
+    (_grid, lots, quotes) => prices.push({lots, quotes}), options);
   return {
     element, location, controller, prices, document,
     click: id => element(id).dispatchEvent(new Event("click")),
@@ -48,6 +49,79 @@ function response(day, page, total = 25) {
     lots: total ? [{id: page === 1 ? 31796 : 31342}] : [],
   })};
 }
+
+test("Discoveries opens from Jeremy’s Calendar and stays separate from both Oliver views", async () => {
+  const day = "2026-12-18";
+  const g = gallery(`day=${day}`, async () => response(day, 1), {
+    days: ["2026-12-17", day, "2027-01-02"],
+    showCatalog() { g.controller.syncView("catalog", day, 25); },
+  });
+  const trigger = g.element("random-lots-open");
+  const catalog = g.element("catalog-view-toggle");
+  g.controller.syncView("calendar", day, 25);
+  assert.equal(trigger.hidden, false);
+  g.click("random-lots-open");
+  await completeRequests();
+  assert.equal(g.location.searchParams.get("view"), "catalog");
+  assert.equal(trigger["aria-pressed"], "true");
+  assert.equal(catalog["aria-pressed"], "false");
+  assert.equal(new URL(g.element("discoveries-later").href).searchParams.get("month"), "2027-01");
+  g.controller.close();
+  assert.equal(catalog["aria-pressed"], "true");
+  assert.equal(trigger["aria-pressed"], "false");
+  assert.equal(g.location.searchParams.has("collection"), false);
+  for (const view of ["oliver", "oliver-calendar", "research"]) {
+    g.controller.syncView(view, day, 25);
+    assert.equal(trigger.hidden, true);
+    assert.equal(g.element("random-lots-panel").hidden, true);
+  }
+});
+
+test("Worth a look resets paging, restores focus on back and lets you browse one artist at a time", async () => {
+  const day = "2026-12-18";
+  const query = `view=catalog&day=${day}&collection=random&collection_page=2&collection_house=finarte`;
+  const requests = [];
+  const g = gallery(query, async url => {
+    const focus = url.searchParams.get("collection_focus");
+    const sort = url.searchParams.get("sort");
+    const page = Number(url.searchParams.get("page"));
+    requests.push([focus, sort, page]);
+    return {ok: true, json: async () => ({
+      day, page, sort, total: focus === "picks" ? 10 : 50, day_total: 100, pages: 3,
+      focus_counts: {all: 50, picks: 10, signed: 5, numbered: 8, mismatch: 1},
+      lots: [{id: 12, discovery_signals: ["signed"]}],
+    })};
+  }, {days: [day, "2026-12-20"]});
+  g.controller.syncView("catalog", day, 100);
+  await completeRequests();
+  assert.equal(g.element("discovery-picks-count").textContent, "10");
+  g.click("discovery-picks");
+  await completeRequests();
+  assert.equal(g.element("random-lots-count").textContent, "100");
+  assert.equal(g.element("discovery-picks")["aria-pressed"], "true");
+  assert.equal(g.location.searchParams.get("collection_focus"), "picks");
+  assert.equal(g.location.searchParams.has("collection_page"), false);
+  const next = new URL(g.element("discoveries-later").href);
+  assert.equal(next.searchParams.get("collection_focus"), "picks");
+  assert.equal(next.searchParams.has("collection_house"), false);
+  const sort = g.element("random-lots-sort");
+  sort.value = "explore";
+  sort.dispatchEvent(new Event("change"));
+  await completeRequests();
+  assert.equal(g.element("discovery-explore-note").hidden, false);
+  assert.doesNotMatch(g.element("discovery-guide").textContent, /come first/);
+  g.location.search = query;
+  g.controller.syncView("catalog", day, 100);
+  await completeRequests();
+  assert.equal(g.element("discovery-all")["aria-pressed"], "true");
+  assert.equal(g.element("discovery-explore").hidden, false);
+  assert.deepEqual(requests, [["all", "catalog", 2], ["picks", "catalog", 1], ["picks", "explore", 1], ["all", "catalog", 2]]);
+  g.click("discovery-explore");
+  await completeRequests();
+  assert.deepEqual(requests.at(-1), ["all", "explore", 1]);
+  assert.equal(g.element("discovery-explore").hidden, true);
+  assert.equal(g.document.activeElement, sort);
+});
 
 test("opening and paging the saved collection preserves the selected catalog day and house", async () => {
   const search = "view=catalog&day=2026-11-24&house=AZ+Auction&hide_attributed=1";
@@ -84,7 +158,7 @@ test("opening and paging the saved collection preserves the selected catalog day
   assert.equal(g.location.searchParams.toString(), search);
 });
 
-test("Random Lots can show attributions independently of the Catalog and restore a filtered page", async () => {
+test("Discoveries can show attributions independently of the Catalog and restore a filtered page", async () => {
   const day = "2026-12-17";
   const catalog = `view=catalog&day=${day}&hide_attributed=1&sale_region=us&sort=price_asc`;
   const query = catalog + "&collection=random&collection_sort=estimate-desc&collection_page=2&collection_house=house&collection_artist=artist";
@@ -132,7 +206,7 @@ test("Random Lots can show attributions independently of the Catalog and restore
   assert.equal(g.location.searchParams.toString(), catalog);
 });
 
-test("a Random-only attribution toggle cancels stale cards and can undo an empty result", async () => {
+test("a Discoveries-only attribution toggle cancels stale cards and can undo an empty result", async () => {
   const day = "2026-12-17";
   const catalog = `view=catalog&day=${day}`;
   let finish;
@@ -154,7 +228,7 @@ test("a Random-only attribution toggle cancels stale cards and can undo an empty
   assert.equal(g.location.searchParams.get("collection_hide_attributed"), "1");
   assert.equal(g.location.searchParams.has("hide_attributed"), false);
   assert.deepEqual(g.controller.lots, []);
-  assert.match(g.element("random-lots-status").textContent, /No saved lots match.*2 After \/ Attributed hidden/);
+  assert.match(g.element("random-lots-status").textContent, /No discoveries match.*2 After \/ Attributed hidden/);
   assert.equal(g.element("random-lots-count").textContent, "2");
   g.click("random-lots-hide-attributed");
   await completeRequests();
@@ -272,7 +346,7 @@ test("changing the date with an open gallery replaces its count and ignores the 
   finishOldRequest(response(oldDay, 1));
   await completeRequests();
   assert.deepEqual(g.element("random-lots-grid").children, []);
-  assert.match(g.element("random-lots-status").textContent, /no saved lots/i);
+  assert.match(g.element("random-lots-status").textContent, /no discoveries/i);
   assert.equal(g.element("random-lots-pagination").hidden, true);
   assert.equal(g.element("random-lots-retry").hidden, true);
 });
@@ -392,18 +466,18 @@ test("restoring filter history cancels stale cards and keeps zero-match filters 
   })});
   await completeRequests();
   assert.equal(g.element("random-lots-count").textContent, "2");
-  assert.match(g.element("random-lots-status").textContent, /No saved lots match/);
+  assert.match(g.element("random-lots-status").textContent, /No discoveries match/);
   assert.equal(choice(g, "artist", "stale"), undefined);
   assert.equal(choice(g, "artist", "")["aria-pressed"], "false");
   assert.deepEqual(g.element("random-lots-grid").children, []);
   choose(g, "artist", "");
   await completeRequests();
-  assert.equal(g.element("random-lots-status").textContent, "2 saved lots for this date");
+  assert.equal(g.element("random-lots-status").textContent, "2 lots beyond the watchlist");
   assert.equal(choice(g, "artist", "")["aria-pressed"], "true");
   g.location.searchParams.set("day", nextDay);
   g.location.searchParams.set("collection_artist", "gone");
   g.controller.syncView("catalog", nextDay, 0);
   await completeRequests();
   assert.equal(g.element("random-lots-count").textContent, "0");
-  assert.equal(g.element("random-lots-status").textContent, "No saved lots for this date.");
+  assert.equal(g.element("random-lots-status").textContent, "No discoveries for this date.");
 });
