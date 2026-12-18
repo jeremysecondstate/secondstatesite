@@ -299,7 +299,6 @@ test("a zero-count Oliver house stays selected with no lot cards and All houses 
   for (const name of ["galleryDate", "gallerySummary", "galleryPrevious", "galleryNext", "galleryBrowserLaunch"]) {
     context[name] = new Element();
   }
-  context.document.getElementById("day-gallery-title").firstChild = new Element();
   context.formatCalendarDay = day => day;
   context.previousGalleryDay = () => undefined;
   context.nextGalleryDay = () => undefined;
@@ -328,7 +327,6 @@ test("an empty watched catalog can open Discoveries without promoting a saved lo
   for (const name of ["galleryDate", "gallerySummary", "galleryPrevious", "galleryNext", "galleryBrowserLaunch"]) {
     p[name] = new Element();
   }
-  p.document.getElementById("day-gallery-title").firstChild = new Element();
   p.previousGalleryDay = p.nextGalleryDay = () => undefined;
   p.randomLotsByDay = {[dayA]: 27};
   let opened = 0;
@@ -336,6 +334,8 @@ test("an empty watched catalog can open Discoveries without promoting a saved lo
   p.run(declaration("renderGalleryCatalog"));
   p.run(between('  galleryBrowserLaunch.addEventListener("click"', '  lotBrowserClose.addEventListener("click"'));
   p.run("renderGalleryCatalog()");
+  assert.equal(p.document.getElementById("day-gallery-name").textContent, "Jeremy’s Catalog");
+  assert.equal(p.galleryDate.textContent, p.formatCalendarDay(dayA));
   assert.equal(p.gallerySummary.textContent, "0 watched lots this day · 0 auction houses");
   assert.equal(p.galleryFilters.children[0].children[1].textContent, "0");
   assert.equal(p.galleryBrowserLaunch.disabled, false);
@@ -345,6 +345,8 @@ test("an empty watched catalog can open Discoveries without promoting a saved lo
   assert.deepEqual(p.ids("dayLots()"), []);
   p.activeView = "oliver";
   p.run("renderGalleryCatalog()");
+  assert.equal(p.document.getElementById("day-gallery-name").textContent, "Oliver’s Catalog");
+  assert.equal(p.galleryDate.textContent, p.formatCalendarDay(dayA));
   assert.equal(p.galleryBrowserLaunch.disabled, true);
   assert.doesNotMatch(p.galleryBrowserLaunch.textContent, /Discoveries/);
 });
@@ -834,7 +836,6 @@ test("a full catalog refresh preserves the selected artist and house selection i
   for (const name of ["galleryDate", "gallerySummary", "galleryPrevious", "galleryNext", "galleryBrowserLaunch"]) {
     context[name] = new Element();
   }
-  context.document.getElementById("day-gallery-title").firstChild = new Element();
   context.formatCalendarDay = day => day;
   context.previousGalleryDay = () => undefined;
   context.nextGalleryDay = () => undefined;
@@ -907,7 +908,6 @@ test("Bid Boards preserves an empty filter through full catalog refresh and neve
     lot(3, "Phillips", true, {liveart_research: {selected_ids: ["source-sale"]}}),
   ]});
   for (const name of ["galleryDate", "gallerySummary", "galleryPrevious", "galleryNext", "galleryBrowserLaunch"]) context[name] = new Element();
-  context.document.getElementById("day-gallery-title").firstChild = new Element();
   context.formatCalendarDay = day => day;
   context.previousGalleryDay = () => undefined;
   context.nextGalleryDay = () => undefined;
@@ -988,7 +988,6 @@ function houseNavigationPage(lots, view) {
   for (const name of ["calendarLayout", "researchWorkspace", "researchTitle", "auctionCalendar",
     "calendarPageShell", "calendarViewToggle", "catalogViewToggle", "oliverViewToggle",
     "galleryDate", "gallerySummary", "galleryPrevious", "galleryNext", "galleryBrowserLaunch"]) context[name] = new Element();
-  context.document.getElementById("day-gallery-title").firstChild = new Element();
   context.formatCalendarDay = day => day;
   context.previousGalleryDay = () => undefined;
   context.nextGalleryDay = () => undefined;

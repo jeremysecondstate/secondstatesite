@@ -9,7 +9,11 @@
   padding-top: 24px;
 }
 
-.auction-calendar.is-research-view > .calendar-hero,
+.calendar-page-shell.calendar-index {
+  padding-top: 18px;
+}
+
+.auction-calendar.is-research-view .calendar-sync-note,
 .auction-calendar.is-research-view > .email-tray-card {
   display: none;
 }
@@ -22,7 +26,7 @@
   --calendar-muted: rgba(255, 255, 255, .62);
 }
 
-.calendar-hero,
+.calendar-utilities,
 .calendar-toolbar,
 .calendar-layout,
 .month-nav,
@@ -30,11 +34,16 @@
   display: flex;
 }
 
-.calendar-hero {
-  align-items: flex-end;
+.calendar-utilities {
+  align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  margin-bottom: 36px;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-bottom: 16px;
+}
+
+.calendar-utilities .research-queue-navigation {
+  margin: 0;
 }
 
 .calendar-kicker,
@@ -47,15 +56,6 @@
   text-transform: uppercase;
 }
 
-.calendar-hero h1 {
-  margin: 0;
-  font-family: "Playfair Display", serif;
-  font-size: clamp(40px, 5vw, 68px);
-  font-weight: 500;
-  letter-spacing: -.035em;
-}
-
-.calendar-hero p:not(.calendar-kicker),
 .calendar-toolbar p {
   margin: 9px 0 0;
   color: var(--calendar-muted);
@@ -215,11 +215,12 @@
   border: 1px solid var(--calendar-line);
   border-radius: 999px;
   color: var(--calendar-muted);
-  font-size: 13px;
-  white-space: nowrap;
+  font-size: 12px;
+  overflow-wrap: anywhere;
 }
 
 .sync-dot {
+  flex-shrink: 0;
   width: 8px;
   height: 8px;
   border-radius: 50%;
@@ -2540,7 +2541,7 @@ body:has(.lot-browser[open]) {
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
-  margin-bottom: 26px;
+  margin-bottom: 16px;
   border: 1px solid var(--calendar-line);
   border-radius: 4px;
   background: rgba(9, 12, 14, .82);
@@ -2618,7 +2619,7 @@ body:has(.lot-browser[open]) {
 
 .day-gallery-catalog {
   min-width: 0;
-  padding: clamp(22px, 3vw, 42px);
+  padding: 20px clamp(22px, 3vw, 42px) clamp(22px, 3vw, 42px);
   border: 1px solid var(--calendar-line);
   border-radius: 4px;
   background: var(--calendar-panel);
@@ -2638,7 +2639,7 @@ body:has(.lot-browser[open]) {
   margin-bottom: 14px;
 }
 
-.day-gallery-header h2 {
+.discoveries-heading h2 {
   margin: 0;
   font-family: "Playfair Display", Georgia, serif;
   font-size: clamp(32px, 3.4vw, 44px);
@@ -2656,6 +2657,23 @@ body:has(.lot-browser[open]) {
   color: var(--calendar-muted);
   font-size: 13px;
   line-height: 1.5;
+}
+
+.catalog-heading {
+  align-items: center;
+  gap: 14px;
+  padding-bottom: 16px;
+}
+
+.catalog-heading h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+#day-gallery-summary {
+  margin-top: 3px;
 }
 
 .day-gallery-header > :last-child:not(:first-child) {
@@ -2700,6 +2718,17 @@ body:has(.lot-browser[open]) {
   margin-top: 4px;
   background: var(--calendar-gold-soft);
   color: var(--calendar-gold);
+}
+
+@media (min-width: 1120px) {
+  .catalog-heading .day-gallery-header-actions {
+    width: auto;
+    grid-template-columns: repeat(3, max-content);
+  }
+
+  .catalog-heading .day-gallery-browser-launch {
+    margin-top: 0;
+  }
 }
 
 .day-gallery-day-nav button:hover:not(:disabled),
@@ -4154,7 +4183,6 @@ button.day-gallery-visual {
     padding: 30px 14px 60px;
   }
 
-  .calendar-hero,
   .calendar-toolbar,
   .email-tray-heading {
     align-items: flex-start;
@@ -4163,10 +4191,6 @@ button.day-gallery-visual {
 
   .email-tray-meta {
     grid-template-columns: 1fr;
-  }
-
-  .calendar-sync-note {
-    align-self: flex-start;
   }
 
   .calendar-sidebar {

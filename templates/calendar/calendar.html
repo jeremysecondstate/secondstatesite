@@ -2,14 +2,14 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=discovery-reviews-20261217">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=compact-headings-20261218">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
   <link rel="stylesheet" href="{% static 'secondstateapp/research_queue.css' %}?v=queue-20261027">
 {% endblock %}
 
-{% block main_class %}calendar-page-shell{% endblock %}
+{% block main_class %}calendar-page-shell calendar-index{% endblock %}
 
 {% block content %}
 <section class="auction-calendar" aria-labelledby="calendar-title" data-market-review-start="{{ market_review_start }}">
@@ -21,23 +21,17 @@
     </div>
   {% endif %}
 
-  <header class="calendar-hero">
-    <div>
-      <p class="calendar-kicker">Artist Watchlist</p>
-      <h1 id="calendar-title">Auction Calendar</h1>
-      <p>Follow tracked artists in the catalogs or explore other lots in Discoveries. Times use {{ timezone_label }}.</p>
-    </div>
+  <header class="calendar-utilities">
+    <h1 id="calendar-title" class="visually-hidden">Auction Calendar</h1>
+    <nav class="research-queue-navigation" aria-label="LiveArt research queue">
+      <a class="research-queue-link" href="{% url 'auction_research_queue' %}">LiveArt Queue · <span data-research-queue-count>{{ research_queue_count }}</span></a>
+      <p>Save lots across dates, then tell the LiveArt Worker: “Process my LiveArt queue”.</p>
+    </nav>
     <div class="calendar-sync-note" title="Lots synchronized from the desktop Artist Watchlist">
       <span class="sync-dot" aria-hidden="true"></span>
-      {{ synced_lot_count }} synced lot{{ synced_lot_count|pluralize }}
+      {{ synced_lot_count }} synced lot{{ synced_lot_count|pluralize }} · {{ timezone_label }}
     </div>
   </header>
-
-  <nav class="research-queue-navigation" aria-label="LiveArt research queue">
-    <a class="research-queue-link" href="{% url 'auction_research_queue' %}">LiveArt Queue · <span data-research-queue-count>{{ research_queue_count }}</span></a>
-    <p>Save lots across dates, then tell the LiveArt Worker: “Process my LiveArt queue”.</p>
-  </nav>
-
 
   <div class="calendar-view-switch" role="group" aria-label="Auction calendar view">
     <span>View day as</span>
@@ -211,10 +205,12 @@
   </div>
 
   <section id="day-gallery-catalog" class="day-gallery-catalog" aria-labelledby="day-gallery-title" hidden>
-    <header class="day-gallery-header">
+    <header class="day-gallery-header catalog-heading">
       <div>
-        <p id="day-gallery-date" class="calendar-kicker">Auction Calendar</p>
-        <h2 id="day-gallery-title" tabindex="-1">Jeremy’s Catalog<span aria-hidden="true">.</span></h2>
+        <h2 id="day-gallery-title" tabindex="-1">
+          <span id="day-gallery-name" class="visually-hidden">Jeremy’s Catalog</span>
+          <span id="day-gallery-date">Choose a date</span>
+        </h2>
         <p id="day-gallery-summary">Choose a day to browse its watched lots.</p>
       </div>
       <div class="day-gallery-header-actions">
@@ -4371,12 +4367,12 @@
   };
 
   const renderGalleryCatalog = () => {
-    document.getElementById("day-gallery-title").firstChild.textContent = activeView === "oliver" ? "Oliver’s Catalog" : "Jeremy’s Catalog";
+    document.getElementById("day-gallery-name").textContent = activeView === "oliver" ? "Oliver’s Catalog" : "Jeremy’s Catalog";
     document.getElementById("day-gallery-scope").hidden = activeView !== "oliver";
     const lots = dayLots();
     galleryDate.textContent = selectedDay
-      ? `Auction Calendar / ${formatCalendarDay(selectedDay, {weekday: "long", year: "numeric", month: "long", day: "numeric"})}`
-      : "Auction Calendar / Choose a date";
+      ? formatCalendarDay(selectedDay, {weekday: "long", year: "numeric", month: "long", day: "numeric"})
+      : "Choose a date";
     const houses = new Set(lots.map(galleryHouseName));
     const availableHouses = activeView === "oliver" ? new Set([...oliverHouseNames, ...houses]) : houses;
     gallerySummary.textContent = `${lots.length} watched lot${lots.length === 1 ? "" : "s"} this day · `

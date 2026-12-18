@@ -702,6 +702,13 @@ class AuctionCalendarViewTests(TestCase):
         response = self.client.get(reverse("auction_calendar"), {"month": "2026-07"})
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<h1 id="calendar-title" class="visually-hidden">Auction Calendar</h1>', html=True)
+        self.assertContains(response, """
+            <h2 id="day-gallery-title" tabindex="-1">
+              <span id="day-gallery-name" class="visually-hidden">Jeremy’s Catalog</span>
+              <span id="day-gallery-date">Choose a date</span>
+            </h2>
+        """, html=True)
         self.assertNotContains(response, 'id="research-view-toggle"')
         for element_id in (
             "calendar-view-toggle",
