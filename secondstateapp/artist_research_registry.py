@@ -63,6 +63,19 @@ _RESEARCH_CREDIT_ALIASES = {
 }
 
 
+# Match the complete credit including any dates and qualifiers. For example,
+# the Tiberius reprint names Hiroshige (1797–1858).
+# These fallbacks only select existing Artprice bookmarks.
+_ARTPRICE_CREDIT_BOOKMARKS = {
+    "Alexandre CALDER": "Alexander Calder",  # Cannes 832–834, 1898–1976
+    "Gerald Brockhurst": "Gerald Leslie Brockhurst",  # Clars 9082, Anais
+    "D’après Yoshimoto Nara": "Yoshitomo Nara",  # ABC 229–231, born 1959
+    "After Francisco de Goya": "Francisco de Goya",  # Durán 410, La Tauromaquia
+    "After Utagawa Hiroshige (reprint)": "Ando Hiroshige",  # Tiberius 1511
+    "After Andy Warhol; published by teNeues, 2000": "Andy Warhol",  # Sofe 12029
+}
+
+
 def _signature(path: Path) -> tuple[str, int, int]:
     try:
         stat = path.stat()
@@ -224,8 +237,11 @@ def _lookup(name, bookmarks_signature, generated_signature):
     else:
         artprice = matches["artprice"] or matches["generated_artprice"]
     invaluable = matches["invaluable"]
+    artist_url = next(iter(artprice.values())) if len(artprice) == 1 else ""
+    if not artprice and name in _ARTPRICE_CREDIT_BOOKMARKS:
+        artist_url, _ = _lookup(_ARTPRICE_CREDIT_BOOKMARKS[name], bookmarks_signature, None)
     return (
-        next(iter(artprice.values())) if len(artprice) == 1 else "",
+        artist_url,
         next(iter(invaluable.values())) if len(invaluable) == 1 else "",
     )
 

@@ -12,6 +12,23 @@ from .tests_calendar import watch_lot
 
 
 class ArtistResearchRegistryTests(SimpleTestCase):
+    def test_print_credit_fallback_requires_a_complete_credit_and_unique_bookmark(self):
+        for credit in ("Alexandre Calder and Max Papart", "After Utagawa Hiroshige II (reprint)",
+                       "After Utagawa Hiroshige (1826) (reprint)", "Gerald Brockhurst and Andy Warhol"):
+            with self.subTest(credit=credit):
+                self.assertEqual(artist_research_urls(credit)[0], "")
+        with TemporaryDirectory() as directory, self.settings(BASE_DIR=Path(directory)):
+            docs = Path(directory) / "docs"
+            docs.mkdir()
+            entries = "".join(
+                f'<DT><A HREF="https://www.artprice.com/artist/{pk}/alexander-calder">Alexander Calder</A>'
+                for pk in (100, 200)
+            )
+            (docs / "artist-links.html").write_text(
+                f"<DL><DT><H3>ARTPRICE</H3><DL>{entries}</DL></DL>", encoding="utf-8",
+            )
+            self.assertEqual(artist_research_urls("Alexandre CALDER")[0], "")
+
     def test_corita_kent_credits_use_mary_corita_kents_print_history(self):
         url = "https://www.artprice.com/artist/79659/mary-corita-kent/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
         for credit in ("Mary Corita Kent", "Corita Kent", "Corita Kent (Sister Mary Corita)"):
@@ -149,6 +166,12 @@ class CalendarBookmarkFallbackTests(TestCase):
             ("Tiroche Auction House", "Fernand Le'ger", "16980"),
             ("Drouot", "Louis Justin Lauent Icart", "14235"),
             ("Drouot", "Karel Christiaan Appel", "711"),
+            ("Drouot", "Alexandre CALDER", "4516"),
+            ("Invaluable", "Gerald Brockhurst", "3948"),
+            ("Drouot", "D’après Yoshimoto Nara", "171599"),
+            ("Invaluable", "After Francisco de Goya", "11778"),
+            ("Invaluable", "After Utagawa Hiroshige (reprint)", "13564"),
+            ("Invaluable", "After Andy Warhol; published by teNeues, 2000", "30269"),
         ):
             lot = watch_lot(source=source, source_lot_id=f"credit-{artist_id}", artist=credit,
                             artist_watchlist_name="", random_lot=True)
@@ -159,6 +182,8 @@ class CalendarBookmarkFallbackTests(TestCase):
         for card in cards:
             credit, artist_id = expected[card["id"]]
             self.assertEqual(card["artist_source"], credit)
+            if credit.startswith(("After ", "D’après ")):
+                self.assertEqual(card["attribution_label"], "After")
             self.assertIn(f"/artist/{artist_id}/", card["artist_artprice_url"])
             self.assertEqual(
                 card["artist_artprice_visual_url"],
