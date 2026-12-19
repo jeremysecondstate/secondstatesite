@@ -230,6 +230,21 @@ class SaleGeographyTests(SimpleTestCase):
             with self.subTest(changed=changed):
                 self.assert_country("", **{**fields, **changed})
 
+    def test_case_winter_sessions_require_their_own_date_and_catalog(self):
+        for day, hour, catalog in ((30, 14, "190083"), (31, 15, "190084")):
+            fields = dict(auction_house="Case Auctions", source="Drouot",
+                          event_at=datetime(2027, 1, day, hour, tzinfo=timezone.utc),
+                          sale_url=f"https://drouot.com/en/v/{catalog}")
+            self.assert_country("US", **fields)
+            self.assert_country("GB", **fields, location="London, UK")
+            for changed in (
+                {"event_at": datetime(2027, 1, 31 if day == 30 else 30, hour, tzinfo=timezone.utc)},
+                {"source": "Invaluable"}, {"auction_house": "Case Auctions affiliate"},
+                {"sale_url": ""}, {"sale_url": fields["sale_url"] + "0"},
+            ):
+                with self.subTest(day=day, changed=changed):
+                    self.assert_country("", **{**fields, **changed})
+
     def test_aisne_sale_location_requires_exact_sale_identity(self):
         fields = dict(auction_house="Aisne Enchères", source="Drouot", currency="",
                       event_at=datetime(2026, 12, 5, 13, tzinfo=timezone.utc),

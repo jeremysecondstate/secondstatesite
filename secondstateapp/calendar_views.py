@@ -40,7 +40,9 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from catalogapp.artprice_artist_links import artist_identity_key
 from catalogapp.bookmark_watchlist import DEFAULT_ALLOWED_DOMAINS
-from catalogapp.tracked_artists import CALENDAR_ROSTER, calendar_artist_keys, is_calendar_artist, is_tracked_credit
+from catalogapp.tracked_artists import (
+    CALENDAR_ROSTER, calendar_artist_keys, is_calendar_artist, is_tracked_credit, separate_after_credit,
+)
 
 from .artprice_image_store import saved_artprice_image_url, store_saved_artprice_image
 from .artprice_max_bid import (
@@ -183,7 +185,8 @@ def _artist_label(lot: AuctionWatchLot) -> str:
 
 def _lot_credit(lot: AuctionWatchLot) -> tuple[str, str]:
     artist = _artist_label(lot)
-    return artist, artist_attribution_label(lot.artist, artist, title=lot.title)
+    credit = separate_after_credit(lot.artist) or lot.artist
+    return artist, artist_attribution_label(credit, artist, title=lot.title)
 
 
 def _calendar_house_label(lot: AuctionWatchLot) -> str:

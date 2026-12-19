@@ -77,6 +77,24 @@ class CalendarTrackedArtistsTests(TestCase):
         random = self.client.get(reverse("auction_calendar_random_lots"), params).json()
         self.assertEqual([row["id"] for row in random["lots"]], [outside.pk])
 
+    def test_separate_after_credit_survives_a_style_reference_without_relabeling_the_lot(self):
+        day = "2027-01-09"
+        credit = "In the style of Utagawa Kuniyoshi and after Utagawa Hiroshige"
+        ids = []
+        for index, artist in enumerate((credit, credit.replace("and after", "and"), credit + " II")):
+            lot = AuctionWatchLot.objects.create(
+                source="Invaluable", source_lot_id=f"prints-{index}", artist=artist, random_lot=True,
+                event_at=datetime(2027, 1, 9, 15, tzinfo=timezone.utc), title="2 Japanese Woodblock Prints",
+            )
+            ids.append(lot.pk)
+        main = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertEqual([card["id"] for card in main], ids[:1])
+        self.assertEqual(main[0]["artist_source"], credit)
+        self.assertEqual(main[0]["attribution_label"], "After")
+        self.assertEqual(main[0]["artist_artprice_visual_url"], "")
+        random = self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()["lots"]
+        self.assertCountEqual([card["id"] for card in random], ids[1:])
+
     def test_day_scope_does_not_restrict_later_month_queries(self):
         other_day = AuctionWatchLot.objects.create(
             source="Invaluable", source_lot_id="next", artist="Andy Warhol",

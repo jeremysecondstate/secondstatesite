@@ -1485,6 +1485,26 @@
       "verified_at": "2026-12-16"
     },
     {
+      "auction_house": "Case Auctions",
+      "source": "Drouot",
+      "date": "2027-01-30",
+      "country_code": "US",
+      "sale_urls": ["https://drouot.com/en/v/190083"],
+      "evidence_url": "https://auction.caseantiques.com/auctions/case-antiques/2027-winter-fine-art-antiques-day-1-22650/info",
+      "evidence": "Case lists its Knoxville, Tennessee gallery for the January 30 session at 9 a.m. Eastern (14:00 UTC), lots 1–725. Lot 127 is the Villon aquatint after Matisse, L’Espagnole à la Mantille (https://auction.caseantiques.com/auctions/case-antiques/2027-winter-fine-art-antiques-day-1-22650/catalog?page=3).",
+      "verified_at": "2026-12-18"
+    },
+    {
+      "auction_house": "Case Auctions",
+      "source": "Drouot",
+      "date": "2027-01-31",
+      "country_code": "US",
+      "sale_urls": ["https://drouot.com/en/v/190084"],
+      "evidence_url": "https://auction.caseantiques.com/auctions/case-antiques/2027-winter-fine-art-antiques-day-2-26108/info",
+      "evidence": "Case lists its Knoxville, Tennessee gallery for the January 31 session at 10 a.m. Eastern (15:00 UTC), lots 726–1269. The second catalog includes Dalí’s One of Coins as lot 727 (https://auction.caseantiques.com/auctions/case-antiques/2027-winter-fine-art-antiques-day-2-26108/catalog).",
+      "verified_at": "2026-12-18"
+    },
+    {
       "auction_house": "Embassy Auctions International",
       "source": "Invaluable",
       "date": "2026-12-17",

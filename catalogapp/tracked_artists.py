@@ -158,11 +158,21 @@ def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
     return MappingProxyType(names)
 
 
+def separate_after_credit(credit: str) -> str:
+    # Roland 677 describes two prints. The style reference applies only to
+    # the first, and the second has its own explicit After credit.
+    # https://www.invaluable.com/auction-lot/2-japanese-woodblock-prints-677-c-c259da330c
+    match = re.fullmatch(
+        r"In the style of Utagawa Kuniyoshi and (after Utagawa Hiroshige)", credit.strip(), re.I,
+    )
+    return match[1] if match else ""
+
+
 # A full Calendar currently has over 20,000 distinct credits. Cache their
 # normalized keys, never the result of checking a particular roster.
 @lru_cache(maxsize=32768)
 def _credit_keys(credit: str) -> tuple[str, ...]:
-    credit = _distinguish_hiroshige(credit)
+    credit = _distinguish_hiroshige(separate_after_credit(credit) or credit)
 
     def identity(value):
         value = _LIFESPAN.sub("", _SLEEVE_CREDIT.sub("", value.strip()))
