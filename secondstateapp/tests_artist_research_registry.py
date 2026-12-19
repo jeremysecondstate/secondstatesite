@@ -147,8 +147,11 @@ class CalendarBookmarkFallbackTests(TestCase):
         for source, credit, artist_id in (
             ("Drouot", "Salvatore Dali", "6866"),
             ("Tiroche Auction House", "Fernand Le'ger", "16980"),
+            ("Drouot", "Louis Justin Lauent Icart", "14235"),
+            ("Drouot", "Karel Christiaan Appel", "711"),
         ):
-            lot = watch_lot(source=source, artist=credit, artist_watchlist_name="", random_lot=True)
+            lot = watch_lot(source=source, source_lot_id=f"credit-{artist_id}", artist=credit,
+                            artist_watchlist_name="", random_lot=True)
             expected[lot.pk] = (credit, artist_id)
         params = {"day": "2026-07-25"}
         cards = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]

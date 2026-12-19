@@ -215,6 +215,24 @@ class SaleGeographyTests(SimpleTestCase):
                 self.assert_country("", **{**fields, **changed})
         self.assert_country("GB", **fields, location="London, UK")
 
+    def test_january_10_estate_sales_require_the_matching_house_and_catalog(self):
+        for house, hour, catalog, other in (
+            ("Amero Auctions", 16, "X1LAQQ0MXE", "G47T9VB45F"),
+            ("Gold Coast Auctions", 15, "G47T9VB45F", "X1LAQQ0MXE"),
+        ):
+            fields = dict(auction_house=house, source="Invaluable",
+                          event_at=datetime(2027, 1, 10, hour, tzinfo=timezone.utc),
+                          sale_url=f"https://www.invaluable.com/catalog/{catalog}")
+            self.assert_country("US", **fields)
+            self.assert_country("GB", **fields, location="London, UK")
+            for changed in (
+                {"source": "Drouot"}, {"sale_url": ""}, {"location": "Unconfirmed venue"},
+                {"sale_url": f"https://www.invaluable.com/catalog/{other}"},
+                {"event_at": datetime(2027, 1, 11, 0, tzinfo=timezone.utc)},
+            ):
+                with self.subTest(house=house, changed=changed):
+                    self.assert_country("", **{**fields, **changed})
+
     def test_hess_january_jubilee_requires_the_verified_catalog(self):
         fields = dict(auction_house="Hess Fine Art", source="Invaluable",
                       event_at=datetime(2027, 1, 21, 23, tzinfo=timezone.utc),

@@ -1475,6 +1475,26 @@
       "verified_at": "2026-12-10"
     },
     {
+      "auction_house": "Amero Auctions",
+      "source": "Invaluable",
+      "date": "2027-01-10",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/X1LAQQ0MXE"],
+      "evidence_url": "https://www.auctionzip.com/auction-lot/lot_04f02a22f4",
+      "evidence": "Kollwitz lot 295 links to Saddle into January 2027, catalog X1LAQQ0MXE. The January 10 sale at 11 a.m. Eastern lists 1540 N Lime Ave, Sarasota, Florida 34237.",
+      "verified_at": "2026-12-19"
+    },
+    {
+      "auction_house": "Gold Coast Auctions",
+      "source": "Invaluable",
+      "date": "2027-01-10",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/G47T9VB45F"],
+      "evidence_url": "https://www.auctionzip.com/auction-lot/lot_79ef6b1ced",
+      "evidence": "Dalí lot 43 links to the Gold Coast New York Estate Auction, catalog G47T9VB45F. The January 10 sale at 10 a.m. Eastern lists 50 Werman Ct, Plainview, New York 11803.",
+      "verified_at": "2026-12-19"
+    },
+    {
       "auction_house": "Hess Fine Art",
       "source": "Invaluable",
       "date": "2027-01-21",

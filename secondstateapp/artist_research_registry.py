@@ -45,6 +45,8 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Corita Kent", "Mary Corita Kent"),
         ("Salvatore Dali", "Salvador Dalí"),
         ("Fernand Le'ger", "Fernand Léger"),
+        ("Louis Justin Lauent Icart", "Louis Icart"),
+        ("Karel Christiaan Appel", "Karel Appel"),
         ("Corita Kent (Sister Mary Corita)", "Mary Corita Kent"),
         ("R. C. Gorman", "Rudolph Carl Gorman"),
         ("RC Gorman", "Rudolph Carl Gorman"),

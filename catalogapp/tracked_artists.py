@@ -25,6 +25,12 @@ _ALIASES = {
     # Tiroche 369 lot 525, Composition with Dominoes, 1947 (Saphire E20).
     # https://www.tiroche.co.il/auction/369-israeli-international-art-en/lot-525-fernand-leger
     "Fernand Léger": ("Fernand Le'ger",),
+    # Case Auctions, January 31, 2027. Lot 947 spells Laurent "Lauent" (1888–1950).
+    # https://auction.caseantiques.com/online-auctions/case-antiques/10-signed-icart-erotica-prints-incl-rare-9181726
+    "Louis Icart": ("Louis Justin Lauent Icart",),
+    # Lot 1142 names Karel Appel in the heading and gives his full name (1921–2006).
+    # https://auction.caseantiques.com/online-auctions/case-antiques/2-karel-appel-signed-modernist-color-serigraphs-9222079
+    "Karel Appel": ("Karel Christiaan Appel",),
     # Clars lot 9082, Anais, 1890–1978. https://www.nationalgalleries.org/art-and-artists/102739
     "Gerald Leslie Brockhurst": ("Gerald Brockhurst",),
     "Will Barnet": ("Will R. Barnet", "Will Barnett"),
