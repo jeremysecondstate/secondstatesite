@@ -94,6 +94,18 @@ class SavedCalendarImageValidationTests(SimpleTestCase):
             with self.subTest(bad=bad):
                 self.assertEqual(_calendar_image_url(bad), "")
 
+    def test_bidvise_allows_only_lot_photos_in_the_catalog_bucket(self):
+        photo = "https://bidvise-production.ams3.cdn.digitaloceanspaces.com/uploads/item_image/image/373567/fitted_20.jpg"
+        self.assertEqual(_calendar_image_url(photo), photo)
+        for bad in (
+            photo.replace("bidvise-production", "other"), photo.replace(".com/", ".com.example/"),
+            photo.replace("item_image", "site_image"), photo.replace("373567", ".."),
+            photo.replace("373567", "%2e%2e"), photo.replace("https:", "http:"),
+            photo.replace("fitted_20.jpg", "unrelated.svg"), photo + "?url=other",
+        ):
+            with self.subTest(bad=bad):
+                self.assertEqual(_calendar_image_url(bad), "")
+
     def test_forum_images_require_the_exact_public_bucket_and_lot_path(self):
         base = "https://am-s3-bucket-assets.s3.eu-west-2.amazonaws.com"
         valid = base + "/forum/prod/lot_images/large/123/456.webp"

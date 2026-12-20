@@ -2832,6 +2832,25 @@ class CalendarSyncApiTests(TestCase):
                 self.assertEqual(AuctionWatchLot.objects.get().image_url, expected)
 
     @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
+    def test_ald_fryslan_partial_sync_keeps_same_lot_photo_and_accepts_replacements(self):
+        base = "https://bidvise-production.ams3.cdn.digitaloceanspaces.com/uploads/"
+        first = base + "item_image/image/373567/fitted_20.jpg"
+        newer = base + "item_image/image/373570/fitted_21.jpg"
+        listing = dict(source="Ald Fryslân", auction_house="Ald Fryslan", lot_number="2335",
+                       lot_url="https://aldfryslan.nl/veiling/example/2335",
+                       sale_url="https://aldfryslan.nl/agenda/december-2026")
+        for incoming, expected in (
+            (first, first), ("", first), (base + "site_image/image/451/fitted_Foto_s.png", first),
+            (newer, newer), ("", newer),
+        ):
+            with self.subTest(incoming=incoming):
+                self.assertEqual(self._sync(self._payload(**listing, image_url=incoming)).status_code, 200)
+                self.assertEqual(AuctionWatchLot.objects.get().image_url, expected)
+        listing["lot_number"] = "2336"
+        self.assertEqual(self._sync(self._payload(**listing, image_url="")).status_code, 200)
+        self.assertEqual(AuctionWatchLot.objects.get().image_url, "")
+
+    @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
     def test_partial_invaluable_sync_preserves_photo_only_for_the_same_listing(self):
         original = self._payload()
         self.assertEqual(self._sync(original).status_code, 200)

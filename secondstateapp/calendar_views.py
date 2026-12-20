@@ -140,6 +140,11 @@ CLARS_COVER = re.compile(
     r"https://images-cdn\.auctionmobility\.com/is3/auctionmobility-static/"
     r"[A-Za-z0-9]+-1-OJD2F/1-[A-Z0-9]+/[0-9]+_1\.jpg"
 )
+# Ald Fryslân uses Bidvise for lot photographs. Exclude generic site images and other buckets.
+BIDVISE_LOT_PHOTO = re.compile(
+    r"https://bidvise-production\.ams3\.cdn\.digitaloceanspaces\.com/"
+    r"uploads/item_image/image/[0-9]+/fitted_[A-Za-z0-9_-]+\.(?:jpg|png)"
+)
 # The grid can paint without waiting for hundreds of detailed sidebar records.
 CALENDAR_INLINE_SIDEBAR_LIMIT = 100
 
@@ -3299,7 +3304,7 @@ def _calendar_image_url(value) -> str:
         return ""
     if host == "image.invaluable.com" and parsed.path.strip("/").casefold() == "housephotos":
         return ""
-    if CLARS_COVER.fullmatch(candidate):
+    if CLARS_COVER.fullmatch(candidate) or BIDVISE_LOT_PHOTO.fullmatch(candidate):
         return candidate
     if host == "am-s3-bucket-assets.s3.eu-west-2.amazonaws.com":
         path = unquote(parsed.path)
@@ -3597,9 +3602,14 @@ def sync_auction_calendar(request):
                 if saved_image is None and is_saved_calendar_image_url(existing_lot.image_url):
                     defaults.pop("image_url", None)
                 elif (
-                    source == "Invaluable" and not defaults["image_url"]
-                    and (existing_lot.image_url.startswith("https://image.invaluable.com/housePhotos/")
-                         or CLARS_COVER.fullmatch(existing_lot.image_url))
+                    not defaults["image_url"]
+                    and (
+                        (source == "Invaluable" and (
+                            existing_lot.image_url.startswith("https://image.invaluable.com/housePhotos/")
+                            or CLARS_COVER.fullmatch(existing_lot.image_url)
+                        ))
+                        or (source == "Ald Fryslân" and BIDVISE_LOT_PHOTO.fullmatch(existing_lot.image_url))
+                    )
                     and existing_lot.lot_url and existing_lot.lot_url == defaults["lot_url"]
                     and existing_lot.lot_number == defaults["lot_number"]
                     and existing_lot.auction_house == defaults["auction_house"]
