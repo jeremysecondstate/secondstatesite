@@ -194,6 +194,15 @@ test("only a safe server suggestion enables tracking, independently of staff fee
   }
 });
 
+test("already tracked artists keep feedback controls and show their BULK-3A status instead of another action", async () => {
+  const g = feedbackGallery({...review, track_artist: "Émile Bernard", artist_tracked: true});
+  await completeRequests();
+  const controls = g.element("random-lots-grid").children[0].children[1].children;
+  assert.deepEqual(controls.filter(item => item.tagName === "button").map(item => item.textContent),
+    ["Interesting", "Pass", "Consider tracking artist"]);
+  assert.equal(controls.find(item => item.tagName === "span").textContent, "Already tracked in BULK-3A.");
+});
+
 test("Track artist posts once with CSRF and refreshes the same selection with a one-time confirmation", async () => {
   const day = "2026-12-18";
   const artist = "Émile Bernard";
@@ -218,6 +227,7 @@ test("Track artist posts once with CSRF and refreshes the same selection with a 
   const [, pass, consider, track] = actions()[0];
   assert.equal(consider["aria-pressed"], "true");
   assert.equal(track.textContent, "Track artist");
+  assert.match(track.title, /BULK-3A saved search.*stay in Discoveries/);
   assert.equal(track["aria-label"], "Track artist " + artist);
   assert.equal(track["aria-pressed"], undefined);
   track.dispatchEvent(new Event("click"));

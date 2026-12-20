@@ -6,7 +6,7 @@ from functools import lru_cache
 from django.db.models import Q
 
 from catalogapp.tracked_artists import calendar_artist_keys, is_calendar_artist
-from .models import AuctionWatchLot, CalendarTrackedArtist
+from .models import AuctionWatchLot
 
 
 _request_roster = ContextVar("calendar_roster", default=None)
@@ -17,7 +17,7 @@ def calendar_roster_scope(get_response):
     def middleware(request):
         if not request.path_info.startswith("/calendar/"):
             return get_response(request)
-        token = _request_roster.set(lru_cache(maxsize=1)(_load_roster))
+        token = _request_roster.set(lru_cache(maxsize=1)(calendar_artist_keys))
         try:
             return get_response(request)
         finally:
@@ -25,17 +25,13 @@ def calendar_roster_scope(get_response):
     return middleware
 
 
-def _load_roster():
-    return calendar_artist_keys().union(CalendarTrackedArtist.objects.values_list("identity", flat=True))
-
-
 def calendar_roster_keys():
-    """Standalone card formatters can render unsaved lots without a database."""
+    """Only the published Markdown roster determines placement, including after Track artist."""
     return (_request_roster.get() or calendar_artist_keys)()
 
 
 def calendar_tracked_credit():
-    roster = (_request_roster.get() or _load_roster)()
+    roster = calendar_roster_keys()
 
     @lru_cache(maxsize=None)
     def tracked(credit, watch=""):

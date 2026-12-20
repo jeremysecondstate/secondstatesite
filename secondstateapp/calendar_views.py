@@ -113,6 +113,7 @@ from .models import (
     AuctionMaxBidAnalysis,
     AuctionWatchArtist,
     AuctionWatchLot,
+    CalendarTrackedArtist,
     LiveArtResaleAnalysis,
 )
 
@@ -986,11 +987,16 @@ def auction_calendar_random_lots(request):
         ordered_lots = [details[pk] for pk in ids if pk in details]
         selected_lot_ids = set(AuctionEmailBatchItem.objects.filter(batch__is_active=True).values_list("lot_id", flat=True))
         cards, _ = _catalog_rows(request, ordered_lots, zone, selected_lot_ids, selected_queue_state())
+        names = {lot.pk: trackable_artist_name(lot.artist) for lot in ordered_lots}
+        tracked = set(CalendarTrackedArtist.objects.filter(
+            identity__in={artist_identity_key(name) for name in names.values() if name},
+        ).values_list("identity", flat=True))
         for card in cards:
             state = discovery_state(details[card["id"]], card)
             review = state.pop("review") or {"labels": [], "reason": "", "cautions": "", "sources": [], "reviewed_at": None}
+            name = names[card["id"]]
             card["discovery"] = {
-                **review, **state, "track_artist": trackable_artist_name(details[card["id"]].artist),
+                **review, **state, "track_artist": name, "artist_tracked": artist_identity_key(name) in tracked,
             }
             card["image_url"] = card["images"][0] if card["images"] else ""
             day = card["calendar_day"]
