@@ -174,10 +174,19 @@ def separate_after_credit(credit: str) -> str:
     return match[1] if match else ""
 
 
+def expand_calendar_credit(credit: str) -> str:
+    # Cnock 438 (Drouot 36444786) names Takashi Murakami on the reverse of 115/300.
+    # Match the whole credit before stripping dates or splitting contributors.
+    if (credit or "").strip().casefold() == "murakami":
+        return "Takashi Murakami"
+    return credit
+
+
 # A full Calendar currently has over 20,000 distinct credits. Cache their
 # normalized keys, never the result of checking a particular roster.
 @lru_cache(maxsize=32768)
 def _credit_keys(credit: str) -> tuple[str, ...]:
+    credit = expand_calendar_credit(credit)
     credit = _distinguish_hiroshige(separate_after_credit(credit) or credit)
 
     def identity(value):

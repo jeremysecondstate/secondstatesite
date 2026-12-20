@@ -41,7 +41,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 from catalogapp.artprice_artist_links import artist_identity_key
 from catalogapp.bookmark_watchlist import DEFAULT_ALLOWED_DOMAINS
 from catalogapp.tracked_artists import (
-    CALENDAR_ROSTER, calendar_artist_keys, is_calendar_artist, is_tracked_credit, separate_after_credit,
+    CALENDAR_ROSTER, calendar_artist_keys, expand_calendar_credit, is_calendar_artist, is_tracked_credit,
+    separate_after_credit,
 )
 
 from .artprice_image_store import saved_artprice_image_url, store_saved_artprice_image
@@ -175,7 +176,7 @@ def _utc_bounds(start_date: date, end_date: date, zone: ZoneInfo) -> tuple[datet
 def _artist_label(lot: AuctionWatchLot) -> str:
     # A saved search can name an unrelated creator. Never let it hide the
     # credited contributor that placed the lot in this collection.
-    credit, watch = lot.artist, lot.artist_watchlist_name
+    credit, watch = expand_calendar_credit(lot.artist), lot.artist_watchlist_name
     if watch and credit != watch:
         keys = calendar_artist_keys()
         if is_calendar_artist(credit, watch, keys) != is_tracked_credit(watch, keys):

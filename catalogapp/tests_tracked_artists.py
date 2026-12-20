@@ -60,6 +60,17 @@ class CalendarArtistTests(TestCase):
             with self.assertRaisesRegex(ValueError, "Missing Calendar artist table"):
                 tracked_artist_names(legacy_path)
 
+    def test_murakami_as_the_entire_artist_credit(self):
+        names = tracked_artist_names(CALENDAR_ROSTER)
+        keys = frozenset(names)
+        self.assertEqual(tracked_artist_match(" MURAKAMI ", names), "Takashi Murakami")
+        self.assertTrue(is_calendar_artist("Murakami", "", keys))
+        self.assertFalse(is_calendar_artist("Murakami", "", frozenset()))
+        for credit in ("Tomoharu Murakami", "Murakami Jinbei", "Murakami (1925–1996)",
+                       "Murakami and Another Artist", "Inspired by Murakami", "Portrait of Murakami"):
+            with self.subTest(credit=credit):
+                self.assertFalse(is_calendar_artist(credit, "Takashi Murakami", keys))
+
     def test_normalization_aliases_and_contributors(self):
         names = tracked_artist_names(CALENDAR_ROSTER)
         for credit, expected in (

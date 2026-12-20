@@ -38,6 +38,30 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual(len(rows), first["total"])
         return rows
 
+    def test_cnock_murakami_credit_and_title_mention_have_separate_destinations(self):
+        day = "2026-12-20"
+        sale = dict(source="Drouot", auction_house="Cnock", event_at=datetime(2026, 12, 20, 6, tzinfo=CALENDAR_ZONE),
+                    sale_title="Cnock Modern Art Sale", sale_url="", artist_watchlist_name="", random_lot=True)
+        other = watch_lot(**{**sale, "artist_watchlist_name": "Takashi Murakami", "random_lot": False},
+                          source_lot_id="36444785", lot_number="437", artist="Takashi Murakami, drawn on the plate",
+                          title="Offset lithograph, 80/300")
+        print_lot = watch_lot(**sale, source_lot_id="36444786", lot_number="438", artist="Murakami",
+                              title="Offset lithograph, 115/300")
+        roy = watch_lot(**sale, source_lot_id="36444787", lot_number="439", artist="Brian ROY, signed on the plate",
+                        title="Marilyn Balloon-Murakami")
+
+        self.assertTrue(is_regular_catalog_lot(print_lot, calendar_tracked_credit()))
+        rows = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertCountEqual([row["id"] for row in rows], [other.pk, print_lot.pk])
+        self.assertEqual({row["artist"] for row in rows}, {"Murakami, Takashi"})
+        card = next(row for row in rows if row["id"] == print_lot.pk)
+        self.assertIn("/144846/takashi-murakami/", card["artist_artprice_url"])
+        self.assertEqual(parse_qs(urlsplit(card["artist_artprice_visual_url"]).query),
+                         {"filter_idartists": ["144846"], "filter_idcategories": ["2"]})
+        self.assertEqual([row["id"] for row in self.random_cards(day)], [roy.pk])
+        print_lot.refresh_from_db()
+        self.assertEqual((print_lot.artist, print_lot.artist_watchlist_name), ("Murakami", ""))
+
     def test_wright_links_preserved_across_roster_and_random_lots(self):
         day = "2026-12-16"
         expected = {}
