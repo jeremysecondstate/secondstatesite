@@ -57,6 +57,9 @@ urlpatterns = [
     path("calendar/market-review/", calendar_market_review_views.calendar_market_review, name="calendar_market_review"),
     path("calendar/discoveries/review/", discovery_views.discovery_review, name="discovery_review"),
     path("calendar/discoveries/feedback/", discovery_views.discovery_feedback, name="discovery_feedback"),
+    path("calendar/discoveries/track-artist/", discovery_views.discovery_track_artist, name="discovery_track_artist"),
+    path("calendar/discoveries/bulk-3a/", discovery_views.discovery_bulk_3a, name="discovery_bulk_3a"),
+    path("calendar/tracked-artists/", discovery_views.tracked_artists_export, name="tracked_artists_export"),
     path("calendar/watchlist/", watchlist_shared_views.shared_artist_watchlist, name="shared_artist_watchlist"),
     path("calendar/inventory/", calendar_views.auction_calendar_inventory, name="auction_calendar_inventory"),
     path(

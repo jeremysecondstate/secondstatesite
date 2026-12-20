@@ -3042,9 +3042,25 @@ body:has(.lot-browser[open]) {
   padding-top: 6px;
 }
 
+#discovery-track-status {
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+
+.discovery-bulk-link {
+  display: inline-block;
+  margin-inline-start: 8px;
+}
+
+.discovery-bulk-link,
+#discovery-track-status a {
+  color: var(--calendar-gold);
+  text-underline-offset: 3px;
+}
+
 .discovery-feedback {
   display: grid;
-  grid-template-columns: minmax(68px, 1fr) minmax(44px, .68fr) minmax(0, 2fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
   margin: auto 0 12px;
 }
@@ -3056,15 +3072,32 @@ body:has(.lot-browser[open]) {
 .discovery-feedback button {
   padding: 5px;
   font-size: 12px;
+  text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+.discovery-feedback button[value="track"]:last-of-type {
+  grid-column: 1 / -1;
+}
+
+.discovery-feedback .discovery-track-artist {
+  border-color: var(--calendar-gold);
+  color: var(--calendar-gold);
+  font-weight: 650;
+}
+
+.discovery-feedback .discovery-track-artist:hover {
+  background: var(--calendar-gold-soft);
 }
 
 .discovery-feedback button[aria-disabled="true"] {
   cursor: progress;
+  opacity: .65;
 }
 
 .discovery-feedback-status {
   grid-column: 1 / -1;
+  overflow-wrap: anywhere;
 }
 
 .discovery-feedback-status:empty {

@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 import re
 from types import MappingProxyType
+import unicodedata
 
 from .artprice_artist_links import artist_identity_key, normalize_artist_name
 from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
@@ -221,6 +222,46 @@ def _credit_keys(credit: str) -> tuple[str, ...]:
 
 def is_tracked_credit(credit: str, tracked_keys: frozenset[str]) -> bool:
     return bool(credit) and not tracked_keys.isdisjoint(_credit_keys(credit))
+
+
+_UNNAMED = re.compile(
+    r"\b(?:unknown|unidentified|uncredited|unsigned|illegible|anonymous|anon|anonyme|inconnu|"
+    r"unbekannt|various|multiple|assorted|miscellaneous|artists?|artistes?|school|collection|"
+    r"portfolio|unattributed|unlisted|untitled|motifs by|workshop|studio of|attributed|possibly)\b"
+    r"|^(?:n[. ]?a|none|null|tbd|not listed|not provided|not specified)\.?$", re.I
+)
+
+
+def is_tracking_name(name: str) -> bool:
+    """Require an individual name safe in both the search and Markdown table."""
+    return (
+        2 <= len(name) <= 160 and name[0].isalpha()
+        and not (_REFERENCE_ONLY.search(name) or _UNNAMED.search(name) or _CONTRIBUTORS.search(name))
+        and all(c.isalpha() or c in " .-'’" or unicodedata.category(c).startswith("M") for c in name)
+    )
+
+
+def trackable_artist_name(credit: str) -> str:
+    """Only promote a single named creator that will match the original lot."""
+    if not credit or any(unicodedata.category(c).startswith("C") for c in credit):
+        return ""
+    name = unicodedata.normalize("NFC", " ".join(credit.split()))
+    name = _END_QUALIFIER.sub("", _QUALIFIER.sub("", _LIFESPAN.sub("", _CREDIT_ROLE.sub("", name))))
+    if "," in name:
+        parts = [part.strip() for part in name.split(",")]
+        if len(parts) != 2 or not all(parts) or all(" " in part for part in parts):
+            return ""
+        if parts[1].lower().rstrip(".") not in {"jr", "sr", "ii", "iii", "iv"}:
+            parts.reverse()
+        name = " ".join(parts)
+    if not is_tracking_name(name):
+        return ""
+    name = " ".join(word.title() if word.isupper() and word not in {"II", "III", "IV"} else word
+                    for word in name.split())
+    key = artist_identity_key(name)
+    if not key or len(key) > 320 or not is_tracked_credit(credit, frozenset({key})):
+        return ""
+    return name
 
 
 def allows_watchlist_credit(source_credit: str) -> bool:

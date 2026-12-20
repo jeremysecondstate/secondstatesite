@@ -1,15 +1,41 @@
 """One artist rule for Calendar summaries, day views and worker receipts."""
 
+from contextvars import ContextVar
 from functools import lru_cache
 
 from django.db.models import Q
 
 from catalogapp.tracked_artists import calendar_artist_keys, is_calendar_artist
-from .models import AuctionWatchLot
+from .models import AuctionWatchLot, CalendarTrackedArtist
+
+
+_request_roster = ContextVar("calendar_roster", default=None)
+
+
+def calendar_roster_scope(get_response):
+    """Share one lazy roster snapshot across filtering, labels and counts."""
+    def middleware(request):
+        if not request.path_info.startswith("/calendar/"):
+            return get_response(request)
+        token = _request_roster.set(lru_cache(maxsize=1)(_load_roster))
+        try:
+            return get_response(request)
+        finally:
+            _request_roster.reset(token)
+    return middleware
+
+
+def _load_roster():
+    return calendar_artist_keys().union(CalendarTrackedArtist.objects.values_list("identity", flat=True))
+
+
+def calendar_roster_keys():
+    """Standalone card formatters can render unsaved lots without a database."""
+    return (_request_roster.get() or calendar_artist_keys)()
 
 
 def calendar_tracked_credit():
-    roster = calendar_artist_keys()
+    roster = (_request_roster.get() or _load_roster)()
 
     @lru_cache(maxsize=None)
     def tracked(credit, watch=""):

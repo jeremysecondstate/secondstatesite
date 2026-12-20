@@ -238,9 +238,10 @@ class SplitIntakeSelectionTests(TestCase):
         bulks = select_invaluable_discovery_entries(raw)
         self.assertEqual([entry.title for entry in bulks], ["BULK-1A", "BULK-1B", "BULK-2A", "BULK-2B", "BULK-3A", "BULK-3B"])
         self.assertTrue(all(entry in raw for entry in bulks))
-        self.assertIn("Taro Okamoto", invaluable_search_artists(bulks[4].url))
+        self.assertTrue({"Taro Okamoto", "Alice Neel", "Man Ray", "Marino Marini"}
+                        <= set(invaluable_search_artists(bulks[4].url)))
         artists = {artist for entry in bulks for artist in invaluable_search_artists(entry.url)}
-        self.assertGreaterEqual(len(artists), 120)
+        self.assertGreaterEqual(len(artists), 132)
         asian_artists = set(invaluable_search_artists(bulks[5].url))
         self.assertTrue({"Hiroshige (1797)", "Hiroshige (1826)", "Hasui Kawase", "Kawase Hasui"} <= asian_artists)
         bulk_2b = next(entry for entry in bulks if entry.title == "BULK-2B")

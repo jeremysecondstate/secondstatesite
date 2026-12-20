@@ -13,11 +13,13 @@ The scheduled task is **SecondState Lot Updater**, every **eight hours**, with *
 
 ## Start and durable state
 
-Read applicable `AGENTS.md`, the current bookmarks, and `private_data/secondstate-lot-updater/state.json` if present. Read and update automation memory at `<CODEX_HOME>/automations/<actual invocation ID>/memory.md`, using nonempty `CODEX_HOME` or falling back to `C:/Users/7970X/.codex`. Load previously verified house-alias evidence from task state and [the public reference](references/verified-house-aliases.json); reuse house identity for candidate discovery while independently proving each new sale/session and individual lot. Do not assume a new chat retains browser handles or in-memory collectors.
+Read applicable `AGENTS.md` and `private_data/secondstate-lot-updater/state.json` if present. Read and update automation memory at `<CODEX_HOME>/automations/<actual invocation ID>/memory.md`, using nonempty `CODEX_HOME` or falling back to `C:/Users/7970X/.codex`. Load previously verified house-alias evidence from task state and [the public reference](references/verified-house-aliases.json); reuse house identity for candidate discovery while independently proving each new sale/session and individual lot. Do not assume a new chat retains browser handles or in-memory collectors.
 
 Use timestamped run directories beneath `private_data/secondstate-lot-updater/`, with separate `invaluable` and `drouot` evidence directories. Save the exact bookmark manifest and its hash, date window, completed/pending/failed/zero-result searches, original observation times, page progress, preview reports, sync receipts, duplicate review and readback. Preserve older attempts; do not relabel them fresh. Read old per-source checkpoints only when needed for recovery and leave unrelated workers' state intact.
 
 Prevent overlapping writers using an exclusively created `private_data/secondstate-lot-updater/run.lock` containing the owning chat/run ID and start time. If it exists, inspect its owner and saved progress before work. Continue only when the earlier owner is demonstrably finished; do not clear another live owner's lock or infer abandonment from elapsed time alone. If a prior single-source collector is active, defer conflicting collection/synchronization. Release only this run's lock after saving progress, including on an incomplete exit.
+
+After acquiring the run lock and before reading or snapshotting the bookmarks and roster, run `.venv/Scripts/python.exe -B scripts/sync_tracked_artists.py` in the checkout. It merges staff-approved **Track artist** additions into the local Calendar table and Invaluable BULK-3A. Keep BULK-3B separate. Run the same command with `--check` before importing. If an artist was added during collection, refresh the files, snapshot the revised scope and recapture the changed search before importing. Report any failed refresh and preserve the previous files and evidence.
 
 ## Catalog scope
 

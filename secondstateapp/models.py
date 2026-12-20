@@ -287,6 +287,15 @@ class AuctionLotMarketReview(models.Model):
     reviewed_at = models.DateTimeField(auto_now=True)
 
 
+class CalendarTrackedArtist(models.Model):
+    """Staff additions to the file roster and the general Invaluable search."""
+
+    name = models.CharField(max_length=160)
+    identity = models.CharField(max_length=320, unique=True)
+    added_by = models.ForeignKey(User, null=True, on_delete=models.SET_NULL, related_name="+")
+    added_at = models.DateTimeField(auto_now_add=True)
+
+
 class AuctionLotDiscoveryReview(models.Model):
     """The worker's most recent decision, tied to the evidence for this lot."""
 

@@ -4,7 +4,7 @@ const {test} = require("node:test");
 const {createRandomLotsGallery} = require("./static/secondstateapp/calendar_random_lots.js");
 const CalendarCurrency = require("./static/secondstateapp/calendar_currency.js");
 
-function gallery(search, fetchPage, options) {
+function gallery(search, fetchPage, options, initialState) {
   const elements = new Map();
   function createElement(tagName) {
     const node = new EventTarget();
@@ -32,10 +32,14 @@ function gallery(search, fetchPage, options) {
   const document = {getElementById: element, createElement, activeElement: null};
   element("random-lots-panel").dataset.url = "/calendar/random-lots/";
   element("random-lots-panel").dataset.feedbackUrl = "/calendar/discoveries/feedback/";
+  element("random-lots-panel").dataset.trackArtistUrl = "/calendar/discoveries/track-artist/";
   element("calendar-csrf-token").dataset.token = "calendar-token";
   const location = new URL("/calendar/?" + search, "https://secondstate.art");
-  const navigate = (_state, _title, url) => { location.href = url; };
-  const window = {location, history: {pushState: navigate, replaceState: navigate}, fetch: fetchPage, CalendarCurrency};
+  const reloads = [];
+  location.reload = () => reloads.push(location.href);
+  const navigate = (state, _title, url) => { history.state = state; location.href = url; };
+  const history = {state: initialState, pushState: navigate, replaceState: navigate};
+  const window = {location, history, fetch: fetchPage, CalendarCurrency};
   const prices = [];
   const controller = createRandomLotsGallery(document, window, lot => {
     if (!lot.discovery) return lot.id;
@@ -48,7 +52,7 @@ function gallery(search, fetchPage, options) {
   },
     (_grid, lots, quotes) => prices.push({lots, quotes}), options);
   return {
-    element, location, controller, prices, document,
+    element, location, history, reloads, controller, prices, document,
     click: id => element(id).dispatchEvent(new Event("click")),
   };
 }
@@ -178,6 +182,126 @@ test("feedback conflicts and failed responses preserve the saved decision", asyn
     assert.equal(interesting["aria-pressed"], "true");
     assert.equal(pass["aria-pressed"], "false");
   }
+});
+
+test("only a safe server suggestion enables tracking, independently of staff feedback", async () => {
+  for (const track_artist of ["", "  ", null, false]) {
+    const g = feedbackGallery({...review, track_artist});
+    await completeRequests();
+    const controls = g.element("random-lots-grid").children[0].children[1].children;
+    assert.deepEqual(controls.filter(item => item.tagName === "button").map(item => item.textContent),
+      ["Interesting", "Pass", "Consider tracking artist"]);
+  }
+});
+
+test("Track artist posts once with CSRF and refreshes the same selection with a one-time confirmation", async () => {
+  const day = "2026-12-18";
+  const artist = "Émile Bernard";
+  const query = `view=catalog&day=${day}&collection=random&collection_sort=artist&collection_focus=watch`;
+  const calls = [];
+  let finish;
+  const g = gallery(query, async (url, options) => {
+    if (options.method === "POST") {
+      calls.push({url, options});
+      return new Promise(resolve => { finish = resolve; });
+    }
+    return {ok: true, json: async () => ({
+      day, page: 1, pages: 1, total: 2, day_total: 3,
+      lots: [11, 12].map(id => ({
+        id, artist: "Attributed to Émile Bernard", discovery: {...review, feedback: "track", track_artist: artist},
+      })),
+    })};
+  }, {}, {researchEntry: true});
+  g.controller.syncView("catalog", day, 3);
+  await completeRequests();
+  const actions = () => g.element("random-lots-grid").children.map(card => card.children[1].children);
+  const [, pass, consider, track] = actions()[0];
+  assert.equal(consider["aria-pressed"], "true");
+  assert.equal(track.textContent, "Track artist");
+  assert.equal(track["aria-label"], "Track artist " + artist);
+  assert.equal(track["aria-pressed"], undefined);
+  track.dispatchEvent(new Event("click"));
+  assert.equal(track.textContent, "Tracking…");
+  assert.equal(track["aria-disabled"], "true");
+  assert.equal(actions()[1][3]["aria-disabled"], "true");
+  for (const button of [track, pass, actions()[1][3]]) button.dispatchEvent(new Event("click"));
+  g.click("discovery-all");
+  await completeRequests();
+  assert.equal(actions()[0][3]["aria-disabled"], "true");
+  actions()[0][3].dispatchEvent(new Event("click"));
+  assert.equal(calls.length, 1);
+  const [{url, options}] = calls;
+  assert.equal(url, "/calendar/discoveries/track-artist/");
+  assert.equal(options.credentials, "same-origin");
+  assert.equal(options.headers["X-CSRFToken"], "calendar-token");
+  assert.equal(options.headers["Content-Type"], "application/json");
+  assert.deepEqual(JSON.parse(options.body), {lot_id: 11, artist});
+  assert.deepEqual(g.reloads, []);
+  const here = g.location.href;
+  const savedName = "Émile BERNARD";
+  finish({ok: true, json: async () => ({ok: true, artist: savedName, bulk: "BULK-3A", url: "https://www.invaluable.com/"})});
+  await completeRequests();
+  assert.deepEqual(g.reloads, [here]);
+  assert.equal(g.controller.lots[0].discovery.feedback, "track");
+  const refreshed = gallery(g.location.search.slice(1), async () => response(day, 1, 1), {}, g.history.state);
+  refreshed.controller.syncView("catalog", day, 1);
+  await completeRequests();
+  assert.equal(refreshed.element("discovery-track-status").hidden, false);
+  assert.equal(refreshed.element("discovery-tracked-artist").textContent, savedName);
+  assert.deepEqual(refreshed.history.state, {researchEntry: true});
+  assert.equal(refreshed.element("random-lots-count").textContent, "1");
+  assert.equal(refreshed.location.href, here);
+});
+
+test("tracking errors and sign-in redirects preserve feedback, show safe text and release the controls", async () => {
+  const responses = [
+    {ok: false, status: 409, json: async () => ({ok: false, error: "Changed <artist>. Refresh Discoveries."})},
+    {ok: true, redirected: true},
+    {ok: false, status: 403},
+    {ok: true, json: async () => ({ok: true, artist: "", bulk: "BULK-3A"})},
+    {ok: true, json: async () => { throw new SyntaxError(); }},
+    new Error("Connection lost"),
+  ];
+  const g = feedbackGallery({...review, track_artist: "Émile Bernard"}, () => {
+    const response = responses.shift();
+    if (response instanceof Error) throw response;
+    return response;
+  });
+  await completeRequests();
+  const [interesting, , , track, message] = g.element("random-lots-grid").children[0].children[1].children;
+  for (const expected of [/<artist>/, /sign in/, /sign in/, /confirm tracking/, /confirm tracking/, /confirm tracking/]) {
+    track.dispatchEvent(new Event("click"));
+    await completeRequests();
+    assert.match(message.textContent, expected);
+    assert.equal(track["aria-disabled"], "false");
+    assert.equal(track.textContent, "Track artist");
+    assert.equal(interesting["aria-pressed"], "true");
+    assert.equal(g.controller.lots[0].discovery.feedback, "interesting");
+    assert.deepEqual(g.reloads, []);
+  }
+});
+
+test("Consider tracking artist saves only feedback and blocks tracking until the save finishes", async () => {
+  const calls = [];
+  let finish;
+  const g = feedbackGallery({...review, track_artist: "Émile Bernard"}, (url, options) => {
+    calls.push(url);
+    return new Promise(resolve => {
+      finish = () => resolve({ok: true, json: async () => ({ok: true, ...JSON.parse(options.body)})});
+    });
+  });
+  await completeRequests();
+  const [, , consider, track, message] = g.element("random-lots-grid").children[0].children[1].children;
+  consider.dispatchEvent(new Event("click"));
+  assert.equal(track["aria-disabled"], "true");
+  track.dispatchEvent(new Event("click"));
+  finish();
+  await completeRequests();
+  assert.deepEqual(calls, ["/calendar/discoveries/feedback/"]);
+  assert.equal(track["aria-disabled"], "false");
+  assert.equal(consider["aria-pressed"], "true");
+  assert.match(message.textContent, /watchlist is unchanged/);
+  assert.deepEqual(g.reloads, []);
 });
 
 test("Discoveries opens from Jeremy’s Calendar and stays separate from both Oliver views", async () => {

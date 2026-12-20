@@ -41,8 +41,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 from catalogapp.artprice_artist_links import artist_identity_key
 from catalogapp.bookmark_watchlist import DEFAULT_ALLOWED_DOMAINS
 from catalogapp.tracked_artists import (
-    CALENDAR_ROSTER, calendar_artist_keys, expand_calendar_credit, is_calendar_artist, is_tracked_credit,
-    separate_after_credit,
+    CALENDAR_ROSTER, expand_calendar_credit, is_calendar_artist, is_tracked_credit,
+    separate_after_credit, trackable_artist_name,
 )
 
 from .artprice_image_store import saved_artprice_image_url, store_saved_artprice_image
@@ -68,7 +68,7 @@ from .auction_email import (
 from .bid_board_snapshot import saved_board_summary, uses_max_bid_label
 from .calendar_arrival import published_lot_arrival, sale_arrival_estimate, sale_numbering_baseline
 from .calendar_catalog_scope import (
-    calendar_tracked_credit, clear_regular_random_flags, is_regular_catalog_lot,
+    calendar_roster_keys, calendar_tracked_credit, clear_regular_random_flags, is_regular_catalog_lot,
     calendar_survivors, regular_catalog_artist_filter,
 )
 from .calendar_december_sessions import published_december_session
@@ -178,7 +178,7 @@ def _artist_label(lot: AuctionWatchLot) -> str:
     # credited contributor that placed the lot in this collection.
     credit, watch = expand_calendar_credit(lot.artist), lot.artist_watchlist_name
     if watch and credit != watch:
-        keys = calendar_artist_keys()
+        keys = calendar_roster_keys()
         if is_calendar_artist(credit, watch, keys) != is_tracked_credit(watch, keys):
             return credit or "Unknown artist"
     return watch or credit or "Unknown artist"
@@ -984,7 +984,9 @@ def auction_calendar_random_lots(request):
         for card in cards:
             state = discovery_state(details[card["id"]], card)
             review = state.pop("review") or {"labels": [], "reason": "", "cautions": "", "sources": [], "reviewed_at": None}
-            card["discovery"] = {**review, **state}
+            card["discovery"] = {
+                **review, **state, "track_artist": trackable_artist_name(details[card["id"]].artist),
+            }
             card["image_url"] = card["images"][0] if card["images"] else ""
             day = card["calendar_day"]
             params = {"view": "research", "day": day, "lot": card["id"], "look": "dossier", "collection": "random"}
@@ -1069,7 +1071,7 @@ def _calendar_overview(request, selected_month, month_weeks, now_local, zone, ex
     if revision is not None:
         roster = CALENDAR_ROSTER.stat()
         key = (f"{revision}:{roster.st_mtime_ns}:{roster.st_size}:{zone}:{now_local.date()}:"
-               f"{selected_month}:{extra_day}")
+               f"{selected_month}:{extra_day}:{hash(calendar_roster_keys())}")
         overview = _month_overviews.get(key)
         if overview is not None:
             return overview

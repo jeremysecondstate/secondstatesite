@@ -6,19 +6,23 @@ import re
 
 from django.contrib.admin.views.decorators import staff_member_required
 from django.core.exceptions import RequestDataTooBig
-from django.db import transaction
-from django.http import JsonResponse
+from django.db import connection, transaction
+from django.http import HttpResponseRedirect, JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt, csrf_protect
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
+
+from catalogapp.artist_tracking_exports import bulk_3a_names, bulk_3a_url
+from catalogapp.artprice_artist_links import artist_identity_key
+from catalogapp.tracked_artists import trackable_artist_name
 
 from .calendar_catalog_scope import calendar_survivors, calendar_tracked_credit, is_regular_catalog_lot
 from .calendar_discoveries import catalog_signals
 from .calendar_market_review import market_review_fields
 from .calendar_views import _calendar_lot_image, _calendar_zone, _market_review_projections, _sync_authorized
 from .discovery_reviews import discovery_state, evidence_fingerprint, public_url, recommendation, write_fingerprint
-from .models import AuctionLotDiscoveryFeedback, AuctionLotDiscoveryReview
+from .models import AuctionLotDiscoveryFeedback, AuctionLotDiscoveryReview, CalendarTrackedArtist
 
 
 MAX_ID = 2**63 - 1
@@ -198,3 +202,72 @@ def discovery_feedback(request):
         return JsonResponse({"ok": False, "error": str(exc)}, status=400)
     return JsonResponse({"ok": True, "id": pk, "feedback": feedback,
                          "fingerprint": write_fingerprint(evidence, review, feedback)})
+
+
+def _current_bulk_3a():
+    return bulk_3a_url(list(CalendarTrackedArtist.objects.order_by("pk").values_list("name", flat=True)))
+
+
+@never_cache
+@staff_member_required
+@require_GET
+def discovery_bulk_3a(request):
+    return HttpResponseRedirect(_current_bulk_3a())
+
+
+@never_cache
+@require_GET
+def tracked_artists_export(request):
+    """Expose just the ordered search facets to the desktop intake worker."""
+    if not _sync_authorized(request):
+        return JsonResponse({"ok": False, "error": "Unauthorized."}, status=401)
+    return JsonResponse({"ok": True, "artists": bulk_3a_names(_current_bulk_3a())})
+
+
+@transaction.atomic
+def _track_artist(pk, expected, user):
+    lot = calendar_survivors().select_for_update().filter(pk=pk).first()
+    if not lot:
+        raise StaleDiscovery("This lot is no longer available. Refresh Discoveries.")
+    name = trackable_artist_name(lot.artist)
+    if not name or name != expected:
+        raise StaleDiscovery("The artist credit changed or is ambiguous. Refresh Discoveries.")
+    # Two staff members can add different artists from different lots at once.
+    # Serialize these rare writes so the combined URL always fits before commit.
+    if connection.vendor == "postgresql":
+        table = connection.ops.quote_name(CalendarTrackedArtist._meta.db_table)
+        with connection.cursor() as cursor:
+            cursor.execute(f"LOCK TABLE {table} IN SHARE ROW EXCLUSIVE MODE")
+    key = artist_identity_key(name)
+    entry = CalendarTrackedArtist.objects.filter(identity=key).first()
+    if not entry:
+        if is_regular_catalog_lot(lot, calendar_tracked_credit()):
+            raise StaleDiscovery("This artist is already in the Catalog. Refresh Discoveries.")
+        entry = CalendarTrackedArtist.objects.create(name=name, identity=key, added_by=user)
+    url = _current_bulk_3a()
+    if key not in {artist_identity_key(facet) for facet in bulk_3a_names(url)}:
+        raise StaleDiscovery("Could not add this artist to BULK-3A.")
+    return {"artist": entry.name, "bulk": "BULK-3A", "url": url}
+
+
+@never_cache
+@staff_member_required
+@csrf_protect
+@require_POST
+def discovery_track_artist(request):
+    try:
+        item = _json(request, 4096)
+        if not isinstance(item, dict) or set(item) != {"lot_id", "artist"}:
+            raise ValueError("Provide the lot ID and artist.")
+        pk, expected = item["lot_id"], item["artist"]
+        if type(pk) is not int or not 1 <= pk <= MAX_ID or not isinstance(expected, str) or not expected:
+            raise ValueError("Provide a valid lot ID and artist.")
+    except RequestDataTooBig:
+        return JsonResponse({"ok": False, "error": "Artist payload too large."}, status=413)
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=400)
+    try:
+        result = _track_artist(pk, expected, request.user)
+    except ValueError as exc:
+        return JsonResponse({"ok": False, "error": str(exc)}, status=409)
+    return JsonResponse({"ok": True, **result})

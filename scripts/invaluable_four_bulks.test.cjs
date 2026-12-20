@@ -20,7 +20,9 @@ test("the current export queues all six named bookmarks with their own artist an
   assert.deepEqual(bookmarks, selected);
   const watches = rules.normalizeWatches(bookmarks);
   assert.deepEqual(watches.map((watch) => watch.bulkTitle), names);
-  assert.ok(watches[4].artists.includes("Taro Okamoto"));
+  for (const name of ["Taro Okamoto", "Alice Neel", "Man Ray", "Marino Marini"]) {
+    assert.ok(watches[4].artists.includes(name));
+  }
   for (const name of ["Hiroshige (1797)", "Kiyoshi Saito", "Tsuchiya Koitsu"]) {
     assert.ok(watches[3].artists.includes(name) && watches[5].artists.includes(name));
   }

@@ -39,7 +39,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     priority: "The analyst recommends researching these lots first. Each note explains what to check.",
     curatorial: "The analyst selected these works for their artistic or historical interest.",
     market: "The analyst sees a market opportunity worth investigating. Check the evidence and cautions on each lot.",
-    watch: "These artists merit a closer look. Saving feedback leaves the watchlist unchanged.",
+    watch: "“Consider tracking artist” saves feedback. “Track artist” adds the artist to the watchlist and BULK-3A.",
   };
   const focuses = Object.keys(guides);
   const orders = new Set(["catalog", "explore", "artist", "house", "estimate-desc", "estimate-asc"]);
@@ -230,15 +230,30 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
   }
 
   const saving = new Map();
+  const visibleControls = new Map();
+  let trackingArtist = "";
   const feedbackNames = {interesting: "Interesting", pass: "Pass", track: "Consider tracking artist"};
 
-  async function saveFeedback(id, fingerprint, feedback) {
-    const response = await window.fetch(panel.dataset.feedbackUrl, {
+  // A roster change affects both catalogs, cached days and the month counts.
+  // Reload at the active URL and carry the confirmation across that one refresh.
+  if (window.history.state?.discoveryTrackedArtist) {
+    const {discoveryTrackedArtist, ...state} = window.history.state;
+    element("discovery-tracked-artist").textContent = discoveryTrackedArtist;
+    element("discovery-track-status").hidden = false;
+    window.history.replaceState(state, "", window.location.href);
+  }
+
+  function postDiscovery(url, payload) {
+    return window.fetch(url, {
       method: "POST", credentials: "same-origin",
       headers: {"X-CSRFToken": element("calendar-csrf-token").dataset.token,
         "Content-Type": "application/json", Accept: "application/json"},
-      body: JSON.stringify({id, fingerprint, feedback}),
+      body: JSON.stringify(payload),
     });
+  }
+
+  async function saveFeedback(id, fingerprint, feedback) {
+    const response = await postDiscovery(panel.dataset.feedbackUrl, {id, fingerprint, feedback});
     if (response.status === 409) return {stale: true};
     if (!response.ok) throw new Error("Feedback unavailable");
     const result = await response.json();
@@ -246,12 +261,51 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     return result;
   }
 
+  function syncActions() {
+    for (const control of visibleControls.values()) control.update();
+  }
+
+  async function trackArtist(id, artist) {
+    // Don't interrupt another write with a page refresh.
+    if (trackingArtist || saving.size || !visibleControls.has(id)) return;
+    trackingArtist = artist;
+    syncActions();
+    visibleControls.get(id).message.textContent = "";
+    let error = "Couldn’t confirm tracking. Refresh the Calendar to check the watchlist.";
+    let confirmed;
+    try {
+      const response = await postDiscovery(panel.dataset.trackArtistUrl, {lot_id: id, artist});
+      if (response.redirected || response.status === 403 || response.status === 401) {
+        error = "Refresh the Calendar and sign in again to track this artist.";
+      } else {
+        const result = await response.json();
+        if (response.ok && result.ok === true && result.bulk === "BULK-3A" && typeof result.artist === "string") {
+          confirmed = result.artist.trim();
+        }
+        if (result.ok === false && typeof result.error === "string" && result.error) error = result.error;
+      }
+    } catch {
+      // A connection failure after the POST does not tell us whether the artist was added.
+    }
+    const message = visibleControls.get(id)?.message || status;
+    if (confirmed) {
+      message.textContent = `Now tracking ${confirmed}. Refreshing the Calendar…`;
+      window.history.replaceState({...window.history.state, discoveryTrackedArtist: confirmed}, "", window.location.href);
+      window.location.reload();
+      return;
+    }
+    trackingArtist = "";
+    syncActions();
+    message.textContent = error;
+  }
+
   function feedbackControls(lot) {
     const review = lot.discovery;
+    const artist = typeof review.track_artist === "string" ? review.track_artist.trim() : "";
     const key = () => lot.id + "/" + review.fingerprint;
     const group = node("div", "discovery-feedback");
     group.setAttribute("role", "group");
-    group.setAttribute("aria-label", "Feedback for " + (lot.title || "lot " + lot.id));
+    group.setAttribute("aria-label", "Discovery actions for " + (lot.title || "lot " + lot.id));
     const message = node("div", "discovery-feedback-status");
     message.setAttribute("role", "status");
     const buttons = Object.entries(feedbackNames).map(([value, name]) => {
@@ -261,7 +315,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
       if (value === "track") button.title = "Saves feedback only. Your artist watchlist stays unchanged.";
       button.addEventListener("click", () => {
         const version = key();
-        if (saving.has(version)) return;
+        if (trackingArtist || saving.has(version)) return;
         const next = review.feedback === value ? "" : value;
         const request = saveFeedback(lot.id, review.fingerprint, next).finally(() => saving.delete(version));
         saving.set(version, request);
@@ -269,15 +323,30 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
       });
       return button;
     });
-    group.append(...buttons, message);
-    function update(busy) {
+    group.append(...buttons);
+    let trackButton;
+    if (artist && panel.dataset.trackArtistUrl) {
+      trackButton = node("button", "discovery-track-artist", "Track artist");
+      trackButton.type = "button";
+      trackButton.setAttribute("aria-label", "Track artist " + artist);
+      trackButton.title = `Add ${artist} to the watchlist and BULK-3A. Matching lots move to the Catalog.`;
+      trackButton.addEventListener("click", () => trackArtist(lot.id, artist));
+      group.append(trackButton);
+    }
+    group.append(message);
+    function update() {
+      const busy = Boolean(trackingArtist) || saving.has(key());
       for (const button of buttons) {
         button.setAttribute("aria-pressed", String(review.feedback === button.value));
         button.setAttribute("aria-disabled", String(busy));
       }
+      if (trackButton) {
+        trackButton.setAttribute("aria-disabled", String(Boolean(trackingArtist || saving.size)));
+        trackButton.textContent = trackingArtist === artist ? "Tracking…" : "Track artist";
+      }
     }
     async function follow(request) {
-      update(true);
+      syncActions();
       message.textContent = "Saving…";
       try {
         const result = await request;
@@ -292,12 +361,13 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
       } catch {
         message.textContent = "Couldn’t save feedback. Please try again.";
       } finally {
-        update(false);
+        syncActions();
       }
     }
     // Keep the controls in sync when filtering redraws a card while saving.
+    visibleControls.set(lot.id, {message, update});
     if (saving.has(key())) follow(saving.get(key()));
-    else update(false);
+    else update();
     return group;
   }
 
@@ -353,6 +423,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     }
     page = number;
     lots = [];
+    visibleControls.clear();
     grid.replaceChildren();
     grid.setAttribute("aria-busy", "true");
     pagination.hidden = true;
@@ -466,6 +537,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
       pending = null;
       page = 0;
       lots = [];
+      visibleControls.clear();
       artistSearch.value = "";
       grid.replaceChildren();
       if (currentView === "catalog") catalogToggle.focus({preventScroll: true});

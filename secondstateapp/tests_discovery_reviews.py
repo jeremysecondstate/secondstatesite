@@ -10,9 +10,12 @@ from django.test import Client, TestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from .calendar_views import _market_review_projections
+from catalogapp.artist_tracking_exports import bulk_3a_names
+from catalogapp.tracked_artists import trackable_artist_name
+from .calendar_views import _market_review_projections, _month_overviews
 from .models import (
     AuctionLotDiscoveryFeedback, AuctionLotDiscoveryReview, AuctionLotMarketReview, AuctionWatchLot,
+    CalendarTrackedArtist,
 )
 from .tests_calendar import CALENDAR_ZONE, watch_lot
 
@@ -123,7 +126,8 @@ class DiscoveryReviewTests(TestCase):
             data = self.cards(label)
             card, = data["lots"]
             self.assertEqual(card["id"], self.lot.pk)
-            self.assertEqual(card["discovery"], {**row["review"], "feedback": "", "fingerprint": row["fingerprint"]})
+            self.assertEqual(card["discovery"], {**row["review"], "feedback": "", "fingerprint": row["fingerprint"],
+                                                 "track_artist": "Tracey Emin"})
             self.assertEqual(card["discovery_signals"], ["signed"])
             self.assertEqual((data["focus_counts"][label], data["focus_counts"]["mismatch"]), (1, 0))
         cards = {r["id"]: r["discovery"] for r in self.cards()["lots"]}
@@ -132,6 +136,82 @@ class DiscoveryReviewTests(TestCase):
         self.assertIsNone(cards[pending.pk]["reviewed_at"])
         self.assertIsNone(self.inspect(pending)["review"])
         self.assertEqual(AuctionLotDiscoveryReview.objects.count(), 2)
+
+    def track(self, lot, artist="Tracey Emin"):
+        return self.client.post(reverse("discovery_track_artist"), {"lot_id": lot.pk, "artist": artist},
+                                content_type="application/json")
+
+    @patch("secondstateapp.calendar_views._calendar_revision", return_value="unchanged-lots")
+    def test_tracking_is_independent_of_feedback_and_refreshes_catalog_and_search(self, revision):
+        _month_overviews.clear()
+        self.addCleanup(_month_overviews.clear)
+        other = self.create(2, source="Drouot", artist="EMIN, TRACEY (British, b. 1963)",
+                            artist_watchlist_name="Unrelated Artist")
+        mention = self.create(3, artist="Unknown", title="Portrait of Tracey Emin")
+        self.publish(self.decision(self.lot))
+        self.assertEqual(self.vote(self.inspect(self.lot), "track").status_code, 200)
+        params = {"day": "2026-12-18", "view": "catalog"}
+        before = self.client.get(reverse("auction_calendar"), params)
+        self.assertEqual(before.context["random_lots_count"], 3)
+        self.assertFalse(CalendarTrackedArtist.objects.exists())
+        self.assertContains(before, reverse("discovery_track_artist"))
+        self.assertContains(before, reverse("discovery_bulk_3a"))
+        reply = self.track(self.lot).json()
+        self.assertEqual(reply["artist"], "Tracey Emin")
+        self.assertEqual(reply["bulk"], "BULK-3A")
+        self.assertIn("&artistName=Tracey%2520Emin&Fine%20Art=", reply["url"])
+        self.assertEqual(self.track(other).json(), reply)
+        self.assertEqual(CalendarTrackedArtist.objects.get().added_by, self.staff)
+        self.assertEqual(AuctionLotDiscoveryFeedback.objects.get().feedback, "track")
+        self.assertEqual(AuctionLotDiscoveryReview.objects.get().revision, 1)
+        after = self.client.get(reverse("auction_calendar"), params)
+        self.assertEqual(after.context["random_lots_count"], 1)
+        self.assertEqual(after.context["synced_lot_count"], 2)
+        self.assertEqual([row["id"] for row in self.cards()["lots"]], [mention.pk])
+        self.assertEqual(self.read(ids=self.lot.pk).json()["lots"], [])
+        rows = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
+        self.assertCountEqual([row["id"] for row in rows], [self.lot.pk, other.pk])
+        self.assertNotIn("Unrelated Artist", [row["artist_source"] for row in rows])
+        link = self.client.get(reverse("discovery_bulk_3a"))
+        self.assertEqual(link["Location"], reply["url"])
+        self.assertIn("no-store", link["Cache-Control"])
+        export = self.client.get(reverse("tracked_artists_export"), HTTP_X_API_KEY=KEY)
+        self.assertEqual(export.json(), {"ok": True, "artists": list(bulk_3a_names(reply["url"]))})
+        self.assertEqual(export.json()["artists"][-1], "Tracey Emin")
+
+    def test_staff_post_only_worker_get_only_and_csrf(self):
+        url = reverse("discovery_track_artist")
+        export = reverse("tracked_artists_export")
+        self.assertEqual(self.client.get(export).status_code, 401)
+        self.assertEqual(self.client.post(export, HTTP_X_API_KEY=KEY).status_code, 405)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        browser = Client(enforce_csrf_checks=True)
+        browser.force_login(self.staff)
+        self.assertEqual(browser.post(url, {}).status_code, 403)
+        self.client.force_login(get_user_model().objects.create_user("nonstaff"))
+        self.assertEqual(self.track(self.lot).status_code, 302)
+        self.assertEqual(self.client.get(reverse("discovery_bulk_3a")).status_code, 302)
+        self.assertFalse(CalendarTrackedArtist.objects.exists())
+
+    def test_tracking_rejects_stale_ambiguous_or_malformed_requests_and_rolls_back_full_url(self):
+        self.assertEqual(self.track(self.lot, "Invented Artist").status_code, 409)
+        self.assertEqual(self.track(self.lot, "").status_code, 400)
+        self.assertEqual(self.track(self.create(2, artist="Man Ray"), "Man Ray").status_code, 409)
+        self.assertEqual(self.track(self.create(3, artist="Unknown"), "Unknown").status_code, 409)
+        self.assertEqual(self.track(self.create(4, event_at=None)).status_code, 409)
+        with patch("secondstateapp.discovery_views.bulk_3a_url", side_effect=ValueError("BULK-3A is full.")):
+            self.assertEqual(self.track(self.lot).status_code, 409)
+        self.assertFalse(CalendarTrackedArtist.objects.exists())
+
+    def test_suggestions_come_only_from_a_single_matching_credit(self):
+        self.assertEqual(trackable_artist_name("MARINI, MARINO"), "Marino Marini")
+        self.assertEqual(trackable_artist_name("After MAN RAY"), "Man Ray")
+        self.assertEqual(trackable_artist_name("CORNEILLE"), "Corneille")
+        self.assertEqual(trackable_artist_name("José López (Spanish, 1910–1980)"), "José López")
+        for credit in ("", "Various Artists", "Unknown artist", "Portrait of Tracey Emin",
+                       "Ronald Searle and Corneille", "J. Smith, T. Jones", "<script>", "N/A"):
+            with self.subTest(credit=credit):
+                self.assertEqual(trackable_artist_name(credit), "")
 
     def test_invalid_evidence_or_feedback_fields_never_partially_publish(self):
         other = self.create(2)

@@ -2,7 +2,7 @@
 {% load static %}
 
 {% block extra_css %}
-  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=compact-headings-20261218">
+  <link rel="stylesheet" href="{% static 'secondstateapp/calendar.css' %}?v=track-artist-20261220">
   <link rel="stylesheet" href="{% static 'secondstateapp/calendar_concepts.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/archive_bid_board.css' %}?v=saved-sales-20261213">
   <link rel="stylesheet" href="{% static 'secondstateapp/liveart_manual_entry.css' %}?v=field-alignment-20261027">
@@ -51,6 +51,10 @@
     <a class="calendar-tray-link" href="{% url 'auction_email_tray' %}">Email Tray · <span data-email-tray-count>{{ email_selected_count }}</span></a>
   </div>
 
+  <div id="discovery-track-status" class="calendar-alert is-success" role="status" hidden>
+    Now tracking <strong id="discovery-tracked-artist"></strong> in
+    <a href="{% url 'discovery_bulk_3a' %}" target="_blank" rel="noopener noreferrer">BULK-3A on Invaluable ↗</a>.
+  </div>
   <div id="calendar-day-status" class="calendar-currency-status" role="status" hidden>
     <span id="calendar-day-message"></span>
     <button id="calendar-day-retry" type="button" hidden>Retry loading lots</button>
@@ -319,12 +323,15 @@
     <div class="day-gallery-pagination">
       <button id="day-gallery-more" type="button" hidden>Show more lots</button>
     </div>
-    <div id="random-lots-panel" data-url="{% url 'auction_calendar_random_lots' %}" data-feedback-url="{% url 'discovery_feedback' %}" hidden>
+    <div id="random-lots-panel" data-url="{% url 'auction_calendar_random_lots' %}"
+         data-feedback-url="{% url 'discovery_feedback' %}" data-track-artist-url="{% url 'discovery_track_artist' %}" hidden>
       <header class="day-gallery-header discoveries-heading">
         <div>
           <p id="random-lots-date" class="calendar-kicker"></p>
           <h2 id="random-lots-title" tabindex="-1">Discoveries<span aria-hidden="true">.</span></h2>
-          <p id="random-lots-status" role="status"></p>
+          <p><span id="random-lots-status" role="status"></span>
+            <a class="discovery-bulk-link" href="{% url 'discovery_bulk_3a' %}" target="_blank" rel="noopener noreferrer">BULK-3A on Invaluable ↗</a>
+          </p>
         </div>
         <div class="day-gallery-header-actions">
           <nav class="day-gallery-month-nav" aria-label="Days with discoveries">
@@ -547,7 +554,7 @@
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=catalog-order-20261215"></script>
-<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=discovery-reviews-20261217"></script>
+<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=track-artist-20261220"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261218"></script>
 <script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>
