@@ -15,6 +15,19 @@ from .tests_calendar import CALENDAR_ZONE, watch_lot
 KEY = "test-market-review-key"
 
 
+def sold_sources(artist):
+    return [
+        {"label": "Realized print price", "url": f"https://example.org/archive/{n}",
+         "sold_result": {
+             "artist": artist, "work": "Untitled landscape", "medium": "Etching",
+             "house": "Example Auctions", "location": "New York, USA", "lot": str(n),
+             "date": f"202{n}-05-08", "price": "225.50", "currency": "USD",
+             "basis": "hammer", "target_market": n == 1, "match": "comparable",
+             "comparison": "Same signed series, a smaller sheet with wider margins.",
+         }} for n in (1, 2)
+    ]
+
+
 @patch.dict(os.environ, {"CATALOG_API_KEY": KEY})
 class CalendarMarketReviewTests(TestCase):
     def setUp(self):
@@ -37,7 +50,8 @@ class CalendarMarketReviewTests(TestCase):
                           sources=[{"label": "Current catalog", "url": "https://example.com/catalog/1"},
                                    {"label": "Resale auction house · Example Auctions · New York, USA",
                                     "url": "https://example.com/results/5"}])
-            result["sources"][0]["artist_signature"] = {"artist": "Test artist", "observation": "Signed in pencil at lower right."}
+            result["sources"][0]["artist_signature"] = {"artist": "Rufino Tamayo", "observation": "Signed in pencil at lower right."}
+            result["sources"].extend(sold_sources("Rufino Tamayo"))
         return result
 
     def post(self, *reviews):
@@ -150,6 +164,49 @@ class CalendarMarketReviewTests(TestCase):
         inspection = self.get(ids=str(next_lot.pk), recheck_from="2026-11-21").json()["lots"][0]
         self.assertEqual(inspection["review"]["status"], "mismatch")
         self.assertFalse(inspection["review"]["current"])
+
+    def test_reject_unsubstantiated_flags_and_reopen_legacy_market_cards(self):
+        self.login_staff()
+        plan = self.plan()
+        for count in (2, 3):
+            self.assertEqual(self.post({**plan, "sources": plan["sources"][:count]}).status_code, 409)
+        self.assertEqual(self.post(plan).status_code, 200)
+        self.assertEqual(self.day_row()["market_mismatch"]["sources"][-1], plan["sources"][-1])
+        # Old cultural referrals remain inspectable, but are neither counted nor shown.
+        AuctionLotMarketReview.objects.filter(lot=self.lot).update(sources=plan["sources"][:2])
+        self.assertIsNone(self.day_row()["market_mismatch"])
+        saved = self.get(ids=self.lot.pk).json()["lots"][0]["review"]
+        self.assertEqual(saved["status"], "mismatch")
+        self.assertFalse(saved["current"])
+        self.assertEqual(self.get().json()["pending_count"], 1)
+
+    def test_result_fields_identity_geography_dates_and_syndicated_results(self):
+        for change, expected in [
+            ({"date": "2026-11-20"}, 409), ({"date": "2026-02-30"}, 400),
+            ({"target_market": False}, 409), ({"target_market": 1}, 400),
+            ({"price": "0.00"}, 400), ({"price": "-12"}, 400), ({"basis": "estimate"}, 400),
+            ({"match": "similar artist"}, 400), ({"artist": "Namesake"}, 409),
+            ({"comparison": ""}, 400), ({"currency": "$"}, 400),
+            ({"date": "2022-05-08", "lot": "Lot 002", "house": "EXAMPLE AUCTIONS"}, 409),
+        ]:
+            with self.subTest(change=change):
+                plan = self.plan()
+                plan["sources"][2]["sold_result"].update(change)
+                self.assertEqual(self.post(plan).status_code, expected)
+        self.assertFalse(AuctionLotMarketReview.objects.exists())
+
+    def test_documented_prewar_exception_still_requires_sales(self):
+        plan = self.plan()
+        source = plan["sources"][0]
+        del source["artist_signature"]
+        source["historical_exception"] = {
+            "artist": "Rufino Tamayo", "year": 1960,
+            "observation": "The edition catalogue identifies the original unsigned issue on this paper.",
+        }
+        self.assertEqual(self.post(plan).status_code, 400)
+        source["historical_exception"]["year"] = 1935
+        self.assertEqual(self.post({**plan, "sources": plan["sources"][:-1]}).status_code, 409)
+        self.assertEqual(self.post(plan).status_code, 200)
 
     def test_api_requires_key_and_prioritizes_upcoming_lots_from_all_sources(self):
         self.login_staff()

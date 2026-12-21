@@ -30,12 +30,13 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     priority: "Priority Research", curatorial: "Curatorial Picks",
     market: "Market Opportunities", watch: "Artists to Watch",
   };
+  const baseline = "Picks require evidence of the artist’s hand signature or a documented prewar impression.";
+  const smallRun = "editions of " + panel.dataset.limitedMax + " or fewer";
   const guides = {
-    all: "Worth a look highlights market mismatches and works cataloged as hand-signed or numbered.",
-    picks: "These lots have a market mismatch or a catalog reference to a hand signature or edition number.",
-    mismatch: "A current market review identifies a stronger resale venue. Each card explains why.",
-    signed: "The catalog describes a hand, pencil or ink signature. Check the image and attribution.",
-    numbered: "The catalog suggests a numbered edition. Check the impression in the original listing.",
+    all: "Worth a look highlights market mismatches, analyst picks and " + smallRun + ". " + baseline,
+    picks: "Market mismatches, priority research, market opportunities, curatorial picks and " + smallRun + ". " + baseline,
+    mismatch: "Each review cites at least two comparable sales by the artist and explains why another auction house fits better.",
+    limited: "Only " + smallRun + ". The total run matters, so 5/22 can qualify and 20/500 cannot. " + baseline,
     priority: "The analyst recommends researching these lots first. Each note explains what to check.",
     curatorial: "The analyst selected these works for their artistic or historical interest.",
     market: "The analyst sees a market opportunity worth investigating. Check the evidence and cautions on each lot.",
@@ -220,6 +221,11 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       links.push(link);
+      const evidence = source.object_evidence;
+      if (evidence) {
+        const label = evidence.kind === "historical" ? "Period impression (" + evidence.year + ")" : "Artist’s signature";
+        note.append(node("p", "", label + " — " + evidence.observation));
+      }
     }
     if (links.length) {
       const sources = node("details", "discovery-sources");
@@ -497,7 +503,8 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
   }
 
   function syncPanel() {
-    const params = new URL(window.location.href).searchParams;
+    const location = new URL(window.location.href);
+    const params = location.searchParams;
     const visible = currentView === "catalog" && Boolean(saleDay) && params.get("collection") === "random";
     const wasVisible = !panel.hidden;
     panel.hidden = !visible;
@@ -506,6 +513,11 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     catalog.classList.toggle("is-random-lots-open", visible);
     catalog.setAttribute("aria-labelledby", visible ? "random-lots-title" : "day-gallery-title");
     if (visible) {
+      if (["signed", "numbered"].includes(params.get("collection_focus"))) {
+        params.delete("collection_focus");
+        params.delete("collection_page");
+        window.history.replaceState(window.history.state, "", location);
+      }
       const requested = Number(params.get("collection_page"));
       const number = Number.isSafeInteger(requested) && requested > 0 ? requested : 1;
       const requestedOrder = params.get("collection_sort");
@@ -521,7 +533,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
       dayLink(later, days.find(day => day > saleDay));
       const priority = selection.focus === "picks" && order === "catalog";
       element("discovery-guide").textContent = priority
-        ? "Market mismatches come first, then lots listed as both hand-signed and numbered, then those with either detail."
+        ? "Market mismatches come first, then priority research, market opportunities, curatorial picks and " + smallRun + ". " + baseline
         : guides[selection.focus];
       element("discovery-default-order").textContent = selection.focus === "picks" ? "Priority order" : "Catalog order";
       element("discovery-explore-note").hidden = order !== "explore";

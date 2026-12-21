@@ -88,6 +88,24 @@ test("market mismatch details explain the finding and link its evidence on the f
   assert.equal(withClass(render.galleryCard(lot(), 0), "lot-market-mismatch").length, 0);
 });
 
+test("sale evidence identifies the comparable, price basis, market and difference", () => {
+  const finding = {reason: "Print sales in Nice.", sources: [
+    {label: "Archive", url: "https://auction.example/lot/3", sold_result: {
+      artist: "Artist", work: "Coast", medium: "Etching", house: "House", location: "Nice",
+      date: "2023-03-12", lot: "3", price: "350", currency: "EUR", basis: "incl_premium",
+      match: "same_work", target_market: true, comparison: "Earlier state, tighter margins.",
+    }},
+    {label: "Catalogue", url: "https://auction.example/print", historical_exception: {
+      artist: "Artist", year: 1910, observation: "Unsigned lifetime state.",
+    }},
+  ]};
+  const [details] = withClass(renderer().galleryCard(lot({market_mismatch: finding}), 0), "lot-market-mismatch");
+  for (const text of ["Same work", "Nice", "2023-03-12", "lot 3", "EUR 350 (with premium)",
+    "Proposed market", "Earlier state, tighter margins.", "1910", "Unsigned lifetime state."]) {
+    assert.ok(details.textContent.includes(text), text);
+  }
+});
+
 test("the resale auction house is linked once, alongside the cultural connection and autograph evidence", () => {
   const url = "https://auction.example/sales/prints-12";
   const finding = {sale_market: "Paris, France", stronger_market: "Saint-André-de-la-Roche, France",

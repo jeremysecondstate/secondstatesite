@@ -72,7 +72,7 @@ from .calendar_catalog_scope import (
     calendar_survivors, regular_catalog_artist_filter,
 )
 from .calendar_december_sessions import published_december_session
-from .calendar_discoveries import catalog_signals
+from .calendar_discoveries import LIMITED_EDITION_MAX, PICK_ORDER, discovery_match
 from . import calendar_wright
 from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
 from .calendar_house_bid_links import verified_house_bid_links
@@ -122,7 +122,7 @@ MAX_SYNC_LOTS = 1000
 MAX_SYNC_BYTES = 2_000_000
 RANDOM_LOTS_CREATE_MODE = "random_lots_create_only"
 RANDOM_LOTS_BATCH = 100
-DISCOVERY_FOCUSES = ("all", "picks", "mismatch", "signed", "numbered", *DISCOVERY_LABELS)
+DISCOVERY_FOCUSES = ("all", "picks", "mismatch", "limited", *DISCOVERY_LABELS)
 UNKNOWN_ARTIST_LABELS = {
     "unknown", "unknown artist", "anonymous", "anonymous artist", "uncredited", "unidentified", "unidentified artist",
 }
@@ -789,41 +789,35 @@ def _collection_credits(lots):
 
 
 def _discovery_matches(collection, lots, credits):
-    signals = {lot.pk: catalog_signals(lot) for lot in lots}
-    recommendations = {}
-    if not signals:
-        return signals, recommendations
+    if not lots:
+        return {}
     # Check the same facts as the cards, only for potential positive matches.
     # Pending lots and reviewed passes don't need full records until their page.
     candidates = list(collection.filter(
         Q(market_review__status=AuctionLotMarketReview.Status.MISMATCH)
+        | Q(market_review__sources__icontains='"edition_size"')
         | (Q(discovery_review__isnull=False) & ~Q(discovery_review__labels=[]))
     ).order_by().select_related("market_review", "discovery_review").only(
         *CATALOG_FIELDS, "image_url", "current_bid", "bid_count", "active", "sold_price", "sold_currency",
         "market_review", "discovery_review",
     ))
-    if credits is None:
-        credits = _collection_credits(candidates)
+    matches = {}
     for lot in candidates:
-        if lot.pk not in signals:
+        if lot.pk not in credits:
             continue
         geography = sale_geography(lot)
         row = {**credits[lot.pk], "sale_country": geography["country_code"], "sale_region": geography["region"]}
         row.update(market_review_fields(lot, row))
-        if row["market_mismatch"]:
-            signals[lot.pk] = ["mismatch", *signals[lot.pk]]
         review = getattr(lot, "discovery_review", None)
-        if review and (current := current_review(review, evidence_fingerprint(lot, row))):
-            recommendations[lot.pk] = current["labels"]
-    return signals, recommendations
-
-
-def _discovery_rank(signals):
-    if "mismatch" in signals:
-        return 0
-    if "signed" in signals:
-        return 1 if "numbered" in signals else 2
-    return 3
+        matches[lot.pk] = discovery_match(
+            lot, attribution=row["attribution_label"], mismatch=row["market_mismatch"],
+            market_object_sources=row.get("market_object_sources", ()),
+            review=current_review(review, evidence_fingerprint(lot, row)) if review else None,
+        )
+    for lot in lots:
+        if lot.pk not in matches:
+            matches[lot.pk] = discovery_match(lot, attribution=credits[lot.pk]["attribution_label"])
+    return matches
 
 
 @lru_cache(maxsize=1024)
@@ -847,7 +841,7 @@ def _explore_artists(catalog):
     return [lot for group in rounds for lot in group]
 
 
-def _filter_random_lots(lots, house, artist, include_facets, hidden_ids, focus, signals, recommendations):
+def _filter_random_lots(lots, house, artist, include_facets, hidden_ids, focus, discoveries):
     houses, artists, matches = {}, {}, []
     counts = dict.fromkeys(DISCOVERY_FOCUSES, 0) if focus else None
 
@@ -868,14 +862,14 @@ def _filter_random_lots(lots, house, artist, include_facets, hidden_ids, focus, 
         matches_artist = visible and (not artist or artist_key == artist)
         in_focus = True
         if focus:
-            # Automated catalog signals and reviewed recommendations can overlap.
-            # Keep the original Picks set independent of worker decisions.
-            labels = [*signals[lot.pk], *recommendations.get(lot.pk, ())]
-            in_focus = focus == "all" or (focus == "picks" and bool(signals[lot.pk])) or focus in labels
+            discovery = discoveries[lot.pk]
+            labels = [*discovery.signals, *discovery.labels]
+            picked = discovery.rank is not None
+            in_focus = focus == "all" or (focus == "picks" and picked) or focus in labels
             # Each picker counts its options with the other filters applied.
             if matches_house and matches_artist:
                 counts["all"] += 1
-                counts["picks"] += int(bool(signals[lot.pk]))
+                counts["picks"] += int(picked)
                 for label in labels:
                     counts[label] += 1
         if matches_house and matches_artist and in_focus:
@@ -922,7 +916,7 @@ def auction_calendar_random_lots(request):
     fields = ["event_at", "auction_house", "lot_number"]
     if house or include_facets:
         fields.append("source")
-    if sort in ("artist", "explore") or artist or include_facets or hide_attributed:
+    if sort in ("artist", "explore") or artist or include_facets or hide_attributed or focus:
         fields.extend(("artist", "artist_watchlist_name"))
     if hide_attributed or focus:
         fields.append("title")
@@ -933,13 +927,14 @@ def auction_calendar_random_lots(request):
     collection = _calendar_display_lots(request, day_bounds=day_bounds, random=True)
     lots = list(collection.order_by().only(*fields))
     day_total = len(lots)
-    credits = _collection_credits(lots) if hide_attributed else None
-    hidden_ids = {pk for pk, row in (credits or {}).items() if row["attribution_label"] in ("After", "Attributed to")}
-    signals, recommendations = _discovery_matches(collection, lots, credits) if focus else ({}, {})
+    credits = _collection_credits(lots) if hide_attributed or focus else {}
+    hidden_ids = {pk for pk, row in credits.items()
+                  if hide_attributed and row["attribution_label"] in ("After", "Attributed to")}
+    discoveries = _discovery_matches(collection, lots, credits) if focus else {}
     facets = focus_counts = None
     if house or artist or include_facets or hidden_ids or focus:
         lots, facets, focus_counts = _filter_random_lots(
-            lots, house, artist, include_facets, hidden_ids, focus, signals, recommendations,
+            lots, house, artist, include_facets, hidden_ids, focus, discoveries,
         )
     # Repeated estimates, including unavailable conversions, share a result
     # during this request. The USD response can reuse it for the selected page.
@@ -964,7 +959,7 @@ def auction_calendar_random_lots(request):
             usd = Decimal(quote["usd_amount"])
             return False, -usd if sort == "estimate-desc" else usd, catalog
         if focus == "picks" and sort == "catalog":
-            return _discovery_rank(signals[lot.pk]), catalog
+            return discoveries[lot.pk].rank, catalog
         return catalog
 
     lots.sort(key=collection_order)
@@ -1006,7 +1001,12 @@ def auction_calendar_random_lots(request):
     if focus:
         payload["focus_counts"] = focus_counts
         for card in cards:
-            card["discovery_signals"] = signals[card["id"]]
+            discovery = discoveries[card["id"]]
+            card["discovery_signals"] = discovery.signals
+            if discovery.rank is not None:
+                card["discovery_pick"] = PICK_ORDER[discovery.rank]
+            if discovery.edition_size:
+                card["discovery_edition_size"] = discovery.edition_size
     if facets is not None:
         payload.update(day_total=day_total, attribution_hidden=len(hidden_ids), facets=facets)
     if day_bounds:
@@ -1343,6 +1343,7 @@ def auction_calendar(request):
         "oliver_house_count": len(oliver_house_names()),
         "oliver_house_names": list(oliver_house_names()),
         "random_lots_count": overview["random_lots_by_day"].get(starting_day, 0),
+        "limited_edition_max": LIMITED_EDITION_MAX,
         "email_batch": active_email_batch,
         "email_selected_count": len(selected_lot_ids),
         "research_queue_count": len(research_queue_state),

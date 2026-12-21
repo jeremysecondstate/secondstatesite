@@ -1,4 +1,4 @@
 interface:
   display_name: "SecondState Market Mismatch"
-  short_description: "Find lots with cultural ties or stronger collecting elsewhere"
-  default_prompt: "Use $secondstate-market-mismatch to investigate and verify every SecondState Auction Calendar lot from November 21, 2026 onward in sale-date order. Recheck saved assessments and report conclusions with evidence."
+  short_description: "Check comparable auction sales and a stronger resale audience"
+  default_prompt: "Use $secondstate-market-mismatch to review sales opening tomorrow Pacific or later. Verify original works, comparable sold results in the proposed market and a practical resale venue in both Calendar collections."

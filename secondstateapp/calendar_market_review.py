@@ -7,8 +7,9 @@ from zoneinfo import ZoneInfo
 
 from django.conf import settings
 from django.core.serializers.json import DjangoJSONEncoder
+from django.utils import timezone
 
-from .calendar_market_evidence import resale_auction_houses
+from .calendar_market_evidence import has_sold_market, object_artist, resale_auction_houses
 from .models import AuctionLotMarketReview
 
 
@@ -28,22 +29,16 @@ def review_fingerprint(lot, attribution, country, region):
     return sha256(encoded.encode("utf-8")).hexdigest()
 
 
-def has_artist_signature(sources):
-    for source in sources:
-        evidence = source.get("artist_signature")
-        if isinstance(evidence, dict) and evidence.get("artist") and evidence.get("observation"):
-            return True
-    return False
-
-
 def missing_mismatch_evidence(lot, status, sources):
-    if status != AuctionLotMarketReview.Status.MISMATCH or not lot.event_at:
+    if status != AuctionLotMarketReview.Status.MISMATCH:
         return None
-    if lot.event_at.astimezone(ZoneInfo(settings.CALENDAR_TIME_ZONE)).date() < RECHECK_START_DAY:
-        return None
-    if not has_artist_signature(sources):
-        return "cited evidence of the artist’s hand signature on the offered object"
-    if not resale_auction_houses(sources):
+    zone = ZoneInfo(settings.CALENDAR_TIME_ZONE)
+    today = timezone.localdate(timezone=zone)
+    offered = lot.event_at.astimezone(zone).date() if lot.event_at else today
+    if not isinstance(sources, list) or not has_sold_market(sources, min(today, offered)):
+        return ("cited artist signature or historical exception and two distinct prior sold comparisons "
+                "by that artist, including one in the proposed market")
+    if offered >= RECHECK_START_DAY and not resale_auction_houses(sources):
         return "a cited resale venue labeled 'Resale auction house · House name · City, Country'"
     return None
 
@@ -74,4 +69,13 @@ def market_review_fields(lot, row):
             "reason": review.reason, "sources": review.sources, "reviewed_at": review.reviewed_at.isoformat(),
             "resale_auction_houses": resale_auction_houses(review.sources),
         }
-    return {"market_review_status": review.status, "market_mismatch": finding}
+    fields = {"market_review_status": review.status, "market_mismatch": finding}
+    # A researched sheet can be a small signed edition even when the market case failed.
+    if not finding:
+        objects = [
+            source for source in review.sources if isinstance(source, dict) and object_artist(source)
+            and any("edition_size" in (source.get(key) or {}) for key in ("artist_signature", "historical_exception"))
+        ]
+        if objects:
+            fields["market_object_sources"] = objects
+    return fields

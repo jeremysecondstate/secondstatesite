@@ -31,6 +31,7 @@ function gallery(search, fetchPage, options, initialState) {
   }
   const document = {getElementById: element, createElement, activeElement: null};
   element("random-lots-panel").dataset.url = "/calendar/random-lots/";
+  element("random-lots-panel").dataset.limitedMax = "25";
   element("random-lots-panel").dataset.feedbackUrl = "/calendar/discoveries/feedback/";
   element("random-lots-panel").dataset.trackArtistUrl = "/calendar/discoveries/track-artist/";
   element("calendar-csrf-token").dataset.token = "calendar-token";
@@ -136,6 +137,16 @@ test("review labels, Pacific dates, cautions and public links render as safe tex
   assert.equal(link.rel, "noopener noreferrer");
   assert.equal(link.textContent, "<b>House</b> ↗");
   assert.equal(feedback.children[0]["aria-pressed"], "true");
+});
+
+test("analyst evidence describes a prewar exception without interpreting markup", async () => {
+  const source = {...review.sources[0], object_evidence: {
+    kind: "historical", year: 1923, observation: "<em>Unsigned</em> first issue.",
+  }};
+  const g = feedbackGallery({...review, sources: [source]});
+  await completeRequests();
+  const [note] = g.element("random-lots-grid").children[0].children;
+  assert.equal(note.children[3].textContent, "Period impression (1923) — <em>Unsigned</em> first issue.");
 });
 
 test("unreviewed lots still save, replace and clear feedback with staff CSRF and lot identity", async () => {
@@ -341,6 +352,27 @@ test("Discoveries opens from Jeremy’s Calendar and stays separate from both Ol
   }
 });
 
+test("retired signature and numbering links open All lots and Limited edition follows the day", async () => {
+  const day = "2026-12-18";
+  for (const focus of ["signed", "numbered"]) {
+    const requests = [];
+    const g = gallery("view=catalog&day=" + day + "&collection=random&collection_focus=" + focus, async url => {
+      requests.push(url.searchParams.get("collection_focus"));
+      return response(day, 1);
+    }, {days: [day, "2026-12-20"]});
+    g.controller.syncView("catalog", day, 25);
+    await completeRequests();
+    assert.equal(g.element("discovery-all")["aria-pressed"], "true");
+    assert.equal(g.location.searchParams.has("collection_focus"), false);
+    g.click("discovery-limited");
+    await completeRequests();
+    assert.deepEqual(requests, ["all", "limited"]);
+    assert.equal(g.element("discovery-limited")["aria-pressed"], "true");
+    assert.match(g.element("discovery-guide").textContent, /25 or fewer.*5\/22.*20\/500.*prewar/);
+    assert.equal(new URL(g.element("discoveries-later").href).searchParams.get("collection_focus"), "limited");
+  }
+});
+
 test("Worth a look resets paging, restores focus on back and lets you browse one artist at a time", async () => {
   const day = "2026-12-18";
   const query = `view=catalog&day=${day}&collection=random&collection_page=2&collection_house=finarte`;
@@ -352,17 +384,19 @@ test("Worth a look resets paging, restores focus on back and lets you browse one
     requests.push([focus, sort, page]);
     return {ok: true, json: async () => ({
       day, page, sort, total: focus === "picks" ? 10 : 50, day_total: 100, pages: 3,
-      focus_counts: {all: 50, picks: 10, signed: 5, numbered: 8, mismatch: 1},
-      lots: [{id: 12, discovery_signals: ["signed"]}],
+      focus_counts: {all: 50, picks: 10, limited: 8, mismatch: 1},
+      lots: [{id: 12, discovery_signals: ["limited"], discovery_pick: "limited", discovery_edition_size: 20}],
     })};
   }, {days: [day, "2026-12-20"]});
   g.controller.syncView("catalog", day, 100);
   await completeRequests();
   assert.equal(g.element("discovery-picks-count").textContent, "10");
+  assert.equal(g.element("discovery-limited-count").textContent, "8");
   g.click("discovery-picks");
   await completeRequests();
   assert.equal(g.element("random-lots-count").textContent, "100");
   assert.equal(g.element("discovery-picks")["aria-pressed"], "true");
+  assert.match(g.element("discovery-guide").textContent, /come first.*priority.*market.*curatorial.*25 or fewer/);
   assert.equal(g.location.searchParams.get("collection_focus"), "picks");
   assert.equal(g.location.searchParams.has("collection_page"), false);
   const next = new URL(g.element("discoveries-later").href);

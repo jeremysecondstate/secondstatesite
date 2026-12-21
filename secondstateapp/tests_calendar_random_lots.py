@@ -167,8 +167,10 @@ class CalendarRandomLotsTests(TestCase):
         self.assertTrue(panel.has_attr("hidden"))
         self.assertEqual(panel["data-feedback-url"], reverse("discovery_feedback"))
         self.assertEqual([button["id"] for button in panel.select(".discovery-filters button")], [
-            "discovery-all", "discovery-picks", "discovery-mismatch", "discovery-signed", "discovery-numbered",
+            "discovery-all", "discovery-picks", "discovery-mismatch", "discovery-limited",
         ])
+        self.assertEqual(panel["data-limited-max"], "25")
+        self.assertEqual(panel.select_one("#discovery-limited").get_text(strip=True), "Limited edition")
         self.assertEqual([button["id"] for button in panel.select(".discovery-recommendations button")], [
             "discovery-priority", "discovery-curatorial", "discovery-market", "discovery-watch",
         ])

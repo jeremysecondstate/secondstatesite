@@ -18,7 +18,7 @@ from catalogapp.artprice_artist_links import artist_identity_key
 from catalogapp.tracked_artists import trackable_artist_name
 
 from .calendar_catalog_scope import calendar_survivors, calendar_tracked_credit, is_regular_catalog_lot
-from .calendar_discoveries import catalog_signals
+from .calendar_discoveries import discovery_match
 from .calendar_market_review import market_review_fields
 from .calendar_views import _calendar_lot_image, _calendar_zone, _market_review_projections, _sync_authorized
 from .discovery_reviews import discovery_state, evidence_fingerprint, public_url, recommendation, write_fingerprint
@@ -113,7 +113,10 @@ def _read(params):
             image_url=public_url(lot.image_url) or public_url(_calendar_lot_image(lot)),
             current_bid=lot.current_bid, bid_count=lot.bid_count,
             calendar_day=timezone.localdate(lot.event_at, _calendar_zone()).isoformat(),
-            discovery_signals=(["mismatch"] if row["market_mismatch"] else []) + catalog_signals(lot),
+            discovery_signals=discovery_match(
+                lot, attribution=row["attribution_label"], mismatch=row["market_mismatch"], review=row["review"],
+                market_object_sources=row.get("market_object_sources", ()),
+            ).signals,
         )
     return {"lots": rows, "next_cursor": next_cursor}
 

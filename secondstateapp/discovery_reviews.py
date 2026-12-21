@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.serializers.json import DjangoJSONEncoder
 from django.core.validators import URLValidator
 
+from .calendar_market_evidence import valid_object_evidence
 from .calendar_market_review import review_fingerprint
 
 
@@ -48,7 +49,7 @@ def recommendation(labels, reason, cautions, sources):
         raise ValueError("Provide up to ten sources.")
     citations, seen = [], set()
     for source in sources:
-        if not isinstance(source, dict) or set(source) != {"label", "url"}:
+        if not isinstance(source, dict) or set(source) - {"object_evidence"} != {"label", "url"}:
             raise ValueError("Every source needs a label and a public web link.")
         label = _text(source["label"], "source label", 300)
         url = public_url(source["url"])
@@ -59,7 +60,12 @@ def recommendation(labels, reason, cautions, sources):
         if identity in seen:
             raise ValueError("Use distinct evidence links.")
         seen.add(identity)
-        citations.append({"label": label, "url": url})
+        citation = {"label": label, "url": url}
+        if "object_evidence" in source:
+            if not valid_object_evidence(source["object_evidence"]):
+                raise ValueError("Cite a hand signature or a documented prewar impression.")
+            citation["object_evidence"] = source["object_evidence"]
+        citations.append(citation)
     if labels and not citations:
         raise ValueError("A recommendation requires cited evidence.")
     if "market" in labels and len(citations) < 2:
@@ -77,6 +83,8 @@ def evidence_fingerprint(lot, row):
         lot.image_url, lot.current_bid, lot.bid_count, lot.sold_price, lot.sold_currency, lot.active,
         row["market_review_status"], row["market_mismatch"],
     )
+    if row.get("market_object_sources"):
+        facts += (row["market_object_sources"],)
     encoded = json.dumps(facts, cls=DjangoJSONEncoder, sort_keys=True, separators=(",", ":"))
     return sha256(encoded.encode()).hexdigest()
 

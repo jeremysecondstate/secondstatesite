@@ -18,6 +18,7 @@ from .models import (
     CalendarTrackedArtist,
 )
 from .tests_calendar import CALENDAR_ZONE, watch_lot
+from .tests_calendar_market_review import sold_sources
 
 
 KEY = "discovery-test-key"
@@ -98,7 +99,7 @@ class DiscoveryReviewTests(TestCase):
         first, = page["lots"]
         self.assertEqual((first["id"], first["calendar_day"], first["review"], first["needs_refresh"]),
                          (self.lot.pk, "2026-12-18", None, False))
-        self.assertEqual(first["discovery_signals"], ["signed"])
+        self.assertEqual(first["discovery_signals"], [])
         self.assertEqual((first["current_bid"], first["bid_count"], first["image_url"]),
                          ("200.00", 3, self.lot.image_url))
         following = self.read(cursor=page["next_cursor"], limit=1).json()
@@ -128,7 +129,8 @@ class DiscoveryReviewTests(TestCase):
             self.assertEqual(card["id"], self.lot.pk)
             self.assertEqual(card["discovery"], {**row["review"], "feedback": "", "fingerprint": row["fingerprint"],
                                                  "track_artist": "Tracey Emin", "artist_tracked": False})
-            self.assertEqual(card["discovery_signals"], ["signed"])
+            self.assertEqual(card["discovery_signals"], [])
+            self.assertEqual(card["discovery_pick"], "priority")
             self.assertEqual((data["focus_counts"][label], data["focus_counts"]["mismatch"]), (1, 0))
         cards = {r["id"]: r["discovery"] for r in self.cards()["lots"]}
         self.assertEqual(cards[passed.pk]["labels"], [])
@@ -284,6 +286,46 @@ class DiscoveryReviewTests(TestCase):
         self.assertTrue(self.inspect(self.lot)["needs_refresh"])
         self.assertEqual(self.cards("priority")["total"], 0)
 
+    def test_worth_a_look_uses_current_object_evidence_and_a_distinct_reason(self):
+        no_signature = self.create(2, medium="Etching")
+        historical = self.create(3, medium="Unsigned early woodcut")
+        market = self.create(4)
+        watch = self.create(5)
+        limited = self.create(6, medium="Hand-signed, edition of 25")
+        source = {**CATALOG, "object_evidence": {
+            "kind": "historical", "year": 1922, "observation": "1922 first issue.", "edition_size": 20,
+        }}
+        self.assertEqual(self.publish(
+            self.decision(self.lot, labels=["curatorial"]),
+            self.decision(no_signature),
+            self.decision(historical, sources=[source]),
+            self.decision(market, labels=["market"], sources=[CATALOG, COMPARABLE]),
+            self.decision(watch, labels=["watch"]),
+        ).status_code, 200)
+        result = self.cards("picks")
+        self.assertEqual(result["focus_counts"]["all"], 6)
+        self.assertEqual(result["focus_counts"]["picks"], 4)
+        self.assertEqual([(r["id"], r["discovery_pick"]) for r in result["lots"]], [
+            (historical.pk, "priority"), (market.pk, "market"), (self.lot.pk, "curatorial"), (limited.pk, "limited"),
+        ])
+        self.assertEqual([r["id"] for r in self.cards("limited")["lots"]], [historical.pk, limited.pk])
+        self.assertEqual(self.inspect(historical)["discovery_signals"], ["limited"])
+        self.assertEqual(self.inspect(no_signature)["discovery_signals"], [])
+        historical.medium = "Later unsigned woodcut"
+        historical.save(update_fields=["medium"])
+        self.assertEqual(self.cards("picks")["total"], 3)
+        self.assertEqual(self.cards("limited")["total"], 1)
+
+    def test_analyst_can_document_signed_and_historical_impressions(self):
+        evidence = {"kind": "historical", "year": 1932, "observation": "Early unsigned issue.", "edition_size": 20}
+        for invalid in ({"year": 1970}, {"edition_size": True}, {"observation": ""}, {"kind": "plate_signed"}):
+            source = {**CATALOG, "object_evidence": {**evidence, **invalid}}
+            self.assertEqual(self.publish(self.decision(self.lot, sources=[source])).status_code, 400)
+        for case in (evidence, {"kind": "hand_signed", "observation": "Pencil at lower right."}):
+            source = {**CATALOG, "object_evidence": case}
+            self.assertEqual(self.publish(self.decision(self.lot, sources=[source])).status_code, 200)
+            self.assertEqual(self.inspect(self.lot)["review"]["sources"], [source])
+
     def test_new_market_evidence_invalidates_previously_loaded_decision(self):
         self.publish(self.decision(self.lot))
         old = self.decision(self.lot)
@@ -292,10 +334,11 @@ class DiscoveryReviewTests(TestCase):
         AuctionLotMarketReview.objects.create(
             lot=self.lot, fingerprint=row["fingerprint"], status="mismatch", reason="Stronger regional demand.",
             sources=[{**CATALOG, "artist_signature": {"artist": self.lot.artist, "observation": "Signed in pen."}},
-                     {**COMPARABLE, "label": "Resale auction house · Example · Paris, France"}],
+                     {**COMPARABLE, "label": "Resale auction house · Example · Paris, France"},
+                     *sold_sources(self.lot.artist)],
         )
         row = self.inspect(self.lot)
-        self.assertEqual(row["discovery_signals"], ["mismatch", "signed"])
+        self.assertEqual(row["discovery_signals"], ["mismatch"])
         self.assertTrue(row["needs_refresh"])
         self.assertEqual(self.publish(old).status_code, 409)
         self.assertEqual(self.cards("priority")["total"], 0)

@@ -16,6 +16,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
 
+from .calendar_market_evidence import object_artist, valid_sold_result
 from .calendar_market_review import (
     CATALOG_FIELDS, FIRST_REVIEW_DAY, RECHECK_START_DAY, missing_mismatch_evidence,
     review_is_current, saved_review_details,
@@ -145,7 +146,7 @@ def _sources(entries):
     sources, urls = [], set()
     for source in entries:
         if (not isinstance(source, dict) or not {"label", "url"} <= set(source)
-                or set(source) - {"label", "url", "artist_signature"}):
+                or set(source) - {"label", "url", "artist_signature", "historical_exception", "sold_result"}):
             raise ValueError("Every source needs a label and a web URL.")
         label = _string(source["label"], "source label", 300)
         url = _string(source["url"], "source URL", 2000)
@@ -158,14 +159,16 @@ def _sources(entries):
         if parsed.username is not None or parsed.password is not None or identity in urls:
             raise ValueError("Source URLs must be distinct web links without credentials.")
         item = {"label": label, "url": url}
-        if "artist_signature" in source:
-            signature = source["artist_signature"]
-            if not isinstance(signature, dict) or set(signature) != {"artist", "observation"}:
-                raise ValueError("Signature evidence needs the artist and the observation on this lot.")
-            item["artist_signature"] = {
-                "artist": _string(signature["artist"], "signing artist", 250),
-                "observation": _string(signature["observation"], "artist hand-signature observation", 1000),
-            }
+        evidence = set(source) - {"label", "url"}
+        if len(evidence) > 1:
+            raise ValueError("Cite the offered object separately from comparable sales.")
+        if "sold_result" in evidence:
+            if not valid_sold_result(source["sold_result"]):
+                raise ValueError("Cite a dated sold lot with positive price, currency, basis and comparison.")
+        elif evidence and not object_artist(source):
+            raise ValueError("Cite the artist and their hand signature or a documented prewar exception.")
+        for field in evidence:
+            item[field] = source[field]
         sources.append(item)
         urls.add(identity)
     return sources

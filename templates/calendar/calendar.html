@@ -324,6 +324,7 @@
       <button id="day-gallery-more" type="button" hidden>Show more lots</button>
     </div>
     <div id="random-lots-panel" data-url="{% url 'auction_calendar_random_lots' %}"
+         data-limited-max="{{ limited_edition_max }}"
          data-feedback-url="{% url 'discovery_feedback' %}" data-track-artist-url="{% url 'discovery_track_artist' %}" hidden>
       <header class="day-gallery-header discoveries-heading">
         <div>
@@ -358,8 +359,7 @@
           <button type="button" id="discovery-all" aria-pressed="true">All lots <span id="discovery-all-count"></span></button>
           <button type="button" id="discovery-picks" aria-pressed="false">Worth a look <span id="discovery-picks-count"></span></button>
           <button type="button" id="discovery-mismatch" aria-pressed="false">Market mismatches <span id="discovery-mismatch-count"></span></button>
-          <button type="button" id="discovery-signed" aria-pressed="false">Hand-signed <span id="discovery-signed-count"></span></button>
-          <button type="button" id="discovery-numbered" aria-pressed="false">Numbered <span id="discovery-numbered-count"></span></button>
+          <button type="button" id="discovery-limited" aria-pressed="false">Limited edition <span id="discovery-limited-count"></span></button>
         </div>
         <div class="discovery-sorting">
           <button id="random-lots-hide-attributed" class="day-gallery-filter" type="button" aria-pressed="false" aria-controls="random-lots-grid random-lots-artist-filters random-lots-house-filters" aria-describedby="random-lots-status" title="Hide works marked After or Attributed to. Saved selections are kept.">Hide After &amp; Attributed</button>
@@ -554,7 +554,7 @@
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
 <script src="{% static 'secondstateapp/calendar_artists.js' %}?v=catalog-order-20261215"></script>
-<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=tracked-search-20261220"></script>
+<script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=edition-evidence-20261221"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261218"></script>
 <script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>
@@ -1012,6 +1012,19 @@
       } else {
         item.appendChild(externalLink(source.url, "lot-auction-link", source.label));
         sources.appendChild(item);
+      }
+      if (source.sold_result) {
+        const sale = source.sold_result;
+        const basis = {hammer: "hammer", incl_premium: "with premium", reported: "premium unknown"}[sale.basis];
+        const match = sale.match === "same_work" ? "Same work" : "Comparable";
+        appendText(item, "p", "", [match, sale.artist, sale.work, sale.medium, sale.house, sale.location,
+          sale.date, "lot " + sale.lot, "Sold for " + sale.currency + " " + sale.price + " (" + basis + ")",
+          sale.target_market ? "Proposed market" : ""].filter(Boolean).join(" · "));
+        appendText(item, "p", "", sale.comparison);
+      }
+      if (source.historical_exception) {
+        const historic = source.historical_exception;
+        appendText(item, "p", "", [historic.artist, historic.year, historic.observation].join(" · "));
       }
       if (source.artist_signature) {
         appendText(item, "p", "", `Artist’s hand signature · ${source.artist_signature.artist} · ${source.artist_signature.observation}`);
@@ -4172,12 +4185,23 @@
     visual.appendChild(emailButton);
     const caption = document.createElement("div");
     caption.className = "day-gallery-caption";
-    if (lot.discovery_signals?.length) {
+    if (lot.discovery_pick) {
       const reasons = [];
-      if (lot.discovery_signals.includes("mismatch")) reasons.push("Market mismatch");
-      if (lot.discovery_signals.includes("signed")) reasons.push("Listed as hand-signed");
-      if (lot.discovery_signals.includes("numbered")) reasons.push("Numbered edition");
+      const reason = {mismatch: "Market mismatch", priority: "Priority research",
+        market: "Market opportunity", curatorial: "Curatorial pick"}[lot.discovery_pick];
+      if (reason) reasons.push(reason);
+      if (lot.discovery_edition_size) reasons.push("Limited edition of " + lot.discovery_edition_size);
       if (reasons.length) appendText(caption, "p", "discovery-reasons", reasons.join(" · "));
+      for (const source of lot.market_object_sources || []) {
+        const evidence = source.artist_signature || source.historical_exception;
+        if (!lot.discovery_edition_size || evidence?.edition_size !== lot.discovery_edition_size) continue;
+        const details = document.createElement("details");
+        details.className = "discovery-review";
+        appendText(details, "summary", "", "Edition evidence");
+        appendText(details, "p", "", evidence.observation);
+        if (/^https?:\/\//i.test(source.url)) details.appendChild(externalLink(source.url, "lot-auction-link", source.label));
+        caption.appendChild(details);
+      }
     }
     if (lot.won_by_us) appendText(caption, "span", "lot-won-badge", "✓ Won by SECONDSTATE");
     const artist = document.createElement("div");
