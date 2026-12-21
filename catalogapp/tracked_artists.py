@@ -75,10 +75,18 @@ _ALIASES = {
     "Arthur Dow": ("Arthur Wesley Dow",),
 }
 
-# Complete contributor lines from Red Finch's Rare Illustrated Books & Fine Prints.
-# Check these identities against the current roster only. Never use a surname or
-# initial on its own, or replace the displayed group with a single artist.
+# Match complete credits against the current roster without changing the
+# displayed credit or accepting the same surname or typo in other contexts.
 _VERIFIED_CONTRIBUTORS = {
+    # ABC 218–228, after Banksy (1974), including Girl with Balloon and Love Is in the Air.
+    # https://www.sdvabc.com/catalogue/184645?lang=fr&max=50&offset=200&search=
+    # https://www.christies.com/artists/banksy
+    "D’après Bansky": ("Banksy",),
+    # Setdart 75 includes 14 reproductions of Salvador Dalí's Divine Comedy illustrations.
+    # https://www.setdart.com/lote/obra-grafica/josep-valles-351453650/
+    # https://exhibitions.salvador-dali.org/es/la-divina-comedia-de-dante-alighieri-ilustrada-por-salvador-dali/
+    "JOSEP VALLÈS I ROVIRA, with reproductions after DALÍ": ("Salvador Dalí",),
+    # Red Finch, Rare Illustrated Books & Fine Prints
     # 24 · https://catalogue.bnf.fr/ark:/12148/cb30663461p
     "Cézanne, Bonnard, Denis, Roussel, Matisse, Vuillard and Maillol": (
         "Pierre Bonnard", "Henri Matisse", "Aristide Maillol",

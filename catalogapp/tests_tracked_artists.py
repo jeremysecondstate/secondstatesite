@@ -115,6 +115,20 @@ class CalendarArtistTests(TestCase):
                        "Portrait of Chagall and Soulages", "Inspired by " + banner, "Style of Wilfredo Lam"):
             self.assertFalse(is_calendar_artist(credit, "Andy Warhol", frozenset(names)))
 
+    def test_qualified_reproduction_credits_require_the_whole_line_and_roster_artist(self):
+        names = tracked_artist_names(CALENDAR_ROSTER)
+        for credit, artist in (
+            ("D’après Bansky", "Banksy"),
+            ("JOSEP VALLÈS I ROVIRA, with reproductions after DALÍ", "Salvador Dalí"),
+        ):
+            with self.subTest(credit=credit):
+                self.assertEqual(tracked_artist_match(credit, names), artist)
+                without_artist = frozenset(k for k, v in names.items() if v != artist)
+                self.assertFalse(is_calendar_artist(credit, artist, without_artist))
+        for credit in ("Bansky", "Bansky (crédit du catalogue)", "NOT BANKSY", "DALÍ",
+                       "JOSEP VALLÈS I ROVIRA", "Another artist, with reproductions after DALÍ"):
+            self.assertFalse(is_calendar_artist(credit, "Banksy", frozenset(names)), credit)
+
     def test_unrelated_or_missing_credits_cannot_inherit_a_watch_label(self):
         keys = calendar_artist_keys()
         for artist, watch in (

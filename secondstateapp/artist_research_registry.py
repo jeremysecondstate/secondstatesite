@@ -74,6 +74,7 @@ _ARTPRICE_CREDIT_BOOKMARKS = {
     "Toulouse Lautrec": "Henri de Toulouse-Lautrec",  # Red Finch 213
     "George Braque": "Georges Braque",  # Red Finch 193 and 258
     "JOAN MIRÓ I FERRÀ": "Joan Miró",  # Setdart 17
+    "D’après Bansky": "Banksy",  # ABC 218–228, born 1974
     "D’après Yoshimoto Nara": "Yoshitomo Nara",  # ABC 229–231, born 1959
     "After Francisco de Goya": "Francisco de Goya",  # Durán 410, La Tauromaquia
     "After Utagawa Hiroshige (reprint)": "Ando Hiroshige",  # Tiberius 1511

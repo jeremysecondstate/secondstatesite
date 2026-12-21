@@ -13,7 +13,8 @@ from .tests_calendar import watch_lot
 
 class ArtistResearchRegistryTests(SimpleTestCase):
     def test_print_credit_fallback_requires_a_complete_credit_and_unique_bookmark(self):
-        for credit in ("Alexandre Calder and Max Papart", "After Utagawa Hiroshige II (reprint)",
+        for credit in ("Bansky (crédit du catalogue)", "JOSEP VALLÈS I ROVIRA, with reproductions after DALÍ",
+                       "Alexandre Calder and Max Papart", "After Utagawa Hiroshige II (reprint)",
                        "After Utagawa Hiroshige (1826) (reprint)", "Gerald Brockhurst and Andy Warhol"):
             with self.subTest(credit=credit):
                 self.assertEqual(artist_research_urls(credit)[0], "")
@@ -173,6 +174,7 @@ class CalendarBookmarkFallbackTests(TestCase):
             ("Drouot", "JOAN MIRÓ I FERRÀ", "19928"),
             ("Drouot", "Alexandre CALDER", "4516"),
             ("Invaluable", "Gerald Brockhurst", "3948"),
+            ("Drouot", "D’après Bansky", "282428"),
             ("Drouot", "D’après Yoshimoto Nara", "171599"),
             ("Invaluable", "After Francisco de Goya", "11778"),
             ("Invaluable", "After Utagawa Hiroshige (reprint)", "13564"),
