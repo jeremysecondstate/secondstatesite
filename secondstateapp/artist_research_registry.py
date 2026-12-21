@@ -70,6 +70,8 @@ _ARTPRICE_CREDIT_BOOKMARKS = {
     "Alexandre CALDER": "Alexander Calder",  # Cannes 832–834, 1898–1976
     "Gerald Brockhurst": "Gerald Leslie Brockhurst",  # Clars 9082, Anais
     "Elsworth Kelly": "Ellsworth Kelly",  # Red Finch 131
+    "Wilfredo Lam": "Wifredo Lam",  # Red Finch 21
+    "Toulouse Lautrec": "Henri de Toulouse-Lautrec",  # Red Finch 213
     "George Braque": "Georges Braque",  # Red Finch 193 and 258
     "JOAN MIRÓ I FERRÀ": "Joan Miró",  # Setdart 17
     "D’après Yoshimoto Nara": "Yoshitomo Nara",  # ABC 229–231, born 1959

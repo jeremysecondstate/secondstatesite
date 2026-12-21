@@ -87,6 +87,8 @@ class CalendarArtistTests(TestCase):
             ("Louis Justin Lauent Icart", "Louis Icart"),
             ("Karel Christiaan Appel", "Karel Appel"),
             ("Elsworth Kelly", "Ellsworth Kelly"),
+            ("Wilfredo Lam", "Wifredo Lam"),
+            ("Toulouse Lautrec", "Henri de Toulouse-Lautrec"),
             ("George Braque", "Georges Braque"),
             ("JOAN MIRÓ I FERRÀ", "Joan Miró"),
             ("Utagawa Hiroshige", "Hiroshige (1797)"),
@@ -100,6 +102,18 @@ class CalendarArtistTests(TestCase):
         ):
             with self.subTest(credit=credit):
                 self.assertEqual(tracked_artist_match(credit, names), expected)
+
+    def test_verified_group_credits_require_the_whole_line_and_a_current_contributor(self):
+        banner = "J. Dine, R. Indiana, N. Krushenick, R. Lichtenstein, A. Warhol and T. Wesselmann"
+        names = tracked_artist_names(CALENDAR_ROSTER)
+        for artist in ("Jim Dine", "Roy Lichtenstein", "Andy Warhol", "Robert Indiana"):
+            keys = frozenset(k for k, v in names.items() if v == artist)
+            self.assertTrue(is_calendar_artist(banner, "", keys))
+        self.assertFalse(is_calendar_artist(banner, "Arman", frozenset({"arman"})))
+        self.assertTrue(is_calendar_artist("Chagall and Soulages", "", frozenset(names)))
+        for credit in ("Chagall", "Soulages", "A. Warhol", "Chagall and another artist",
+                       "Portrait of Chagall and Soulages", "Inspired by " + banner, "Style of Wilfredo Lam"):
+            self.assertFalse(is_calendar_artist(credit, "Andy Warhol", frozenset(names)))
 
     def test_unrelated_or_missing_credits_cannot_inherit_a_watch_label(self):
         keys = calendar_artist_keys()

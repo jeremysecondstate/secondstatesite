@@ -32,6 +32,9 @@ _ALIASES = {
     # Lot 1142 names Karel Appel in the heading and gives his full name (1921–2006).
     # https://auction.caseantiques.com/online-auctions/case-antiques/2-karel-appel-signed-modernist-color-serigraphs-9222079
     "Karel Appel": ("Karel Christiaan Appel",),
+    # Red Finch 21, Les Demeures d'Hypnos (1976), edition of 99.
+    # https://auctionet.com/en/2995114-wifredo-lam-cuba-1902-82-les-demeures-d-hypnos-1976-signed-and-numbered-10-99
+    "Wifredo Lam": ("Wilfredo Lam",),
     # Red Finch 131 (Drouot 36570683), Mallarmé's 1992 edition with 11 lithographs.
     # https://www.moma.org/collection/works/17985
     "Ellsworth Kelly": ("Elsworth Kelly",),
@@ -51,7 +54,9 @@ _ALIASES = {
     "Albrecht Dürer": ("Albrecht Duerer", "Albert Dürer"),
     "Alexander (1898) Calder": ("Alexandre Calder",),
     "Antoni Tàpies": ("Antoni Tàpies Puig",),
-    "Henri de Toulouse-Lautrec": ("Henri Marie Raymond de Toulouse-Lautrec-Monfa",),
+    # Red Finch 213, frontispiece for Yvette Guilbert, Bliss, Sands & Co., 1898.
+    # https://onlineonly.christies.com/s/modern-edition/henri-de-toulouse-lautrec-1864-1901-31/69501
+    "Henri de Toulouse-Lautrec": ("Henri Marie Raymond de Toulouse-Lautrec-Monfa", "Toulouse Lautrec"),
     "Sonia Delaunay": ("Sonia Delaunay-Terk",),
     "Yoshitomo Nara": ("Yoshimoto Nara",),
     "Christo": ("Christo-Jeanne Claude",),
@@ -69,6 +74,85 @@ _ALIASES = {
     "Mary Corita Kent": ("Corita Kent (Sister Mary Corita)", "Corita Kent"),
     "Arthur Dow": ("Arthur Wesley Dow",),
 }
+
+# Complete contributor lines from Red Finch's Rare Illustrated Books & Fine Prints.
+# Check these identities against the current roster only. Never use a surname or
+# initial on its own, or replace the displayed group with a single artist.
+_VERIFIED_CONTRIBUTORS = {
+    # 24 · https://catalogue.bnf.fr/ark:/12148/cb30663461p
+    "Cézanne, Bonnard, Denis, Roussel, Matisse, Vuillard and Maillol": (
+        "Pierre Bonnard", "Henri Matisse", "Aristide Maillol",
+    ),
+    # 34 · https://www.bibliorare.com/wp-content/uploads/catalogue/pdf/catalogue-livres_ill-2017_03_31-LD.pdf#page=40
+    "Matisse, Vlaminck, Derain, Van Dongen, Bonnard and others": (
+        "Henri Matisse", "Pierre Bonnard",
+    ),
+    # 35 · https://www.michelfillion.com/detail.php?titre=chagall-verve-27-28
+    "Braque, Chagall, Giacometti, Léger, Matisse, Masson, Miró and others": (
+        "Marc Chagall", "Alberto Giacometti", "Henri Matisse", "Joan Miró",
+    ),
+    # 43 and 140 · https://www.gonnelli.it/it/asta-0058/duret-theodore-histoire-des-peintres-impressio.asp
+    "Renoir and Guillaumin": (
+        "Auguste Renoir",
+    ),
+    # 67 · https://www.artcurial.com/ventes/3298/lots/28-a
+    "Chagall and Soulages": (
+        "Marc Chagall", "Pierre Soulages",
+    ),
+    # 106 · https://www.artcurial.com/ventes/3298/lots/28-a
+    "Soulages, Music, Consagra, Matisse, Kandinsky, Magnelli, Arp, Ernst, Miro and Laurens": (
+        "Pierre Soulages", "Henri Matisse", "Max Ernst", "Joan Miró",
+    ),
+    # 120 · https://www.mchampetier.com/Joan-Miro-dlm-107-108-109-111382-revue-derriere-le-miroir.html
+    "Miro, Chagall, Giacometti and Tal-Coat": (
+        "Joan Miró", "Marc Chagall", "Alberto Giacometti",
+    ),
+    # 130 · https://www.schorr-collection.com/works-on-paper/baigneuse-assise-seated-bather
+    "Callot, Corott, Besnard, Diaz, Millet, Lebourg, Pissarro, Roll, Renoir, Rodin, Sisley and others": (
+        "Auguste Renoir",
+    ),
+    # 132 · https://apicefront.pico.promemoriagroup.com/wp/wp-content/uploads/2020/06/1956_1957_08.pdf#page=5
+    "Arp, Miró and Dubuffet": (
+        "Joan Miró",
+    ),
+    # 135 and 249, Duret, Die Impressionisten (also https://id.rijksmuseum.nl/300263458) · https://www.reiss-sohn.de/wp-content/uploads/auction-pdf/200.pdf#page=244
+    "Renoir and after Cézanne": (
+        "Auguste Renoir",
+    ),
+    # 136 · https://www.christies.com/en/lot/lot-5396012
+    "Adami, Calder, Camacho, Cárdenas, César, Corneille, Erró, Jorn, Kowalski, Lam, Miró, Pignon, Rebeyrolle, Tàpies and Vedova": (
+        "Alexander Calder", "Wifredo Lam", "Joan Miró", "Antoni Tàpies",
+    ),
+    # 143 · https://en.amorosart.com/artwork-matisse-derri%C3%88re_le_miroir_n_363738_sur_quatre_murs_lithographies_de_matisse_mir%C3%B3_chagall_l%C3%A9ger_1951-149931.html
+    "After Braque, Matisse, Miró, Chagall, Léger and Bazaine": (
+        "Henri Matisse", "Joan Miró", "Marc Chagall", "Fernand Léger",
+    ),
+    # 166 · https://www.ursusbooks.com/pages/books/173353/fernand-leger-aragon/contrastes
+    "Daniel Jacomet after Léger": (
+        "Fernand Léger",
+    ),
+    # 174 · https://www.bibliorare.com/wp-content/uploads/catalogue/pdf/alde-30-nov-2018.pdf#page=19
+    "Pissarro, Renoir, Cézanne, Guillaumin, Monet and Sisley": (
+        "Auguste Renoir",
+    ),
+    # 198 · https://www.bernettrarebooks.com/pages/books/53372/banner-multiples-calendar-1969
+    "J. Dine, R. Indiana, N. Krushenick, R. Lichtenstein, A. Warhol and T. Wesselmann": (
+        "Jim Dine", "Robert Indiana", "Roy Lichtenstein", "Andy Warhol",
+    ),
+    # 235, Lauzet after Renoir (the two Degas plates are missing) · https://www.metmuseum.org/art/collection/search/371202
+    "Auguste-Marie Lauzet after Degas, Manet, Monet, Pissarro, Renoir, Sisley, Morisot, Cassatt and others": (
+        "Auguste Renoir",
+    ),
+    # 256 · https://drouot.com/en/l/36570805-verve-5-6-7-8-1939-1940-braque-matisse-leger-and-othersthree
+    "Braque, Rouault, Derain, Léger, Matisse and others": (
+        "Henri Matisse",
+    ),
+    # 280 · https://www.gazette-drouot.com/en/lots/13302994-rene-magritte-1898-1967
+    "Magritte, Braumer and Cesar": (
+        "René Magritte",
+    ),
+}
+
 _QUALIFIER = re.compile(
     r"^\(?(?:after|nach|naar|después de|attributed to|d['’]après|attribuée? à|"
     r"based on(?: (?:a work|works) by)?|according to)\)?\s+", re.I
@@ -197,6 +281,7 @@ def expand_calendar_credit(credit: str) -> str:
 # normalized keys, never the result of checking a particular roster.
 @lru_cache(maxsize=32768)
 def _credit_keys(credit: str) -> tuple[str, ...]:
+    verified = _VERIFIED_CONTRIBUTORS.get(credit.strip(), ())
     credit = expand_calendar_credit(credit)
     credit = _distinguish_hiroshige(separate_after_credit(credit) or credit)
 
@@ -216,7 +301,9 @@ def _credit_keys(credit: str) -> tuple[str, ...]:
         return ()
     credit = parts[0].rstrip(" ,;-(")
     contributors = _CONTRIBUTORS.split(credit)
-    keys = [identity(credit)] if len(contributors) > 1 else []
+    keys = [artist_identity_key(name) for name in verified]
+    if len(contributors) > 1:
+        keys.append(identity(credit))
     for part in contributors:
         keys.append(identity(part))
         # A two-part credit may be surname-first. In longer lists a mononym

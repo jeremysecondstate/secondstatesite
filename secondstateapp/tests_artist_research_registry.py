@@ -167,6 +167,8 @@ class CalendarBookmarkFallbackTests(TestCase):
             ("Drouot", "Louis Justin Lauent Icart", "14235"),
             ("Drouot", "Karel Christiaan Appel", "711"),
             ("Drouot", "Elsworth Kelly", "15231"),
+            ("Drouot", "Wilfredo Lam", "16272"),
+            ("Drouot", "Toulouse Lautrec", "28638"),
             ("Drouot", "George Braque", "3734"),
             ("Drouot", "JOAN MIRÓ I FERRÀ", "19928"),
             ("Drouot", "Alexandre CALDER", "4516"),
