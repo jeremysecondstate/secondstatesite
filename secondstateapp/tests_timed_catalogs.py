@@ -21,6 +21,7 @@ CATALOGS = (
     ("Bradford's", "bradfordsauction/48/815448/H22021", "681t8hybuo", "2026-12-06T16:00Z", "8083", "jpg"),
     ("Neal Auction Company", "nealauction/60/822560/H0120", "tztpio7ij0", "2026-12-08T17:00Z", "9151", "JPG"),
     ("AA Fine Art Alyes Auctions", "Alyes/12/824212/H21147", "op53iakajv", "2026-12-20T22:00Z", "753", "jpg"),
+    ("AA Fine Art", "Alyes/83/824583/H21147", "hthi882a0e", "2027-01-03T23:00Z", "868", "jpg"),
 )
 
 
@@ -36,6 +37,16 @@ def catalog_lot(example):
 
 
 class VerifiedTimedCatalogTests(SimpleTestCase):
+    def test_new_year_sale_stays_in_hong_kong_across_utc_midnight(self):
+        lot = catalog_lot(next(row for row in CATALOGS if row[2] == "hthi882a0e"))
+        lot.currency = "USD"
+        lot.sale_url = "https://www.invaluable.com/catalog/HTHI882A0E"
+        for closing in ("2027-01-03T23:00Z", "2027-01-04T02:36Z"):
+            lot.event_at = datetime.fromisoformat(closing)
+            self.assertEqual(sale_geography(lot), {"country_code": "HK", "region": "outside_us"})
+        lot.sale_url = "https://www.invaluable.com/catalog/OP53IAKAJV"
+        self.assertEqual(sale_geography(lot)["region"], "unknown")
+
     def test_december_alyes_usd_lots_share_one_hong_kong_sale_across_utc_midnight(self):
         lot = catalog_lot(next(row for row in CATALOGS if row[2] == "op53iakajv"))
         lot.currency = "USD"

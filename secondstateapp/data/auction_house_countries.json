@@ -3,6 +3,20 @@
   "policy": "Native non-USD currency classifies Outside the U.S. Country metadata uses explicit sale location or evidence-backed exact house aliases for blank/online locations. Multinational houses require exact verified sale evidence, never a headquarters fallback.",
   "houses": [
     {
+      "name": "Fuji Arts",
+      "country_code": "US",
+      "evidence_url": "https://www.fujiarts.com/office-tour",
+      "evidence": "Fuji Arts operates its online print auctions in Ann Arbor, Michigan. Its auction terms identify Fuji Arts Inc. as the seller for each purchase (https://www.fujiarts.com/help-faq/terms).",
+      "verified_at": "2026-12-22"
+    },
+    {
+      "name": "EBTH",
+      "country_code": "US",
+      "evidence_url": "https://www.ebth.com/terms",
+      "evidence": "Sections 4 and 15 require bidding through EBTH's online service and place that service solely in Ohio. The sale pages list its Cincinnati auction license 2010000091 (https://www.ebth.com/sales/89789-modern-estate).",
+      "verified_at": "2026-12-22"
+    },
+    {
       "name": "Copake Auction Inc.",
       "country_code": "US",
       "aliases": [

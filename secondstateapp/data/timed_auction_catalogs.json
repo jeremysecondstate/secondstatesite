@@ -88,5 +88,15 @@
     "country_code": "HK",
     "evidence_url": "https://www.auctionzip.com/auction-lot/lot_129e9dfac0",
     "evidence": "Lot 67 links catalog OP53IAKAJV to the 824212 photos and lists Kowloon Plaza, Hong Kong. The first closing at 6 AM Hong Kong time on December 21 is 2 PM Pacific on December 20."
+  },
+  {
+    "auction_house": "AA Fine Art",
+    "photo_prefix": "/housePhotos/Alyes/83/824583/H21147",
+    "first_closing": "2027-01-03T23:00:00Z",
+    "catalog_url": "https://www.invaluable.com/catalog/hthi882a0e",
+    "title": "New Year Sale: Street, Pop, KAWS, Murakami & Pokémon Grails",
+    "country_code": "HK",
+    "evidence_url": "https://www.auctionzip.com/auction-lot/lot_2b60cadf34",
+    "evidence": "Lot 1 identifies catalog HTHI882A0E at Kowloon Plaza, Hong Kong. The first closing at 7 AM Hong Kong time on January 4 is 3 PM Pacific on January 3. Lot 868 (https://www.auctionzip.com/auction-lot/lot_c92760b5cb) belongs to the same catalog after UTC midnight."
   }
 ]

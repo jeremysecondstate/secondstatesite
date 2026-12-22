@@ -373,7 +373,7 @@ def _attribution_credit(value: object) -> tuple[str, str]:
     text = clean_display_text(value, strip_lot_markers=True)
     text = " ".join(_CREDIT_BIOGRAPHY.sub(" ", text).split())
     text = _BILINGUAL_AFTER.sub("After", text)
-    text = re.sub(r"^nach\s+", "After ", text, flags=re.IGNORECASE)
+    text = re.sub(r"^(?:u\.\s*a\.\s+)?nach\s+", "After ", text, flags=re.IGNORECASE)
     # Lux uses bare trailing d'après; Forum can end a qualifier with a full
     # stop and append printmaker Jacques Villon. Normalize these credit endings
     # only; source text stays intact and title credits still require a name match.

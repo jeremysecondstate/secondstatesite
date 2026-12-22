@@ -26,6 +26,7 @@ class OliverHouseMembershipTests(SimpleTestCase):
             "Rago Arts and Auction Center": "Rago Auctions",
             "Los Angeles Modern Auctions": "Los Angeles Modern Auctions (LAMA)",
             "Freeman’s": "Freeman's",
+            "Dorotheum · online print auctions": "Dorotheum",
         }
         for name, canonical in aliases.items():
             with self.subTest(name=name):
@@ -47,7 +48,7 @@ class OliverHouseMembershipTests(SimpleTestCase):
             "Artcurial Beurret Bailly Widmer", "Bonhams Skinner", "Bonhams Cornette de Saint Cyr",
             "Freeman's | Hindman", "Heritage Auctions Europe", "Phillips Auctioneers Example",
             "Wright & Company", "Clarke Auction Gallery", "Rago Auctions Example",
-            "Bradford's Collectibles", "Not Bonhams", "Sotheby's Example",
+            "Bradford's Collectibles", "Not Bonhams", "Sotheby's Example", "Dorotheum affiliate",
         ):
             with self.subTest(name=name):
                 self.assertFalse(is_oliver_house(name))

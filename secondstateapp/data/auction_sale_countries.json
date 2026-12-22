@@ -3,6 +3,13 @@
   "policy": "Match venues by the full published address. Match sales by source, auction house, UTC sale date and observed sale URL or the exact source lot identity/URL/number. Never infer from headquarters.",
   "venues": [
     {
+      "location": "Knoxville, TN",
+      "country_code": "US",
+      "evidence_url": "https://auction.caseantiques.com/auctions/case-antiques/2027-winter-fine-art-antiques-day-1-22650/info",
+      "evidence": "Case Auctions lists its Knoxville gallery at 4310 Papermill Drive, Knoxville, Tennessee for the January 30–31 Winter Fine Art & Antiques auction.",
+      "verified_at": "2026-12-22"
+    },
+    {
       "location": "New York, NY",
       "country_code": "US",
       "evidence_url": "https://www.doyle.com/auction/27fd01-doyle-at-home/?au=9281",
@@ -63,6 +70,36 @@
     }
   ],
   "sales": [
+    {
+      "auction_house": "Michael Stephen Auctions",
+      "source": "Invaluable",
+      "date": "2027-01-12",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/L67FTD4GMJ"],
+      "evidence_url": "https://www.auctionzip.com/auction-lot/lot_8efcab7430",
+      "evidence": "Lot 88 in Hanging Art for Every Collector lists 425 S. Main Street, Suite 202, Rochester, Michigan 48307 and a January 12 start at 11 AM Eastern.",
+      "verified_at": "2026-12-22"
+    },
+    {
+      "auction_house": "Goldin",
+      "source": "Goldin",
+      "date": "2027-01-07",
+      "country_code": "US",
+      "sale_urls": ["https://goldin.co/buy?Auctions=202607-1314-4709-6d215873-2060-44ea-9dac-7eda96279dbf"],
+      "evidence_url": "https://goldin.co/calendar",
+      "evidence": "Goldin runs the 2027 Winter Historical Auction online with extended bidding on January 6 US time (January 7 UTC). Its auction terms describe its US fulfillment and New Jersey collection arrangements (https://goldin.co/useragreement, section 3).",
+      "verified_at": "2026-12-22"
+    },
+    {
+      "auction_house": "Goldin",
+      "source": "Goldin",
+      "date": "2027-01-10",
+      "country_code": "US",
+      "sale_urls": ["https://goldin.co/buy?Auctions=202607-2015-4741-82c5d32d-740d-4925-9de3-1ab7d036eefe"],
+      "evidence_url": "https://goldin.co/calendar",
+      "evidence": "Goldin runs 2026 Monthly Sports Elite #12 online with extended bidding on January 9 US time (January 10 UTC). Its auction terms describe its US fulfillment and New Jersey collection arrangements (https://goldin.co/useragreement, section 3).",
+      "verified_at": "2026-12-22"
+    },
     {
       "auction_house": "COLLECTive Hudson",
       "source": "Drouot",

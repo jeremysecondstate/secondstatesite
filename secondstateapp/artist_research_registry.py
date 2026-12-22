@@ -69,6 +69,14 @@ _RESEARCH_CREDIT_ALIASES = {
 # the Tiberius reprint names Hiroshige (1797–1858).
 # These fallbacks only select existing Artprice bookmarks.
 _ARTPRICE_CREDIT_BOOKMARKS = {
+    "Léonard FOUJITA": "Léonard Tsuguharu Foujita",  # Giraudeau 31
+    "Léonard FOUJITA, d'après": "Léonard Tsuguharu Foujita",  # Giraudeau 32
+    "Leonard Foujita": "Léonard Tsuguharu Foujita",  # Flanders 329
+    "After Tsuguharu Foujita": "Léonard Tsuguharu Foujita",  # Rey & Guinot 256
+    "After FOUJITA Tsuguharu Léonard": "Léonard Tsuguharu Foujita",  # Bedot 83, 115, 216
+    "Léonard Tsuguharu FOUJITA (after)": "Léonard Tsuguharu Foujita",  # Pastor 314
+    "After Paul Klee": "Paul Klee",  # Red Finch 192, Faksimile der Moderne 6
+    "Signed Pablo Picasso": "Pablo Picasso",  # Twents 1040
     "Vassily KANDINSKY (after)": "Wassily Kandinsky",  # Pastor 7, Toward Blue
     "Wassily KANDINSKY (after)": "Wassily Kandinsky",  # Le Mouel 201
     "Wassily Kandinsky (After)": "Wassily Kandinsky",  # ODE 15, 36, 58, 88, 176

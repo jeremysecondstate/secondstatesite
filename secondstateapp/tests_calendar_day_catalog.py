@@ -38,6 +38,48 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual(len(rows), first["total"])
         return rows
 
+    def test_qualified_credits_keep_their_labels_and_only_match_verified_lots(self):
+        from .models import CalendarTrackedArtist
+
+        CalendarTrackedArtist.objects.create(name="Wassily Kandinsky", identity="kandinsky wassily")
+        CalendarTrackedArtist.objects.create(name="Léonard Tsuguharu Foujita", identity="foujita leonard tsuguharu")
+        CalendarTrackedArtist.objects.create(name="Paul Klee", identity="klee paul")
+        expected = {}
+        for identity, credit, badge, artist_id in (
+            ("36570598", "Kandinsky and others", "", ""),
+            ("36570730", "After Kandinsky, Marc and Rousseau", "After", ""),
+            ("36579748", "u. a. nach Rembrandt", "After", ""),
+            ("36522134", "Signed Pablo Picasso", "", "22796"),
+            ("36495633", "Léonard FOUJITA", "", "10153"),
+            ("36495634", "Léonard FOUJITA, d'après", "After", "10153"),
+            ("36488854", "After Tsuguharu Foujita", "After", "10153"),
+            ("bedot", "After FOUJITA Tsuguharu Léonard", "After", "10153"),
+            ("pastor", "Léonard Tsuguharu FOUJITA (after)", "After", "10153"),
+            ("klee", "After Paul Klee", "After", "15447"),
+            ("flanders", "Leonard Foujita", "", "10153"),
+        ):
+            lot = watch_lot(source="Invaluable" if identity == "flanders" else "Drouot",
+                            source_lot_id=identity, artist=credit, artist_watchlist_name="", random_lot=True)
+            expected[lot.pk] = credit, badge, artist_id
+        others = [
+            watch_lot(source=source, source_lot_id=identity, artist=credit, artist_watchlist_name="Wassily Kandinsky")
+            for source, identity, credit in (
+                ("Invaluable", "36570598", "Kandinsky and others"),
+                ("Drouot", "different", "Kandinsky and others"),
+                ("Drouot", "other", "Signed Pablo Picasso"),
+                ("Drouot", "blank", ""),
+            )
+        ]
+        day = "2026-07-25"
+        cards = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertCountEqual([card["id"] for card in cards], expected)
+        self.assertCountEqual([card["id"] for card in self.random_cards(day)], [lot.pk for lot in others])
+        for card in cards:
+            credit, badge, artist_id = expected[card["id"]]
+            self.assertEqual((card["artist_source"], card["attribution_label"]), (credit, badge))
+            url = f"https://www.artprice.com/visual-search/search?filter_idartists={artist_id}&filter_idcategories=2"
+            self.assertEqual(card["artist_artprice_visual_url"], url if artist_id else "")
+
     def test_magna_calder_short_credit_is_specific_to_each_verified_listing(self):
         day = "2026-12-30"
         sale = dict(source="Drouot", auction_house="Magna Art Auctions",

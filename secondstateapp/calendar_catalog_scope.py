@@ -5,7 +5,7 @@ from functools import lru_cache
 
 from django.db.models import Q
 
-from catalogapp.calendar_credit_evidence import SHORT_CREDITS
+from catalogapp.calendar_credit_evidence import LISTING_CREDITS
 from catalogapp.tracked_artists import calendar_artist_keys, is_calendar_artist
 from .models import AuctionWatchLot, CalendarTrackedArtist
 
@@ -84,8 +84,8 @@ def regular_catalog_artist_filter(request, *, day_bounds=None):
     result = Q(artist__in=direct)
     for credit, watch in qualified:
         result |= Q(artist=credit, artist_watchlist_name=watch)
-    # Never add the surname to the global set of eligible credits.
-    for source, credit, artist, identities in SHORT_CREDITS:
+    # A verified surname or contribution qualifies only on the recorded listing.
+    for source, credit, artist, identities in LISTING_CREDITS:
         if credit in unmatched and tracked(artist):
             result |= Q(source=source, source_lot_id__in=identities, artist=credit)
     if not day_bounds:

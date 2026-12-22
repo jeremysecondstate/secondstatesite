@@ -1,4 +1,4 @@
-"""Auction credits shortened to a surname, identified by the specific work or edition.
+"""Auction credits identified by the specific work or edition.
 
 Each tuple binds the provider, exact imported credit, and identified artist to
 individual source records. A missing or revised credit cannot match by ID alone.
@@ -74,12 +74,42 @@ SHORT_CREDITS = (
     ("Drouot", "Giacometti", "Alberto Giacometti", ("36570826",)),
 )
 
-_CREDITS = {
-    (provider, identity, credit): artist
-    for provider, credit, artist, identities in SHORT_CREDITS
-    for identity in identities
-}
+# These credits qualify through a named contributor. Keep the full credit on
+# the card so group members and qualifications are never replaced by one name.
+_QUALIFIED_CREDITS = (
+    # Red Finch 45. Les Tendances Nouvelles, issues 26, 27, 30, 32, 34–36 and 46.
+    # https://www.moma.org/collection/works/78183
+    ("Drouot", "Kandinsky and others", "Wassily Kandinsky", ("36570598",)),
+    # Red Finch 179. Derrière le Miroir 133–134, Maeght 1962, three lithographs.
+    # https://emuseum.toledomuseum.org/objects/58617/derriere-le-miroir-der-blaue-reiter-numeros-133134-oct
+    ("Drouot", "After Kandinsky, Marc and Rousseau", "Wassily Kandinsky", ("36570730",)),
+    # Schwab 472014 includes a city view after Rembrandt.
+    # https://drouot.com/en/l/36579748-collection-of-views-19th-century-contents-views-of
+    ("Drouot", "u. a. nach Rembrandt", "Rembrandt", ("36579748",)),
+    # Twents 1040. The catalog names Pablo Picasso in the heading for the six
+    # fantasy scenes numbered 16/50. Retain the more qualified signed credit.
+    # https://www.epailive.com/goods/26089778
+    ("Drouot", "Signed Pablo Picasso", "Pablo Picasso", ("36522134",)),
+)
+LISTING_CREDITS = SHORT_CREDITS + _QUALIFIED_CREDITS
+
+
+def _credit_index(entries):
+    return {
+        (provider, identity, credit): artist
+        for provider, credit, artist, identities in entries
+        for identity in identities
+    }
+
+
+_CREDITS = _credit_index(SHORT_CREDITS)
+_CONTRIBUTORS = _credit_index(_QUALIFIED_CREDITS)
 
 
 def verified_artist(source: str, source_lot_id: str, credit: str) -> str:
     return _CREDITS.get((source, source_lot_id, credit), "")
+
+
+def verified_contributor(source: str, source_lot_id: str, credit: str) -> str:
+    key = (source, source_lot_id, credit)
+    return _CREDITS.get(key) or _CONTRIBUTORS.get(key, "")

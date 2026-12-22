@@ -8,7 +8,7 @@ from types import MappingProxyType
 import unicodedata
 
 from .artprice_artist_links import artist_identity_key, normalize_artist_name
-from .calendar_credit_evidence import verified_artist
+from .calendar_credit_evidence import verified_contributor
 from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
 
 
@@ -28,6 +28,9 @@ _SEARCH_NAMES = {
 # while the corresponding artist is on the roster.
 _ALIASES = {
     **_SEARCH_SPELLINGS,
+    # Giraudeau 31–32, Rey & Guinot 256 and Flanders 329 all give 1886–1968.
+    # https://www.centrepompidou.fr/fr/ressources/personne/cKxeGkM
+    "Léonard Tsuguharu Foujita": ("Léonard Foujita", "Tsuguharu Foujita"),
     "Romare Howard Bearden": ("Romare Bearden",),
     # Michaan's lot 4071 names the Estate of Roy Lichtenstein in the description.
     # https://auction.michaans.com/online-auctions/michaans/roy-lichenstein-mirror-screenprint-9627826
@@ -413,9 +416,9 @@ def is_calendar_artist(artist: str, artist_watchlist_name: str, keys: frozenset[
     """Require a credited roster artist. Search labels cannot override a different creator."""
     if is_tracked_credit(artist, keys):
         return True
-    # A surname alone is ambiguous. Only the documented listing and unchanged
-    # source credit can supply an identity, which still has to be on the roster.
-    if source_lot_id and is_tracked_credit(verified_artist(source, source_lot_id, artist), keys):
+    # A surname or abbreviated group credit needs a documented listing,
+    # an unchanged source credit and a contributor on the current roster.
+    if source_lot_id and is_tracked_credit(verified_contributor(source, source_lot_id, artist), keys):
         return True
     if not artist_watchlist_name:
         return False

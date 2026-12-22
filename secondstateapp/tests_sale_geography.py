@@ -262,6 +262,26 @@ class SaleGeographyTests(SimpleTestCase):
             with self.subTest(changed=changed):
                 self.assert_country("", **{**fields, **changed})
 
+    def test_online_print_auctions_and_knoxville_venue(self):
+        for house in ("Fuji Arts", "EBTH"):
+            self.assert_country("US", auction_house=house)
+            self.assert_country("FR", auction_house=house, location="Paris, France")
+            self.assert_country("", auction_house=house + " affiliate")
+        self.assert_country("US", location="Knoxville, TN")
+        self.assert_country("", location="Knoxville")
+
+    def test_january_us_auctions_require_the_recorded_utc_day_and_catalog(self):
+        for house, source, day, url in (
+            ("Michael Stephen Auctions", "Invaluable", 12, "https://www.invaluable.com/catalog/L67FTD4GMJ"),
+            ("Goldin", "Goldin", 7, "https://goldin.co/buy?Auctions=202607-1314-4709-6d215873-2060-44ea-9dac-7eda96279dbf"),
+            ("Goldin", "Goldin", 10, "https://goldin.co/buy?Auctions=202607-2015-4741-82c5d32d-740d-4925-9de3-1ab7d036eefe"),
+        ):
+            fields = dict(auction_house=house, source=source, sale_url=url,
+                          event_at=datetime(2027, 1, day, 3, tzinfo=timezone.utc))
+            self.assert_country("US", **fields)
+            self.assert_country("", **(fields | {"sale_url": url + "0"}))
+            self.assert_country("", **(fields | {"event_at": fields["event_at"].replace(day=day - 1)}))
+
     def test_case_winter_sessions_require_their_own_date_and_catalog(self):
         for day, hour, catalog in ((30, 14, "190083"), (31, 15, "190084")):
             fields = dict(auction_house="Case Auctions", source="Drouot",
