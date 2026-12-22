@@ -40,6 +40,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from catalogapp.artprice_artist_links import artist_identity_key
 from catalogapp.bookmark_watchlist import DEFAULT_ALLOWED_DOMAINS
+from catalogapp.calendar_credit_evidence import verified_artist
 from catalogapp.tracked_artists import (
     CALENDAR_ROSTER, expand_calendar_credit, is_calendar_artist, is_tracked_credit,
     separate_after_credit, trackable_artist_name,
@@ -180,6 +181,8 @@ def _utc_bounds(start_date: date, end_date: date, zone: ZoneInfo) -> tuple[datet
 
 
 def _artist_label(lot: AuctionWatchLot) -> str:
+    if artist := verified_artist(lot.source, lot.source_lot_id, lot.artist):
+        return artist
     # A saved search can name an unrelated creator. Never let it hide the
     # credited contributor that placed the lot in this collection.
     credit, watch = expand_calendar_credit(lot.artist), lot.artist_watchlist_name
@@ -914,10 +917,10 @@ def auction_calendar_random_lots(request):
     prices_only = request.GET.get("prices") == "usd"
     include_facets = request.GET.get("facets") == "1" and not prices_only
     fields = ["event_at", "auction_house", "lot_number"]
-    if house or include_facets:
-        fields.append("source")
     if sort in ("artist", "explore") or artist or include_facets or hide_attributed or focus:
-        fields.extend(("artist", "artist_watchlist_name"))
+        fields.extend(("artist", "artist_watchlist_name", "source", "source_lot_id"))
+    elif house:
+        fields.append("source")
     if hide_attributed or focus:
         fields.append("title")
     if focus:
@@ -3405,7 +3408,7 @@ def _create_random_lots(prepared, zone):
     for source, identity, defaults, _name, artist_key in prepared:
         # A concurrent sync can insert the source identity after the audit's
         # latest census. The unique constraint and get_or_create preserve that row.
-        regular = tracked(defaults["artist"], defaults["artist_watchlist_name"])
+        regular = tracked(defaults["artist"], defaults["artist_watchlist_name"], source=source, source_lot_id=identity)
         lot, created = AuctionWatchLot.objects.select_for_update().get_or_create(
             source=source, source_lot_id=identity,
             defaults={**defaults, "watchlist_artist_id": artist_ids.get(artist_key), "random_lot": not regular},

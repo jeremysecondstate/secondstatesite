@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from django.db.models import Q
 
+from catalogapp.calendar_credit_evidence import SHORT_CREDITS
 from catalogapp.tracked_artists import calendar_artist_keys, is_calendar_artist
 from .models import AuctionWatchLot
 
@@ -34,15 +35,15 @@ def calendar_tracked_credit():
     roster = calendar_roster_keys()
 
     @lru_cache(maxsize=None)
-    def tracked(credit, watch=""):
-        return is_calendar_artist(credit, watch, roster)
+    def tracked(credit, watch="", *, source="", source_lot_id=""):
+        return is_calendar_artist(credit, watch, roster, source=source, source_lot_id=source_lot_id)
 
     return tracked
 
 
 def is_regular_catalog_lot(lot, tracked):
     return bool(lot.superseded_by_id is None and lot.event_at
-                and tracked(lot.artist, lot.artist_watchlist_name))
+                and tracked(lot.artist, lot.artist_watchlist_name, source=lot.source, source_lot_id=lot.source_lot_id))
 
 
 def calendar_survivors(day_bounds=None):
@@ -61,14 +62,21 @@ def regular_catalog_artist_filter(request, *, day_bounds=None):
     tracked = calendar_tracked_credit()
     direct = set()
     qualified = []
+    unmatched = set()
     for credit, watch in pairs:
         if tracked(credit):
             direct.add(credit)
         elif watch and tracked(credit, watch):
             qualified.append((credit, watch))
+        else:
+            unmatched.add(credit)
     result = Q(artist__in=direct)
     for credit, watch in qualified:
         result |= Q(artist=credit, artist_watchlist_name=watch)
+    # Never add the surname to the global set of eligible credits.
+    for source, credit, artist, identities in SHORT_CREDITS:
+        if credit in unmatched and tracked(artist):
+            result |= Q(source=source, source_lot_id__in=identities, artist=credit)
     if not day_bounds:
         request._calendar_artist_filter = result
     return result

@@ -1,0 +1,85 @@
+"""Auction credits shortened to a surname, identified by the specific work or edition.
+
+Each tuple binds the provider, exact imported credit, and identified artist to
+individual source records. A missing or revised credit cannot match by ID alone.
+"""
+
+# Source lot IDs can be opened at https://drouot.com/en/l/<id>.
+SHORT_CREDITS = (
+    # Magna Art Auctions 189887, lots 1100, 1166 and 1186. Philadelphia 1898 – New York 1976.
+    # https://drouot.com/en/l/36520527-calder-philadelphia-1898-new-york-1976-the-waves-lithograph
+    # https://www.phillips.com/detail/alexander-calder/174329
+    # https://www.andrewjonesauctions.com/auction-lot/alexander-calder-american-1898-1976-derriere_6c4412da5d
+    ("Drouot", "CALDER", "Alexander Calder", ("36520527", "36520593", "36520613")),
+    # Magna 1052, 1075 and 1088 give Málaga 1881 – Mougins 1973.
+    # https://drouot.com/en/l/36520479-picasso-malaga-1881-mougins-1973-le-peintre-masque-et-son
+    ("Drouot", "PICASSO", "Pablo Picasso", ("36520479", "36520502", "36520515")),
+    # Mytika 161, Verve VIII, 29–30. https://www.christies.com/en/lot/lot-6091705
+    ("Drouot", "Picasso", "Pablo Picasso", ("36466743",)),
+    # Aponem 150, Colombe de la Paix, dated 28.12.1961. Keep the After qualification.
+    # https://www.gazette-drouot.com/lots/36380605--d-apres-picasso-edition---
+    ("Drouot", "(D'après) PICASSO", "Pablo Picasso", ("36508641",)),
+    # Alpilles Camargue 68, reproductions of the 1948–58 Vallauris exhibition posters.
+    # https://www.vallaurisgolfejuan-tourisme.fr/wp-content/uploads/2018/10/depliant-A.V.E.C.pdf
+    ("Drouot", "After PICASSO", "Pablo Picasso", ("36565751",)),
+
+    # The Red Finch Auctions 190158. These references identify the credits
+    # for the described illustrations, including reproductions and later printings.
+    # https://www.liveauctioneers.com/catalog/442465_rare-illustrated-books-and-fine-prints/
+    # 197, Autobiographie, Maeght, 1972, three double-page lithographs.
+    # https://www.marcilhacexpert.com/expert_data/upload/files/catabrissonneau_20190405_bd.pdf#page=7
+    ("Drouot", "Calder", "Alexander Calder", ("36570746",)),
+    # 2 Bouquet de rêves, 18 Lettre dite du Voyant, 39 XXe Siècle, 101/102/226 La Mélodie acide,
+    # 154 Cartones, 270 Sculptures, 275 Maravillas.
+    # https://www.christies.com/en/lot/lot-4502646 · https://catalogue.bnf.fr/ark:/12148/cb34553031t
+    # https://www.clevelandart.org/art/2011.186 · https://www.christies.com/en/lot/lot-4879100
+    # https://emuseum.toledomuseum.org/objects/44394/miro-cartones-19591965
+    # https://open.cr/spa/object_viewdetail?objectID=5280 · https://www.christies.com/en/lot/lot-5428205
+    ("Drouot", "Miro", "Joan Miró", (
+        "36570555", "36570571", "36570592", "36570653", "36570706", "36570775", "36570819", "36570824",
+    )),
+    ("Drouot", "Miró", "Joan Miró", ("36570654",)),
+    # 9 Choix de pages, 31 Ulysses, 75 Lettres à Lou, 100 Visages, 225 Duthuit deluxe with
+    # Nu allongé (Duthuit 125), 227 Dessins, thèmes et variations.
+    # https://www.phillips.com/detail/%E4%BA%A8%E5%88%A9%C2%B7%E9%A6%AC%E8%92%82%E6%96%AF/152707 · https://www.moma.org/collection/works/28292
+    # https://www.artcurial.com/ventes/2012/lots/383-a · https://www.nga.gov/artworks/165856-visages
+    # https://www.liveauctioneers.com/item/250531745_matisse-dutuit-oeuvre-grave-2-vols-deluxe-edition-with-etching-reston-va
+    # https://www.christies.com/en/lot/lot-1100577
+    ("Drouot", "Matisse", "Henri Matisse", (
+        "36570562", "36570584", "36570628", "36570652", "36570774", "36570776",
+    )),
+    # 29 Chagall Lithographe II and 162 Derrière le Miroir 225.
+    # https://www.christies.com/en/lot/lot-6145958 · https://www.mchampetier.com/Maeght%20issue-Marc-Chagall-130694-work.html
+    ("Drouot", "Chagall", "Marc Chagall", ("36570582", "36570714")),
+    # 52, Lafond's illustrated Degas, 1918–19. https://drouot.com/en/l/36570605-degas-by-lafond-volumes-i-ii-henri-floury-paris-1918-paul
+    ("Drouot", "After Degas", "Edgar Degas", ("36570605",)),
+    # 76 L'Âge de Soleil, 115 VIIIe Pythique, 118 Corps perdu, 186 Le Siège de Jérusalem,
+    # 255 Témoignage (the nude etching), 273 La Guerre et la Paix.
+    # https://spencerart.ku.edu/art/collections-online/object/17557 · https://www.christies.com/en/lot/lot-6251351
+    # https://www.moma.org/collection/works/29823 · https://cep.museepicassoparis.fr/explorer/le-siege-de-jerusalem-mp1992-9
+    # https://www.moma.org/collection/works/30003 · https://www.moma.org/collection/works/29902
+    ("Drouot", "Picasso", "Pablo Picasso", (
+        "36570629", "36570667", "36570670", "36570736", "36570804", "36570822",
+    )),
+    # 97, La Ville, Tériade 1959, posthumous. https://www.christies.com/lot/lot-267515
+    ("Drouot", "Leger", "Fernand Léger", ("36570649",)),
+    # 109, La Nuit et le moment, 25 etchings. https://www.gazette-drouot.com/lots/2648783-crebillon-la-nuit-et-le-moment----
+    ("Drouot", "Icart", "Louis Icart", ("36570661",)),
+    # 214 Peintre du nu (1923) and 232 Renoir et ses amis (Delteil 8).
+    # https://www.dominicwinter.co.uk/Auction/Lot/332-renoir-pierre-auguste-1841-1919-jeunes-filles-fleurissant-leurs-chapeaux-1921-etching/?lot=408051
+    ("Drouot", "Renoir", "Auguste Renoir", ("36570763", "36570781")),
+    # 259, individual etching from Nach dem Surrealismus (1972). https://www.grisebach.com/en/object-archive/4055047
+    ("Drouot", "Dali", "Salvador Dalí", ("36570808",)),
+    # 277, Le Moteur blanc, Du Bouchet, GLM 1956. https://www.christies.com/lot/lot-6304714
+    ("Drouot", "Giacometti", "Alberto Giacometti", ("36570826",)),
+)
+
+_CREDITS = {
+    (provider, identity, credit): artist
+    for provider, credit, artist, identities in SHORT_CREDITS
+    for identity in identities
+}
+
+
+def verified_artist(source: str, source_lot_id: str, credit: str) -> str:
+    return _CREDITS.get((source, source_lot_id, credit), "")

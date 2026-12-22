@@ -38,6 +38,41 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual(len(rows), first["total"])
         return rows
 
+    def test_magna_calder_short_credit_is_specific_to_each_verified_listing(self):
+        day = "2026-12-30"
+        sale = dict(source="Drouot", auction_house="Magna Art Auctions",
+                    event_at=datetime(2026, 12, 30, 8, tzinfo=CALENDAR_ZONE),
+                    sale_url="https://drouot.com/en/v/189887", artist="CALDER",
+                    artist_watchlist_name="", random_lot=True)
+        waves = watch_lot(**sale, source_lot_id="36520527", lot_number="1100", title="The Waves",
+                          artprice_url="https://www.artprice.com/saved-example")
+        other = watch_lot(**sale, source_lot_id="36520528", lot_number="1101")
+        same_id = watch_lot(**(sale | {"source": "Invaluable"}), source_lot_id="36520527")
+        changed = watch_lot(**(sale | {"artist": "Alexander Stirling Calder"}), source_lot_id="36520593")
+        blank = watch_lot(**(sale | {"artist": "", "artist_watchlist_name": "Alexander Calder"}),
+                          source_lot_id="36520613")
+        tracked = calendar_tracked_credit()
+        self.assertTrue(is_regular_catalog_lot(waves, tracked))
+        excluded = (other, same_id, changed, blank)
+        self.assertFalse(any(is_regular_catalog_lot(lot, tracked) for lot in excluded))
+        grid = self.client.get(reverse("auction_calendar"), {"day": day}).context
+        self.assertEqual(grid["calendar_day_counts"][day], {"lots": 1, "oliver_lots": 0})
+        self.assertEqual(grid["random_lots_by_day"][day], 4)
+        card, = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertEqual((card["id"], card["artist"], card["calendar_day"]), (waves.pk, "Calder, Alexander", day))
+        self.assertEqual(card["artist_artprice_visual_url"],
+                         "https://www.artprice.com/visual-search/search?filter_idartists=4516&filter_idcategories=2")
+        self.assertCountEqual([row["id"] for row in self.random_cards(day)], [lot.pk for lot in excluded])
+        waves.refresh_from_db()
+        self.assertEqual((waves.artist, waves.artist_watchlist_name, waves.artprice_url),
+                         ("CALDER", "", "https://www.artprice.com/saved-example"))
+
+    def test_short_after_credit_preserves_qualification(self):
+        lot = watch_lot(source="Drouot", source_lot_id="36570605", artist="After Degas", artist_watchlist_name="")
+        card, = self.client.get(reverse("auction_calendar_day_lots"), {"day": "2026-07-25"}).json()["lots"]
+        self.assertEqual((card["id"], card["artist_source"], card["attribution_label"]),
+                         (lot.pk, "Edgar Degas", "After"))
+
     def test_cnock_murakami_credit_and_title_mention_have_separate_destinations(self):
         day = "2026-12-20"
         sale = dict(source="Drouot", auction_house="Cnock", event_at=datetime(2026, 12, 20, 6, tzinfo=CALENDAR_ZONE),

@@ -8,6 +8,7 @@ from types import MappingProxyType
 import unicodedata
 
 from .artprice_artist_links import artist_identity_key, normalize_artist_name
+from .calendar_credit_evidence import verified_artist
 from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
 
 
@@ -374,9 +375,14 @@ def allows_watchlist_credit(source_credit: str) -> bool:
     return _GROUP_CREDIT.fullmatch((source_credit or "").strip()) is not None
 
 
-def is_calendar_artist(artist: str, artist_watchlist_name: str, keys: frozenset[str]) -> bool:
+def is_calendar_artist(artist: str, artist_watchlist_name: str, keys: frozenset[str], *,
+                       source: str = "", source_lot_id: str = "") -> bool:
     """Require a credited roster artist. Search labels cannot override a different creator."""
     if is_tracked_credit(artist, keys):
+        return True
+    # A surname alone is ambiguous. Only the documented listing and unchanged
+    # source credit can supply an identity, which still has to be on the roster.
+    if source_lot_id and is_tracked_credit(verified_artist(source, source_lot_id, artist), keys):
         return True
     if not artist_watchlist_name:
         return False

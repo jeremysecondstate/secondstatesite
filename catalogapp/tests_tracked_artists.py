@@ -2,6 +2,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
 
+from catalogapp.calendar_credit_evidence import SHORT_CREDITS
 from catalogapp.tracked_artists import (
     CALENDAR_ROSTER, calendar_artist_keys, is_calendar_artist, tracked_artist_match, tracked_artist_names,
 )
@@ -59,6 +60,27 @@ class CalendarArtistTests(TestCase):
             path.write_text("No table", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Missing Calendar artist table"):
                 tracked_artist_names(legacy_path)
+
+    def test_verified_short_credits_require_exact_listing_credit_and_roster_identity(self):
+        names = tracked_artist_names(CALENDAR_ROSTER)
+        seen = set()
+        for source, credit, artist, ids in SHORT_CREDITS:
+            for identity in ids:
+                with self.subTest(source=source, credit=credit, identity=identity):
+                    self.assertNotIn((source, identity), seen)
+                    seen.add((source, identity))
+                    listing = dict(source=source, source_lot_id=identity)
+                    keys = frozenset(names)
+                    self.assertTrue(is_calendar_artist(credit, "", keys, **listing))
+                    self.assertFalse(is_calendar_artist(credit, artist, frozenset(), **listing))
+                    self.assertFalse(is_calendar_artist("", artist, keys, **listing))
+                    self.assertFalse(is_calendar_artist("Another maker", artist, keys, **listing))
+
+        listing = dict(source="Drouot", source_lot_id="36520527")
+        without_calder = frozenset(k for k, v in names.items() if v != "Alexander (1898) Calder")
+        self.assertFalse(is_calendar_artist("CALDER", "Alexander Calder", without_calder, **listing))
+        for credit in ("Alexander Stirling Calder", "Portrait of Calder", "After Calder", "CALDER (1870–1945)"):
+            self.assertFalse(is_calendar_artist(credit, "Alexander Calder", keys, **listing))
 
     def test_murakami_as_the_entire_artist_credit(self):
         names = tracked_artist_names(CALENDAR_ROSTER)

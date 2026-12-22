@@ -212,7 +212,8 @@ def rollback_receipt(receipt):
             active = change["active_before"] and old.sold_price is None and old.source_status != "ended"
             restored = {"superseded_by_id": None, "active": active}
             if change.get("random_lot_before") and not (
-                old.event_at and tracked(old.artist, old.artist_watchlist_name)
+                old.event_at and tracked(old.artist, old.artist_watchlist_name,
+                                         source=old.source, source_lot_id=old.source_lot_id)
             ):
                 restored["random_lot"] = True
             AuctionWatchLot.objects.filter(pk=old.pk).update(**restored)
