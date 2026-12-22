@@ -26,6 +26,22 @@ TABLE = (
 
 
 class ArtistTrackingExportTests(TestCase):
+    def test_kandinsky_uses_one_invaluable_filter_and_one_roster_entry_in_either_order(self):
+        expected = render_tracking_files(HTML, TABLE, ["Wassily Kandinsky"])
+        for names in (["Vassily Kandinsky"], ["Vassily Kandinsky", "Wassily Kandinsky"],
+                      ["Wassily Kandinsky", "Vassily Kandinsky"]):
+            html, roster = render_tracking_files(HTML, TABLE, names)
+            self.assertEqual((html, roster), expected)
+            self.assertEqual(html.count(b"artistName=Wassily%2520Kandinsky"), 1)
+            self.assertEqual(roster.count(b"Kandinsky"), 1)
+            self.assertEqual(render_tracking_files(html, roster, names), expected)
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / CALENDAR_ROSTER.name
+            path.write_bytes(expected[1])
+            names = tracked_artist_names(path)
+            self.assertEqual(tracked_artist_match("Vassily KANDINSKY (after)", names), "Wassily Kandinsky")
+            self.assertEqual(tracked_artist_match("Anton Skorubsky Kandinsky", names), "")
+
     def test_current_export_and_roster_share_canonical_names_and_preserve_3b(self):
         html = exports.BOOKMARKS.read_bytes()
         roster = CALENDAR_ROSTER.read_bytes()

@@ -749,12 +749,17 @@ def _corroborated_short_credit(description: str, heading: str, artist: str) -> t
             prefix = re.sub(r"\([^)]*\d{4}[^)]*\)", " ", heading[:poster.end("credit")])
             prefix = prefix.replace("(", "").replace(")", "")
             return prefix, (visible, poster.group("title").strip(), "")
-    # These observed spelling variants require the immediately repeated full
-    # canonical name, never an incidental name mention or a surname-only alias.
+    # Require an immediately repeated full credit, never a passing mention.
     variant = {"albrecht durer": "Albert Durer", "alphonse mucha": "Alfons Mucha",
                "kandinsky wassily": "Vassily Kandinsky"}.get(artist_identity_key(artist))
     if variant and normalize_artist_name(heading) == normalize_artist_name(variant) and len(lines) >= 3:
-        end = _credit_prefix_end(lines[1], (artist,))
+        repeated = (artist,)
+        # Pastor 7–8 (Drouot 36566884–85) repeats the French spelling with dates.
+        if variant == "Vassily Kandinsky" and re.fullmatch(
+            r"Vassily\s+Kandinsky\s*\(1866\s*[-–—]\s*1944\)(?:\s*\(after\))?", lines[1], re.I,
+        ):
+            repeated += (variant,)
+        end = _credit_prefix_end(lines[1], repeated)
         if end is not None and not _following_qualifier(lines[1][end:])[1].strip(" ,;:-"):
             return heading.strip(), None
     work = _offered_work_prefix(description)

@@ -11,7 +11,9 @@ from urllib.parse import parse_qsl, quote, unquote, urlsplit
 
 from .artprice_artist_links import artist_identity_key
 from .bookmark_watchlist import invaluable_search_artists, is_archived_bookmark, parse_netscape_bookmarks
-from .tracked_artists import _ALIASES, _distinguish_hiroshige, expand_calendar_credit, is_tracking_name
+from .tracked_artists import (
+    _ALIASES, _distinguish_hiroshige, expand_calendar_credit, is_tracking_name, tracking_search_name,
+)
 from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
 
 
@@ -47,7 +49,7 @@ def _additions(names, existing):
         if "," in name:
             raise ValueError("Supply a single artist in canonical name order.")
         seen.add(key)
-        yield name
+        yield tracking_search_name(name)
 
 
 def bulk_3a_names(url: str) -> tuple[str, ...]:

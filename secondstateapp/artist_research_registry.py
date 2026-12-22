@@ -43,6 +43,8 @@ _RESEARCH_CREDIT_ALIASES = {
         ("Clifton Carhu", "Clifton Karhu"),
         ("Carhu, Clifton", "Clifton Karhu"),
         ("Corita Kent", "Mary Corita Kent"),
+        ("Vassily Kandinsky", "Wassily Kandinsky"),
+        ("Kandinsky, Vassily", "Wassily Kandinsky"),
         ("Salvatore Dali", "Salvador Dalí"),
         ("Fernand Le'ger", "Fernand Léger"),
         ("Louis Justin Lauent Icart", "Louis Icart"),
@@ -67,6 +69,11 @@ _RESEARCH_CREDIT_ALIASES = {
 # the Tiberius reprint names Hiroshige (1797–1858).
 # These fallbacks only select existing Artprice bookmarks.
 _ARTPRICE_CREDIT_BOOKMARKS = {
+    "Vassily KANDINSKY (after)": "Wassily Kandinsky",  # Pastor 7, Toward Blue
+    "Wassily KANDINSKY (after)": "Wassily Kandinsky",  # Le Mouel 201
+    "Wassily Kandinsky (After)": "Wassily Kandinsky",  # ODE 15, 36, 58, 88, 176
+    "D’après Wassily Kandinsky": "Wassily Kandinsky",  # ODE 207
+    "After Wassily Kandinsky": "Wassily Kandinsky",  # Williamson 572
     "Alexandre CALDER": "Alexander Calder",  # Cannes 832–834, 1898–1976
     "Gerald Brockhurst": "Gerald Leslie Brockhurst",  # Clars 9082, Anais
     "Elsworth Kelly": "Ellsworth Kelly",  # Red Finch 131

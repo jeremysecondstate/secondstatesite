@@ -1360,6 +1360,17 @@ class DrouotCaptureTests(TestCase):
                 ):
                     self.assertEqual(self._validate_named_source(artist, variant, description).lots, [])
 
+    def test_pastor_repeats_french_kandinsky_credit_with_dates(self):
+        for qualifier, title in ((" (after)", "Toward Blue"), ("", "Surrealist Guitar")):
+            description = f"Vassily Kandinsky\nVassily KANDINSKY (1866–1944){qualifier}\n{title}\nColor heliogravure"
+            result = self._validate_named_source("Wassily Kandinsky", "Vassily Kandinsky", description)
+            self.assertEqual(len(result.lots), 1, result.rejected_lots)
+            self.assertTrue(result.lots[0].title.endswith(title))
+            self.assertEqual(bool(result.attribution_notes), bool(qualifier))
+        for credit in ("Vassily Kandinsky (1890–1952)", "Anton Kandinsky (1866–1944)"):
+            description = f"Vassily Kandinsky\n{credit}\nComposition\nColor lithograph"
+            self.assertEqual(self._validate_named_source("Wassily Kandinsky", "Vassily Kandinsky", description).lots, [])
+
     def test_conflicting_repeated_qualified_credit_is_not_primary_authorship(self):
         result = self._validate_named_source("Rembrandt", "Rembrandt",
             "Rembrandt\nPieter BRUEGHEL THE ELDER (c. 1525–1569) (after)\n"

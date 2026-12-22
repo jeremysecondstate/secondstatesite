@@ -14,9 +14,20 @@ from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
 
 CALENDAR_ROSTER = Path(__file__).resolve().parents[1] / "docs" / "invaluable-bulk-artists.md"
 
+# The Invaluable artist filter uses Wassily, even on Vassily-titled lots.
+# https://www.invaluable.com/artist/kandinsky-wassily-ooin3brqad/
+# https://www.centrepompidou.fr/en/ressources/personne/co46yKq
+_SEARCH_SPELLINGS = {"Wassily Kandinsky": ("Vassily Kandinsky",)}
+_SEARCH_NAMES = {
+    artist_identity_key(spelling): name
+    for name, variants in _SEARCH_SPELLINGS.items()
+    for spelling in (name, *variants)
+}
+
 # Confirmed alternate names seen on sale records. Enable each alias only
 # while the corresponding artist is on the roster.
 _ALIASES = {
+    **_SEARCH_SPELLINGS,
     "Romare Howard Bearden": ("Romare Bearden",),
     # Michaan's lot 4071 names the Estate of Roy Lichtenstein in the description.
     # https://auction.michaans.com/online-auctions/michaans/roy-lichenstein-mirror-screenprint-9627826
@@ -278,6 +289,10 @@ def _roster_aliases():
     for name, variants in _ALIASES.items():
         key = artist_identity_key(name)
         aliases[key] = (*aliases.get(key, ()), *variants)
+    # A staff addition or older table may have used the alternate spelling first.
+    for name, variants in _SEARCH_SPELLINGS.items():
+        for variant in variants:
+            aliases[artist_identity_key(variant)] = (name,)
     return aliases
 
 
@@ -360,6 +375,11 @@ def is_tracking_name(name: str) -> bool:
     )
 
 
+def tracking_search_name(name: str) -> str:
+    """Use the verified artist filter for an already validated individual name."""
+    return _SEARCH_NAMES.get(artist_identity_key(name), name)
+
+
 def trackable_artist_name(credit: str) -> str:
     """Only promote a single named creator that will match the original lot."""
     if not credit or any(unicodedata.category(c).startswith("C") for c in credit):
@@ -380,7 +400,7 @@ def trackable_artist_name(credit: str) -> str:
     key = artist_identity_key(name)
     if not key or len(key) > 320 or not is_tracked_credit(credit, frozenset({key})):
         return ""
-    return name
+    return tracking_search_name(name)
 
 
 def allows_watchlist_credit(source_credit: str) -> bool:

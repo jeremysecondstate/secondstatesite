@@ -201,6 +201,33 @@ class DiscoveryReviewTests(TestCase):
         self.assertEqual(AuctionLotDiscoveryReview.objects.values().get(lot=self.lot), review)
         self.assertEqual(AuctionLotDiscoveryFeedback.objects.values().get(lot=self.lot), feedback)
 
+    def test_pastor_kandinsky_credits_share_one_search_and_artist_link(self):
+        self.lot.delete()
+        direct = self.create(8, source="Drouot", artist="Vassily KANDINSKY", title="Surrealist Guitar")
+        after = self.create(7, source="Drouot", artist="Vassily KANDINSKY (after)", title="Toward Blue")
+        other = self.create(9, artist="Wassily Kandinsky")
+        namesake = self.create(10, artist="Dasha S. Kandinsky")
+        self.assertEqual(trackable_artist_name(direct.artist), "Wassily Kandinsky")
+        result = self.track(direct, "Wassily Kandinsky").json()
+        self.assertEqual([name for name in bulk_3a_names(result["url"]) if "Kandinsky" in name],
+                         ["Wassily Kandinsky"])
+        self.assertEqual(self.track(other, "Wassily Kandinsky").json(), result)
+        self.assertEqual(CalendarTrackedArtist.objects.get().name, "Wassily Kandinsky")
+        self.assertEqual([row["id"] for row in self.cards()["lots"]], [namesake.pk])
+        data = self.client.get(reverse("auction_calendar_day_lots"), {"day": "2026-12-18"}).json()
+        cards = {row["id"]: row for row in data["lots"]}
+        self.assertEqual(set(cards), {direct.pk, after.pk, other.pk})
+        for lot in (direct, after, other):
+            card = cards[lot.pk]
+            self.assertEqual(card["artist_source"], lot.artist)
+            self.assertIn("Kandinsky, Wassily", card["artist"])
+            self.assertIn("/artist/15079/wassily-kandinsky/lots/pasts?", card["artist_artprice_url"])
+            self.assertEqual(card["artist_artprice_visual_url"],
+                             "https://www.artprice.com/visual-search/search?filter_idartists=15079&filter_idcategories=2")
+            self.assertEqual(card["artprice_url"], "")
+        self.assertEqual(cards[after.pk]["attribution_label"], "After")
+        self.assertNotEqual(cards[direct.pk]["attribution_label"], "After")
+
     def test_staff_post_only_worker_get_only_and_csrf(self):
         url = reverse("discovery_track_artist")
         export = reverse("tracked_artists_export")
