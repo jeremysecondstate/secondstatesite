@@ -28,7 +28,7 @@ class SaleGeographyTests(SimpleTestCase):
             "Sydney, NSW, AU": "AU", "Hong Kong, HK": "HK",
             "online, IT": "IT", "Berlin, DE": "DE",
             "Toronto, ON, CA": "CA", "New York": "US",
-            "Stockholm": "SE", "Cologne": "DE", "Nantucket, MA": "US",
+            "Stockholm": "SE", "Cologne": "DE", "Nantucket, MA": "US", "New York, NY": "US",
             "515 Dover Road, Suite 100, Rockville, Maryland": "US",
             "7232 N. Western Ave., Chicago, IL": "US", "Chicago, IL": "US",
             "2 Mill Street, Suite 301, Cornwall, NY": "US",
@@ -214,6 +214,20 @@ class SaleGeographyTests(SimpleTestCase):
             with self.subTest(changed=changed):
                 self.assert_country("", **{**fields, **changed})
         self.assert_country("GB", **fields, location="London, UK")
+
+    def test_collective_hudson_new_year_sale_requires_the_drouot_catalog(self):
+        fields = dict(auction_house="COLLECTive Hudson", source="Drouot",
+                      event_at=datetime(2027, 1, 10, 15, tzinfo=timezone.utc),
+                      sale_url="https://drouot.com/en/v/190203")
+        self.assert_country("US", **fields)
+        self.assert_country("GB", **fields, location="London, UK")
+        for changed in (
+            {"source": "Invaluable"}, {"auction_house": "Hudson"},
+            {"sale_url": ""}, {"sale_url": "https://drouot.com/en/v/190204"},
+            {"event_at": datetime(2027, 1, 11, 0, tzinfo=timezone.utc)},
+        ):
+            with self.subTest(changed=changed):
+                self.assert_country("", **{**fields, **changed})
 
     def test_january_10_estate_sales_require_the_matching_house_and_catalog(self):
         for house, hour, catalog, other in (

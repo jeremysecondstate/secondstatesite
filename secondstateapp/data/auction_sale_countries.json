@@ -3,6 +3,13 @@
   "policy": "Match venues by the full published address. Match sales by source, auction house, UTC sale date and observed sale URL or the exact source lot identity/URL/number. Never infer from headquarters.",
   "venues": [
     {
+      "location": "New York, NY",
+      "country_code": "US",
+      "evidence_url": "https://www.doyle.com/auction/27fd01-doyle-at-home/?au=9281",
+      "evidence": "Doyle lists its January 13, 2027 Doyle at Home sale at 175 East 87th Street, New York, NY 10128.",
+      "verified_at": "2026-12-21"
+    },
+    {
       "location": "Alameda, CA",
       "country_code": "US",
       "evidence_url": "https://auction.michaans.com/auctions/michaans/winter-fine-sale-and-specialty-coin-auction-24056/info",
@@ -56,6 +63,19 @@
     }
   ],
   "sales": [
+    {
+      "auction_house": "COLLECTive Hudson",
+      "source": "Drouot",
+      "date": "2027-01-10",
+      "country_code": "US",
+      "sale_urls": [
+        "https://drouot.com/en/v/190203"
+      ],
+      "evidence_url": "https://timed.collectivehudson.com/#new-year-sale",
+      "lot_evidence_url": "https://timed.collectivehudson.com/data/new-year-sale.json",
+      "evidence": "COLLECTive Hudson lists 34 Post Street, Kingston, New York 12401 for previews of its January 10, 2027 New Year Sale. Catalog 442105 matches Drouot lots 54, 98, 99, 256, 269, 425 and 459 by number and title.",
+      "verified_at": "2026-12-21"
+    },
     {
       "auction_house": "Montgomery Auction",
       "source": "Invaluable",
