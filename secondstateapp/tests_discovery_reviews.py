@@ -128,7 +128,7 @@ class DiscoveryReviewTests(TestCase):
             card, = data["lots"]
             self.assertEqual(card["id"], self.lot.pk)
             self.assertEqual(card["discovery"], {**row["review"], "feedback": "", "fingerprint": row["fingerprint"],
-                                                 "track_artist": "Tracey Emin", "artist_tracked": False})
+                                                 "track_artist": "Tracey Emin"})
             self.assertEqual(card["discovery_signals"], [])
             self.assertEqual(card["discovery_pick"], "priority")
             self.assertEqual((data["focus_counts"][label], data["focus_counts"]["mismatch"]), (1, 0))
@@ -144,17 +144,17 @@ class DiscoveryReviewTests(TestCase):
                                 content_type="application/json")
 
     @patch("secondstateapp.calendar_views._calendar_revision", return_value="unchanged-lots")
-    def test_tracking_updates_search_but_only_the_published_roster_changes_placement(self, revision):
+    def test_tracking_immediately_moves_matching_credits_and_updates_counts_and_search(self, revision):
         _month_overviews.clear()
         self.addCleanup(_month_overviews.clear)
         other = self.create(2, source="Drouot", artist="EMIN, TRACEY (British, b. 1963)",
-                            artist_watchlist_name="Unrelated Artist")
+                            artist_watchlist_name="Unrelated Artist", random_lot=True)
         mention = self.create(3, artist="Unknown", title="Portrait of Tracey Emin")
-        self.publish(self.decision(self.lot))
-        self.assertEqual(self.vote(self.inspect(self.lot), "track").status_code, 200)
+        namesake = self.create(4, artist="John Emin", artist_watchlist_name="Tracey Emin")
         params = {"day": "2026-12-18", "view": "catalog"}
         before = self.client.get(reverse("auction_calendar"), params)
-        self.assertEqual(before.context["random_lots_count"], 3)
+        self.assertEqual(before.context["random_lots_count"], 4)
+        self.assertEqual(before.context["synced_lot_count"], 0)
         self.assertFalse(CalendarTrackedArtist.objects.exists())
         self.assertContains(before, reverse("discovery_track_artist"))
         self.assertContains(before, reverse("discovery_bulk_3a"))
@@ -162,27 +162,44 @@ class DiscoveryReviewTests(TestCase):
         self.assertEqual(reply["artist"], "Tracey Emin")
         self.assertEqual(reply["bulk"], "BULK-3A")
         self.assertIn("&artistName=Tracey%2520Emin&Fine%20Art=", reply["url"])
+        after = self.client.get(reverse("auction_calendar"), params)
+        self.assertEqual(after.context["random_lots_count"], 2)
+        self.assertEqual(after.context["synced_lot_count"], 2)
+        self.assertEqual(after.context["calendar_day_counts"][params["day"]]["lots"], 2)
+        rows = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
+        self.assertCountEqual([row["id"] for row in rows], [self.lot.pk, other.pk])
+        self.assertNotIn("Unrelated Artist", [row["artist_source"] for row in rows])
+        for data in (self.cards(), self.read().json()):
+            self.assertCountEqual([row["id"] for row in data["lots"]], [mention.pk, namesake.pk])
+        self.assertEqual(self.read(ids=f"{self.lot.pk},{other.pk}").json()["lots"], [])
         self.assertEqual(self.track(other).json(), reply)
         self.assertEqual(CalendarTrackedArtist.objects.get().added_by, self.staff)
-        self.assertEqual(AuctionLotDiscoveryFeedback.objects.get().feedback, "track")
-        self.assertEqual(AuctionLotDiscoveryReview.objects.get().revision, 1)
-        after = self.client.get(reverse("auction_calendar"), params)
-        self.assertEqual(after.context["random_lots_count"], 3)
-        self.assertEqual(after.context["synced_lot_count"], 0)
-        cards = {row["id"]: row["discovery"] for row in self.cards()["lots"]}
-        self.assertEqual(set(cards), {self.lot.pk, other.pk, mention.pk})
-        self.assertTrue(cards[self.lot.pk]["artist_tracked"])
-        self.assertTrue(cards[other.pk]["artist_tracked"])
-        self.assertFalse(cards[mention.pk]["artist_tracked"])
-        self.assertEqual(self.inspect(self.lot)["feedback"], "track")
-        rows = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
-        self.assertEqual(rows, [])
+        self.assertFalse(AuctionLotDiscoveryFeedback.objects.exists())
         link = self.client.get(reverse("discovery_bulk_3a"))
         self.assertEqual(link["Location"], reply["url"])
         self.assertIn("no-store", link["Cache-Control"])
         export = self.client.get(reverse("tracked_artists_export"), HTTP_X_API_KEY=KEY)
         self.assertEqual(export.json(), {"ok": True, "artists": list(bulk_3a_names(reply["url"]))})
         self.assertEqual(export.json()["artists"][-1], "Tracey Emin")
+
+    def test_track_feedback_keeps_discovery_eligible_until_staff_tracks_the_artist(self):
+        self.assertEqual(self.publish(self.decision(self.lot)).status_code, 200)
+        self.assertEqual(self.vote(self.inspect(self.lot), "track").status_code, 200)
+        self.assertFalse(CalendarTrackedArtist.objects.exists())
+        self.assertEqual(self.inspect(self.lot)["feedback"], "track")
+        self.assertEqual([row["id"] for row in self.cards("priority")["lots"]], [self.lot.pk])
+        pending = self.decision(self.lot, labels=["watch"])
+        original = AuctionWatchLot.objects.values().get(pk=self.lot.pk)
+        review = AuctionLotDiscoveryReview.objects.values().get(lot=self.lot)
+        feedback = AuctionLotDiscoveryFeedback.objects.values().get(lot=self.lot)
+
+        self.assertEqual(self.track(self.lot).status_code, 200)
+        self.assertEqual(self.cards("priority")["total"], 0)
+        self.assertEqual(self.publish(pending).status_code, 409)
+        self.assertEqual(self.vote(pending, "pass").status_code, 409)
+        self.assertEqual(AuctionWatchLot.objects.values().get(pk=self.lot.pk), original)
+        self.assertEqual(AuctionLotDiscoveryReview.objects.values().get(lot=self.lot), review)
+        self.assertEqual(AuctionLotDiscoveryFeedback.objects.values().get(lot=self.lot), feedback)
 
     def test_staff_post_only_worker_get_only_and_csrf(self):
         url = reverse("discovery_track_artist")

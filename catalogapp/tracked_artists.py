@@ -1,6 +1,6 @@
 """Resolve Calendar credits against the artist table shared by all sources."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from pathlib import Path
 import re
@@ -15,7 +15,7 @@ from .watchlist_drouot_pages import _SOURCE_CREDIT_ALIASES
 CALENDAR_ROSTER = Path(__file__).resolve().parents[1] / "docs" / "invaluable-bulk-artists.md"
 
 # Confirmed alternate names seen on sale records. Enable each alias only
-# while the corresponding artist is present in the Markdown table.
+# while the corresponding artist is on the roster.
 _ALIASES = {
     "Romare Howard Bearden": ("Romare Bearden",),
     # Michaan's lot 4071 names the Estate of Roy Lichtenstein in the description.
@@ -208,8 +208,15 @@ def _distinguish_hiroshige(value: str) -> str:
     return _HIROSHIGE_1826.sub(r"\1 1826", value)
 
 
-def calendar_artist_keys() -> frozenset[str]:
-    return tracked_artist_keys(CALENDAR_ROSTER)
+def calendar_artist_keys(*, staff_identities: Iterable[str] = ()) -> frozenset[str]:
+    """Include explicit staff additions with the same aliases as the desktop roster."""
+    published = tracked_artist_keys(CALENDAR_ROSTER)
+    additions = set(staff_identities) - published
+    if not additions:
+        return published
+    aliases = _roster_aliases()
+    variants = (artist_identity_key(alias) for key in additions for alias in aliases.get(key, ()))
+    return published.union(additions, variants)
 
 
 def tracked_artist_keys(bookmark_path: Path) -> frozenset[str]:
@@ -258,14 +265,20 @@ def _load_names(path: Path, modified_ns: int, size: int) -> Mapping[str, str]:
                 names[key] = name
     if not names:
         raise ValueError(f"Empty Calendar artist table in {path}.")
-    aliases = dict(_SOURCE_CREDIT_ALIASES)
-    for name, variants in _ALIASES.items():
-        key = artist_identity_key(name)
-        aliases[key] = (*aliases.get(key, ()), *variants)
+    aliases = _roster_aliases()
     for key, name in list(names.items()):
         for alias in aliases.get(key, ()):
             names.setdefault(artist_identity_key(alias), name)
     return MappingProxyType(names)
+
+
+@lru_cache(maxsize=1)
+def _roster_aliases():
+    aliases = dict(_SOURCE_CREDIT_ALIASES)
+    for name, variants in _ALIASES.items():
+        key = artist_identity_key(name)
+        aliases[key] = (*aliases.get(key, ()), *variants)
+    return aliases
 
 
 def separate_after_credit(credit: str) -> str:

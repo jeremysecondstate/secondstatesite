@@ -40,7 +40,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     priority: "The analyst recommends researching these lots first. Each note explains what to check.",
     curatorial: "The analyst selected these works for their artistic or historical interest.",
     market: "The analyst sees a market opportunity worth investigating. Check the evidence and cautions on each lot.",
-    watch: "“Consider tracking artist” saves feedback. “Track artist” adds the artist to the BULK-3A saved search.",
+    watch: "“Track artist” immediately moves matching lots to Jeremy’s Catalog and adds the artist to BULK-3A. “Consider tracking artist” saves feedback only.",
   };
   const focuses = Object.keys(guides);
   const orders = new Set(["catalog", "explore", "artist", "house", "estimate-desc", "estimate-asc"]);
@@ -240,7 +240,7 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
   let trackingArtist = "";
   const feedbackNames = {interesting: "Interesting", pass: "Pass", track: "Consider tracking artist"};
 
-  // Refresh tracking status on all matching cards and show the confirmation once.
+  // Show the confirmation once after the Catalog and Discoveries reload.
   if (window.history.state?.discoveryTrackedArtist) {
     const {discoveryTrackedArtist, ...state} = window.history.state;
     element("discovery-tracked-artist").textContent = discoveryTrackedArtist;
@@ -330,13 +330,11 @@ function createRandomLotsGallery(document, window, renderCard, updatePrices,
     });
     group.append(...buttons);
     let trackButton;
-    if (review.artist_tracked) {
-      group.append(node("span", "discovery-feedback-status", "Already tracked in BULK-3A."));
-    } else if (artist && panel.dataset.trackArtistUrl) {
+    if (artist && panel.dataset.trackArtistUrl) {
       trackButton = node("button", "discovery-track-artist", "Track artist");
       trackButton.type = "button";
       trackButton.setAttribute("aria-label", "Track artist " + artist);
-      trackButton.title = `Add ${artist} to the BULK-3A saved search. Matching lots stay in Discoveries until the published Calendar roster includes this artist.`;
+      trackButton.title = `Add ${artist} to the BULK-3A saved search. Matching lots move to Jeremy’s Catalog immediately.`;
       trackButton.addEventListener("click", () => trackArtist(lot.id, artist));
       group.append(trackButton);
     }

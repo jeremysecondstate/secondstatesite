@@ -9,7 +9,7 @@ from catalogapp.tracked_artists import (
 
 
 class CalendarArtistTests(TestCase):
-    def test_markdown_table_is_the_only_roster(self):
+    def test_desktop_roster_uses_only_the_markdown_table(self):
         names = tracked_artist_names(CALENDAR_ROSTER)
         self.assertGreaterEqual(len(set(names.values())), 124)
         self.assertIn("Taro Okamoto", names.values())
@@ -18,6 +18,14 @@ class CalendarArtistTests(TestCase):
             self.assertEqual(tracked_artist_match(name, names), name)
         for name in ("Joseph Beuys", "Wassily Kandinsky", "Jacques Villon", "BULK-1A", "BULK-3A", "BULK-3B", "Ippô Okamoto", "Unknown"):
             self.assertEqual(tracked_artist_match(name, names), "")
+
+    def test_staff_additions_use_verified_aliases_without_mutating_the_file_roster(self):
+        before = calendar_artist_keys()
+        live = calendar_artist_keys(staff_identities=["jacques villon", "jacques villon"])
+        self.assertTrue(is_calendar_artist("Villon, Jacques", "", live))
+        self.assertTrue(is_calendar_artist("Jacques Villon Gaston Duchamp dit", "", live))
+        self.assertFalse(is_calendar_artist("Villon", "Jacques Villon", live))
+        self.assertEqual(calendar_artist_keys(), before)
 
     def test_overlapping_bulk_search_does_not_conflate_hiroshige_birth_years(self):
         table = (

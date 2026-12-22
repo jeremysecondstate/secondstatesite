@@ -7,10 +7,16 @@ from django.db.models import Q
 
 from catalogapp.calendar_credit_evidence import SHORT_CREDITS
 from catalogapp.tracked_artists import calendar_artist_keys, is_calendar_artist
-from .models import AuctionWatchLot
+from .models import AuctionWatchLot, CalendarTrackedArtist
 
 
 _request_roster = ContextVar("calendar_roster", default=None)
+
+
+def _live_roster():
+    # Only Track artist creates these rows. Search results, watch labels and
+    # "Consider tracking artist" feedback must never expand the roster.
+    return calendar_artist_keys(staff_identities=CalendarTrackedArtist.objects.values_list("identity", flat=True))
 
 
 def calendar_roster_scope(get_response):
@@ -18,7 +24,7 @@ def calendar_roster_scope(get_response):
     def middleware(request):
         if not request.path_info.startswith("/calendar/"):
             return get_response(request)
-        token = _request_roster.set(lru_cache(maxsize=1)(calendar_artist_keys))
+        token = _request_roster.set(lru_cache(maxsize=1)(_live_roster))
         try:
             return get_response(request)
         finally:
@@ -27,7 +33,12 @@ def calendar_roster_scope(get_response):
 
 
 def calendar_roster_keys():
-    """Only the published Markdown roster determines placement, including after Track artist."""
+    """Refresh on the next request, even when no lot or file has changed."""
+    return (_request_roster.get() or _live_roster)()
+
+
+def calendar_label_keys():
+    """Use the same request snapshot, but allow standalone card formatting offline."""
     return (_request_roster.get() or calendar_artist_keys)()
 
 

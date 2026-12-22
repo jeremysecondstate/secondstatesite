@@ -69,8 +69,8 @@ from .auction_email import (
 from .bid_board_snapshot import saved_board_summary, uses_max_bid_label
 from .calendar_arrival import published_lot_arrival, sale_arrival_estimate, sale_numbering_baseline
 from .calendar_catalog_scope import (
-    calendar_roster_keys, calendar_tracked_credit, clear_regular_random_flags, is_regular_catalog_lot,
-    calendar_survivors, regular_catalog_artist_filter,
+    calendar_label_keys, calendar_roster_keys, calendar_survivors, calendar_tracked_credit,
+    clear_regular_random_flags, is_regular_catalog_lot, regular_catalog_artist_filter,
 )
 from .calendar_december_sessions import published_december_session
 from .calendar_discoveries import LIMITED_EDITION_MAX, PICK_ORDER, discovery_match
@@ -114,7 +114,6 @@ from .models import (
     AuctionMaxBidAnalysis,
     AuctionWatchArtist,
     AuctionWatchLot,
-    CalendarTrackedArtist,
     LiveArtResaleAnalysis,
 )
 
@@ -187,7 +186,7 @@ def _artist_label(lot: AuctionWatchLot) -> str:
     # credited contributor that placed the lot in this collection.
     credit, watch = expand_calendar_credit(lot.artist), lot.artist_watchlist_name
     if watch and credit != watch:
-        keys = calendar_roster_keys()
+        keys = calendar_label_keys()
         if is_calendar_artist(credit, watch, keys) != is_tracked_credit(watch, keys):
             return credit or "Unknown artist"
     return watch or credit or "Unknown artist"
@@ -985,17 +984,11 @@ def auction_calendar_random_lots(request):
         ordered_lots = [details[pk] for pk in ids if pk in details]
         selected_lot_ids = set(AuctionEmailBatchItem.objects.filter(batch__is_active=True).values_list("lot_id", flat=True))
         cards, _ = _catalog_rows(request, ordered_lots, zone, selected_lot_ids, selected_queue_state())
-        names = {lot.pk: trackable_artist_name(lot.artist) for lot in ordered_lots}
-        tracked = set(CalendarTrackedArtist.objects.filter(
-            identity__in={artist_identity_key(name) for name in names.values() if name},
-        ).values_list("identity", flat=True))
         for card in cards:
-            state = discovery_state(details[card["id"]], card)
+            lot = details[card["id"]]
+            state = discovery_state(lot, card)
             review = state.pop("review") or {"labels": [], "reason": "", "cautions": "", "sources": [], "reviewed_at": None}
-            name = names[card["id"]]
-            card["discovery"] = {
-                **review, **state, "track_artist": name, "artist_tracked": artist_identity_key(name) in tracked,
-            }
+            card["discovery"] = {**review, **state, "track_artist": trackable_artist_name(lot.artist)}
             card["image_url"] = card["images"][0] if card["images"] else ""
             day = card["calendar_day"]
             params = {"view": "research", "day": day, "lot": card["id"], "look": "dossier", "collection": "random"}

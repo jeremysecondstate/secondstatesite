@@ -205,19 +205,19 @@ test("only a safe server suggestion enables tracking, independently of staff fee
   }
 });
 
-test("already tracked artists keep feedback controls and show their BULK-3A status instead of another action", async () => {
-  const g = feedbackGallery({...review, track_artist: "Émile Bernard", artist_tracked: true});
+test("Artists to Watch explains the immediate Catalog move and feedback-only option", async () => {
+  const g = feedbackGallery({...review, track_artist: "Émile Bernard"});
+  g.click("discovery-watch");
   await completeRequests();
-  const controls = g.element("random-lots-grid").children[0].children[1].children;
-  assert.deepEqual(controls.filter(item => item.tagName === "button").map(item => item.textContent),
-    ["Interesting", "Pass", "Consider tracking artist"]);
-  assert.equal(controls.find(item => item.tagName === "span").textContent, "Already tracked in BULK-3A.");
+  const guide = g.element("discovery-guide").textContent;
+  assert.match(guide, /“Track artist” immediately moves matching lots to Jeremy’s Catalog.*BULK-3A/);
+  assert.match(guide, /“Consider tracking artist” saves feedback only/);
 });
 
 test("Track artist posts once with CSRF and refreshes the same selection with a one-time confirmation", async () => {
   const day = "2026-12-18";
   const artist = "Émile Bernard";
-  const query = `view=catalog&day=${day}&collection=random&collection_sort=artist&collection_focus=watch`;
+  const query = `view=catalog&day=${day}&collection=random&collection_sort=artist&collection_focus=watch&collection_artist=bernard`;
   const calls = [];
   let finish;
   const g = gallery(query, async (url, options) => {
@@ -238,7 +238,7 @@ test("Track artist posts once with CSRF and refreshes the same selection with a 
   const [, pass, consider, track] = actions()[0];
   assert.equal(consider["aria-pressed"], "true");
   assert.equal(track.textContent, "Track artist");
-  assert.match(track.title, /BULK-3A saved search.*stay in Discoveries/);
+  assert.match(track.title, /BULK-3A saved search.*Matching lots move to Jeremy’s Catalog immediately/);
   assert.equal(track["aria-label"], "Track artist " + artist);
   assert.equal(track["aria-pressed"], undefined);
   track.dispatchEvent(new Event("click"));
@@ -264,13 +264,19 @@ test("Track artist posts once with CSRF and refreshes the same selection with a 
   await completeRequests();
   assert.deepEqual(g.reloads, [here]);
   assert.equal(g.controller.lots[0].discovery.feedback, "track");
-  const refreshed = gallery(g.location.search.slice(1), async () => response(day, 1, 1), {}, g.history.state);
+  // Both matching lots moved to the Catalog. A different artist remains on this day.
+  const refreshed = gallery(g.location.search.slice(1), async () => ({
+    ok: true, json: async () => ({day, page: 1, pages: 1, total: 0, day_total: 1, lots: []}),
+  }), {}, g.history.state);
   refreshed.controller.syncView("catalog", day, 1);
   await completeRequests();
   assert.equal(refreshed.element("discovery-track-status").hidden, false);
   assert.equal(refreshed.element("discovery-tracked-artist").textContent, savedName);
   assert.deepEqual(refreshed.history.state, {researchEntry: true});
   assert.equal(refreshed.element("random-lots-count").textContent, "1");
+  assert.equal(refreshed.location.searchParams.get("collection_artist"), "bernard");
+  assert.equal(refreshed.element("random-lots-status").textContent, "No discoveries match these filters.");
+  assert.deepEqual(refreshed.controller.lots, []);
   assert.equal(refreshed.location.href, here);
 });
 

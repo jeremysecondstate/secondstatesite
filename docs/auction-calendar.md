@@ -12,9 +12,9 @@ Posted Invaluable sale results sync as separate `sold_price` and `sold_currency`
 
 ## Data flow
 
-Both main Calendars and Catalogs require a credit matching the [Calendar artist list](invaluable-bulk-artists.md). Oliver’s house restrictions also apply. All other surviving lots, including uncredited works, appear only in Discoveries on their Pacific sale day. A search result or a full catalog import cannot qualify a lot on its own.
+Both main Calendars and Catalogs use the [published artist list](invaluable-bulk-artists.md) together with artists staff explicitly add through **Track artist**. Oliver’s house restrictions also apply. All other surviving lots, including uncredited works, appear only in Discoveries on their Pacific sale day. A search result, bookmark or full catalog import cannot qualify a lot on its own.
 
-For abbreviated credits, check the individual listing and edition. [Verified short credits](../catalogapp/calendar_credit_evidence.py) identify an artist only when the provider, source lot ID and complete credit agree. The artist still needs to appear in the published table. For example, Magna lot 1100 credits “CALDER” and gives Alexander Calder’s dates. Its card uses his full name and the original listing retains “CALDER”. When checking a lot, pass `source=lot.source, source_lot_id=lot.source_lot_id` to `is_calendar_artist` along with the credit, watch label and roster keys. Without that context an ambiguous surname stays unresolved.
+For abbreviated credits, check the individual listing and edition. [Verified short credits](../catalogapp/calendar_credit_evidence.py) identify an artist only when the provider, source lot ID and complete credit agree. The artist still needs to be on the live roster. For example, Magna lot 1100 credits “CALDER” and gives Alexander Calder’s dates. Its card uses his full name and the original listing retains “CALDER”. In Django, take the live keys from `secondstateapp.calendar_catalog_scope.calendar_roster_keys()`. Pass `source=lot.source, source_lot_id=lot.source_lot_id` to `is_calendar_artist` along with the credit, watch label and those keys. Without that context an ambiguous surname stays unresolved.
 
 **Discoveries** opens beside Jeremy’s Catalog and from the link on each Calendar day. Its badge counts all discoveries on the selected Pacific day. Previous and next move between days with discoveries. Existing `collection=random` links, research dossiers and worker receipts keep their original identifiers.
 
@@ -28,7 +28,7 @@ For abbreviated credits, check the individual listing and edition. [Verified sho
 
 Staff can mark **Interesting**, **Pass** or **Consider tracking artist** on a card. Select the same choice again to clear it. Each lot has one shared staff response. This feedback informs later reviews. It never changes the artist roster, Catalog, email selections, saved research or bids.
 
-**Track artist** saves an individual, identifiable artist in the [live Invaluable BULK-3A search](/calendar/discoveries/bulk-3a/). The card shows that tracking is active. Matching lots stay in Discoveries until the published [Calendar artist list](invaluable-bulk-artists.md) includes that artist. Oliver’s house restrictions still apply.
+**Track artist** adds an individual artist to the live roster and the [Invaluable BULK-3A search](/calendar/discoveries/bulk-3a/). Once the save succeeds, the page refreshes. Matching lots across all dates and sources move immediately from Discoveries to the main Catalog. New imports follow the same rule. The desktop sync can run later. Lot IDs, credits, feedback, reviews and saved research stay intact.
 
 Before collecting, the desktop updater runs `.venv/Scripts/python.exe -B scripts/sync_tracked_artists.py` to merge the live search into the local artist table and bookmark export. Run the command with `--check` to check for pending changes without writing. BULK-3B keeps its separate Asian Art categories. If BULK-3A would exceed the collector’s 8,192-character URL limit, tracking stops before saving. Add a new general search and update the collector to support BULK-3C before expanding further.
 

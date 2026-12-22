@@ -31,6 +31,26 @@ class RandomLotMembershipTests(TestCase):
     def gallery(self, day):
         return self.client.get(reverse("auction_calendar_random_lots"), {"day": day}).json()
 
+    @patch("catalogapp.tracked_artists.tracked_artist_keys", return_value=frozenset())
+    def test_tracking_opie_moves_existing_and_future_matches_across_days_only(self, published):
+        lot = watch_lot(source="Drouot", source_lot_id="36512176", artist="JULIAN OPIE",
+                        artist_watchlist_name="", auction_house="Setdart.com", lot_number="7", random_lot=True)
+        namesake = watch_lot(source_lot_id="namesake", artist="Catherine Opie", artist_watchlist_name="Julian Opie")
+        action = self.post(reverse("discovery_track_artist"), {"lot_id": lot.pk, "artist": "Julian Opie"})
+        self.assertEqual(action.status_code, 200)
+        later = watch_lot(source_lot_id="later", artist="Opie, Julian", artist_watchlist_name="",
+                          event_at=datetime(2026, 7, 26, 18, tzinfo=timezone.utc))
+        rows = [self.row(lot), self.row(namesake), self.row(later) | {"calendar_day": "2026-07-26"}]
+        receipts = self.post(self.membership, {"lots": rows, "verify_only": True}).json()["lots"]
+        self.assertEqual({r["id"] for r in receipts if r["regular_catalog"]}, {lot.pk, later.pk})
+        self.assertEqual({r["id"] for r in receipts if r["random_lot"]}, {namesake.pk})
+        self.assertEqual([r["id"] for r in self.gallery(self.day)["lots"]], [namesake.pk])
+        self.assertEqual(self.gallery("2026-07-26")["total"], 0)
+        month = self.client.get(reverse("auction_calendar"), {"month": "2026-07", "view": "oliver-calendar"})
+        days = {d["iso"]: d for week in month.context["weeks"] for d in week}
+        self.assertEqual(days[self.day]["oliver_lot_count"], 0)  # Setdart
+        self.assertEqual(days["2026-07-26"]["oliver_lot_count"], 1)  # Bonhams
+
     def test_wright_create_only_and_membership_agree_without_changing_existing_work(self):
         row = dict(source="Invaluable", source_lot_id="208014230", auction_house="Wright", lot_number="118",
                    artist="Louise Nevelson", calendar_day="2026-12-16", event_at="2026-12-16T17:00:00Z")
