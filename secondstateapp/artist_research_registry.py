@@ -17,6 +17,7 @@ from catalogapp.artprice_artist_links import (
 )
 from catalogapp.bookmark_watchlist import parse_netscape_bookmarks, repeatedly_decode
 from catalogapp.artprice_link_backfill import _validate_records
+from catalogapp.tracked_artists import trackable_artist_name
 
 from .liveart_artist import liveart_artist_search_name
 
@@ -69,6 +70,7 @@ _RESEARCH_CREDIT_ALIASES = {
 # the Tiberius reprint names Hiroshige (1797–1858).
 # These fallbacks only select existing Artprice bookmarks.
 _ARTPRICE_CREDIT_BOOKMARKS = {
+    "After Pierre-Auguste Renoir by Fine Art Inc., Canada": "Pierre-Auguste Renoir",  # Akiba 460
     "Léonard FOUJITA": "Léonard Tsuguharu Foujita",  # Giraudeau 31
     "Léonard FOUJITA, d'après": "Léonard Tsuguharu Foujita",  # Giraudeau 32
     "Leonard Foujita": "Léonard Tsuguharu Foujita",  # Flanders 329
@@ -292,6 +294,19 @@ class ArtistResearchRegistry:
 
     def research_urls(self, name: str, *, bookmarks_only: bool = False) -> tuple[str, str]:
         return _lookup(str(name or "").strip(), self._bookmarks, None if bookmarks_only else self._generated)
+
+    def qualified_artprice_url(self, credit: str) -> str:
+        """Match one full name under a qualification, without shortening it to a surname."""
+        name = trackable_artist_name(credit)
+        key = artist_identity_key(name)
+        if len(key.split()) < 2 or key == artist_identity_key(credit):
+            return ""
+        index = _registry(self._bookmarks, None)
+        matches = {}
+        for _, provider, url in index.get(key, ()):
+            if provider == "artprice":
+                matches.setdefault(_valid_artprice_artist_url(url)[0], url)
+        return next(iter(matches.values())) if len(matches) == 1 else ""
 
     def liveart_url(self, name: str) -> str:
         return _liveart_lookup(str(name or "").strip(), self._bookmarks)

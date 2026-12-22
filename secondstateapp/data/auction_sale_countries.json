@@ -71,6 +71,26 @@
   ],
   "sales": [
     {
+      "auction_house": "Goldin",
+      "source": "Goldin",
+      "date": "2026-12-29",
+      "country_code": "US",
+      "sale_urls": ["https://goldin.co/buy?Auctions=202603-0420-4318-1974c66e-efe2-4ff2-9c16-e0df44a37496"],
+      "evidence_url": "https://goldin.co/sn/SF0000317606",
+      "evidence": "Weekly Auction Dec 15–28, lot 2023, identifies US fulfillment. Goldin's calendar lists extended bidding on December 28 US time (December 29 UTC). Section 3 of https://goldin.co/useragreement describes the online auction and New Jersey collection arrangements.",
+      "verified_at": "2026-12-22"
+    },
+    {
+      "auction_house": "Goldin",
+      "source": "Goldin",
+      "date": "2027-01-04",
+      "country_code": "US",
+      "sale_urls": ["https://goldin.co/buy?Auctions=202610-1514-1028-9edc45e5-d63c-4cb7-9cbd-269623158a8d"],
+      "evidence_url": "https://goldin.co/item/2026-yukina-suzuki-signed-custom-art-card-cgc-authenticp4hm1",
+      "evidence": "TCG Weekly Auction Dec 16–Jan 3, lot 1215, identifies US fulfillment. Goldin's calendar lists extended bidding on January 3 US time (January 4 UTC). Section 3 of https://goldin.co/useragreement describes the online auction and New Jersey collection arrangements.",
+      "verified_at": "2026-12-22"
+    },
+    {
       "auction_house": "Michael Stephen Auctions",
       "source": "Invaluable",
       "date": "2027-01-12",

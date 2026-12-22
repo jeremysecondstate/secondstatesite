@@ -6,6 +6,31 @@ individual source records. A missing or revised credit cannot match by ID alone.
 
 # Source lot IDs can be opened at https://drouot.com/en/l/<id>.
 SHORT_CREDITS = (
+    # Rhoswens 505, Job en prière (Mourlot 253), 543, Couple noir au musicien
+    # (Mourlot 296), and 550, a collage including Création and Paradise II.
+    # https://cdn.drouot.com/d/lot/ftall/3136/189179/2982b385980ecf2986a59b648d298c59
+    # https://www.maisonbibelot.com/it/asta-0310/marc-chagall-la-preghiera-di-giobbe-1960-171923
+    # https://www.bidsquare.com/online-auctions/rhoswens/chagall---framed-print-10219699
+    # https://fundacionbarrie.org/exposicion-marc-chagall
+    # https://www.bidsquare.com/online-auctions/rhoswens/chagall---framed-collage-of-eight-prints-10219706
+    # https://www.ncag-art-gallery.com/for-sale-art/marc-chagall-creation-1960/
+    ("Drouot", "After Chagall", "Marc Chagall", ("36316580", "36316618", "36316625")),
+    # Rhoswens 508. The group of nudes and date 26.6.60 match Personnages nus.
+    # https://www.bidsquare.com/online-auctions/rhoswens/picasso---print-10219664
+    # https://www.christies.com/lot/pablo-picasso-1881-1973-personnages-nus-193551/
+    # Rhoswens 527. The left reproduction shows Picasso's Picador et femmes,
+    # dated 10.6.60 and numbered III. These are reproductions, not the drawings.
+    # https://www.bidsquare.com/online-auctions/rhoswens/picasso---framed-collage-of-two-prints-10219683
+    # https://cep.museepicassoparis.fr/explorer/dessin-au-lavis-picador-et-femmes-10-juin-1960-apph10929
+    # L'Huillier 61, Nymphes. The photograph shows Picasso's Danses (Bloch 750),
+    # dated 13.2.54. The dimensions differ from the Koller impression.
+    # https://www.interencheres.com/art-decoration/vente-classique-en-live-697258/lot-90554744.html
+    # https://kollerauktionen.auctioneersvault.com/catalogues/a181h/files/assets/common/downloads/Koller%20Grafik%20%26%20Multiples%20Auktion%20Samstag%2C%201.%20Juli%202017%2C%2016.00%20Uhr.pdf#page=32
+    ("Drouot", "After Picasso", "Pablo Picasso", ("36316583", "36316602", "36562988")),
+    # Rhoswens 544, reproduction of page 46 from Tzara's Parler seul.
+    # https://www.bidsquare.com/online-auctions/rhoswens/miro---framed-collage-of-prints-10219700
+    # https://www.moma.org/collection/works/28943
+    ("Drouot", "After Miro", "Joan Miró", ("36316619",)),
     # Magna Art Auctions 189887, lots 1100, 1166 and 1186. Philadelphia 1898 – New York 1976.
     # https://drouot.com/en/l/36520527-calder-philadelphia-1898-new-york-1976-the-waves-lithograph
     # https://www.phillips.com/detail/alexander-calder/174329
@@ -77,6 +102,11 @@ SHORT_CREDITS = (
 # These credits qualify through a named contributor. Keep the full credit on
 # the card so group members and qualifications are never replaced by one name.
 _QUALIFIED_CREDITS = (
+    # Kamelot 2149 includes Chagall's Paris Opera ceiling composition
+    # (green arc and central dancers in the lower left print), plus two other works.
+    # https://bidspirit.com/ui/lotPage/kamelotauctions/source/catalog/auction/85503/lot/63809/view
+    # https://maxsold.com/listing/2471599/marc-chagall-opera-paris-lithograph?offset=0
+    ("Invaluable", "Chagall and Stuart Egnal", "Marc Chagall", ("208215272",)),
     # Red Finch 45. Les Tendances Nouvelles, issues 26, 27, 30, 32, 34–36 and 46.
     # https://www.moma.org/collection/works/78183
     ("Drouot", "Kandinsky and others", "Wassily Kandinsky", ("36570598",)),

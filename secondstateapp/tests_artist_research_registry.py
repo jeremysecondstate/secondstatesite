@@ -7,7 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from .artist_research_registry import artist_research_urls
+from .artist_research_registry import ArtistResearchRegistry, artist_research_urls
 from .tests_calendar import watch_lot
 
 
@@ -29,6 +29,7 @@ class ArtistResearchRegistryTests(SimpleTestCase):
                 f"<DL><DT><H3>ARTPRICE</H3><DL>{entries}</DL></DL>", encoding="utf-8",
             )
             self.assertEqual(artist_research_urls("Alexandre CALDER")[0], "")
+            self.assertEqual(ArtistResearchRegistry().qualified_artprice_url("After Alexander Calder"), "")
 
     def test_corita_kent_credits_use_mary_corita_kents_print_history(self):
         url = "https://www.artprice.com/artist/79659/mary-corita-kent/lots/pasts?idcategory=2&p=1&sort=datesale_desc"
@@ -159,6 +160,33 @@ class ArtistResearchRegistryTests(SimpleTestCase):
 
 
 class CalendarBookmarkFallbackTests(TestCase):
+    def test_qualified_discoveries_keep_their_credits_and_only_link_a_unique_full_name(self):
+        self.client.force_login(get_user_model().objects.create_user("discovery-links", is_staff=True))
+        credits = {
+            "D’après Raoul Dufy": "8248",
+            "After Jacques Callot": "36165",
+            "After Dufy": "",
+            "After Raoul Dufy and Jean Cocteau": "",
+            "In the style of Raoul Dufy": "",
+            "": "",
+        }
+        for i, credit in enumerate(credits):
+            watch_lot(source_lot_id=f"qualified-{i}", artist=credit, artist_watchlist_name="",
+                      title="Raoul Dufy", artprice_url="https://www.artprice.com/saved-example")
+        params = {"day": "2026-07-25"}
+        self.assertEqual(self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"], [])
+        cards = self.client.get(reverse("auction_calendar_random_lots"), params).json()["lots"]
+        self.assertEqual(len(cards), len(credits))
+        for card in cards:
+            credit = card["artist_source"]
+            artist_id = credits[credit if credit != "Unknown artist" else ""]
+            visual = f"https://www.artprice.com/visual-search/search?filter_idartists={artist_id}&filter_idcategories=2"
+            self.assertEqual(card["artist_artprice_visual_url"], visual if artist_id else "")
+            self.assertEqual(card["artprice_url"], "https://www.artprice.com/saved-example")
+            if artist_id:
+                self.assertEqual(card["attribution_label"], "After")
+                self.assertIn(f"/artist/{artist_id}/", card["artist_artprice_url"])
+
     def test_full_credit_variants_keep_source_names_and_use_the_roster_artists_print_links(self):
         self.client.force_login(get_user_model().objects.create_user("credit-calendar", is_staff=True))
         expected = {}

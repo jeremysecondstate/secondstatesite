@@ -20,7 +20,7 @@
     {"name": "Freeman's", "url": "https://www.freemansauction.com", "aliases": []},
     {"name": "Artcurial", "url": "https://www.artcurial.com", "aliases": []},
     {"name": "Dorotheum", "url": "https://www.dorotheum.com", "aliases": ["Dorotheum · online print auctions"], "source": "https://www.dorotheum.com/en/a/128185/"},
-    {"name": "Bukowskis", "url": "https://www.bukowskis.com", "aliases": []},
+    {"name": "Bukowskis", "url": "https://www.bukowskis.com", "aliases": ["Bukowskis · themed online auctions"], "source": "https://www.bukowskis.com/en/auctions/online"},
     {"name": "Bradford's Auction Galleries", "url": "https://www.bradfordsauction.com/auctions/upcoming-auctions/", "aliases": ["Bradford's"]},
     {"name": "Los Angeles Modern Auctions (LAMA)", "url": "https://www.lamodern.com", "aliases": ["Los Angeles Modern Auctions"]},
     {"name": "Clars Auctions", "url": "https://www.clars.com", "aliases": []},

@@ -263,12 +263,24 @@ class SaleGeographyTests(SimpleTestCase):
                 self.assert_country("", **{**fields, **changed})
 
     def test_online_print_auctions_and_knoxville_venue(self):
-        for house in ("Fuji Arts", "EBTH"):
+        for house in ("Fuji Arts", "EBTH", "Pristine Auction"):
             self.assert_country("US", auction_house=house)
             self.assert_country("FR", auction_house=house, location="Paris, France")
             self.assert_country("", auction_house=house + " affiliate")
         self.assert_country("US", location="Knoxville, TN")
         self.assert_country("", location="Knoxville")
+
+    def test_goldin_weekly_auctions_use_the_utc_day_and_exact_catalog(self):
+        for date, catalog in (
+            ("2026-12-29", "202603-0420-4318-1974c66e-efe2-4ff2-9c16-e0df44a37496"),
+            ("2027-01-04", "202610-1514-1028-9edc45e5-d63c-4cb7-9cbd-269623158a8d"),
+        ):
+            url = f"https://goldin.co/buy?Auctions={catalog}"
+            event = datetime.fromisoformat(date + "T03:00:00+00:00")
+            fields = dict(auction_house="Goldin", source="Goldin", sale_url=url, event_at=event)
+            self.assert_country("US", **fields)
+            self.assert_country("", **(fields | {"sale_url": url + "0"}))
+            self.assert_country("", **(fields | {"event_at": event.replace(day=event.day - 1)}))
 
     def test_january_us_auctions_require_the_recorded_utc_day_and_catalog(self):
         for house, source, day, url in (

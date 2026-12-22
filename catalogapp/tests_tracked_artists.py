@@ -47,6 +47,15 @@ class CalendarArtistTests(TestCase):
                 credit = f"Hiroshige ({year})"
                 self.assertEqual(tracked_artist_match(credit, names), credit)
 
+    def test_spaced_lifespans_do_not_split_joint_credits(self):
+        roster = tracked_artist_names(CALENDAR_ROSTER)
+        # Fuji Arts 1231784, Set of Five Miniature Hokusai 36 Fuji and Hiroshige Reprints.
+        prefix = "Hokusai (1760 - 1849) and "
+        self.assertEqual(tracked_artist_match(prefix + "Hiroshige (1797 - 1858)", roster), "Hiroshige (1797)")
+        for other in ("Hiroshige II (1826 - 1869)", "Hiroshige (1826 - 1869)", "Hiroshige III (1843 - 1894)"):
+            self.assertFalse(is_calendar_artist(prefix + other, "Hiroshige (1797)", frozenset(roster)))
+        self.assertEqual(tracked_artist_match("Hokusai - Joan Miró", roster), "Joan Miró")
+
     def test_markdown_edit_changes_the_roster_and_aliases_without_reading_html(self):
         table = (
             "| # | BULK-1A | BULK-1B | BULK-2A | BULK-2B | BULK-3A |\n"

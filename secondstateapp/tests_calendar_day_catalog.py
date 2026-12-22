@@ -80,6 +80,22 @@ class CalendarDayCatalogLinkTests(TestCase):
             url = f"https://www.artprice.com/visual-search/search?filter_idartists={artist_id}&filter_idcategories=2"
             self.assertEqual(card["artist_artprice_visual_url"], url if artist_id else "")
 
+    def test_reproduction_and_joint_credits_keep_the_complete_credit(self):
+        renoir = "After Pierre-Auguste Renoir by Fine Art Inc., Canada"
+        pair = "Hokusai (1760 - 1849) and Hiroshige (1797 - 1858)"
+        for identity, credit in (("208269086", renoir), ("1231784", pair), ("other", "After Sophie Renoir")):
+            watch_lot(source="Fuji Arts" if identity == "1231784" else "Invaluable",
+                      source_lot_id=identity, artist=credit, artist_watchlist_name="", random_lot=True)
+        day = "2026-07-25"
+        cards = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        by_credit = {card["artist_source"]: card for card in cards}
+        self.assertCountEqual(by_credit, [renoir, pair])
+        self.assertEqual(by_credit[renoir]["attribution_label"], "After")
+        self.assertEqual(by_credit[renoir]["artist_artprice_visual_url"],
+                         "https://www.artprice.com/visual-search/search?filter_idartists=24156&filter_idcategories=2")
+        self.assertFalse(by_credit[pair]["artist_artprice_visual_url"])
+        self.assertEqual([card["artist_source"] for card in self.random_cards(day)], ["After Sophie Renoir"])
+
     def test_magna_calder_short_credit_is_specific_to_each_verified_listing(self):
         day = "2026-12-30"
         sale = dict(source="Drouot", auction_house="Magna Art Auctions",
@@ -108,6 +124,32 @@ class CalendarDayCatalogLinkTests(TestCase):
         waves.refresh_from_db()
         self.assertEqual((waves.artist, waves.artist_watchlist_name, waves.artprice_url),
                          ("CALDER", "", "https://www.artprice.com/saved-example"))
+
+    def test_reproductions_and_portfolio_contributors_require_verified_source_ids(self):
+        expected = {}
+        for source, identity, credit, artist_id in (
+            ("Drouot", "36316580", "After Chagall", "5240"),
+            ("Drouot", "36316583", "After Picasso", "22796"),
+            ("Drouot", "36316619", "After Miro", "19928"),
+            ("Drouot", "36562988", "After Picasso", "22796"),
+            ("Invaluable", "208215272", "Chagall and Stuart Egnal", ""),
+        ):
+            lot = watch_lot(source=source, source_lot_id=identity, artist=credit, artist_watchlist_name="")
+            expected[lot.pk] = credit, artist_id
+        other = watch_lot(source="Drouot", source_lot_id="unverified", artist="After Picasso",
+                          artist_watchlist_name="Pablo Picasso")
+        day = "2026-07-25"
+        cards = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertCountEqual([card["id"] for card in cards], expected)
+        self.assertEqual([card["id"] for card in self.random_cards(day)], [other.pk])
+        for card in cards:
+            credit, artist_id = expected[card["id"]]
+            if artist_id:
+                self.assertEqual(card["attribution_label"], "After")
+                self.assertIn(f"filter_idartists={artist_id}&", card["artist_artprice_visual_url"])
+            else:
+                self.assertEqual(card["artist_source"], credit)
+                self.assertFalse(card["artist_artprice_visual_url"])
 
     def test_short_after_credit_preserves_qualification(self):
         lot = watch_lot(source="Drouot", source_lot_id="36570605", artist="After Degas", artist_watchlist_name="")

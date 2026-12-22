@@ -3,6 +3,13 @@
   "policy": "Native non-USD currency classifies Outside the U.S. Country metadata uses explicit sale location or evidence-backed exact house aliases for blank/online locations. Multinational houses require exact verified sale evidence, never a headquarters fallback.",
   "houses": [
     {
+      "name": "Pristine Auction",
+      "country_code": "US",
+      "evidence_url": "https://www.pristineauction.com/auction-policy",
+      "evidence": "Pristine Auction operates its Daily, Classic and Fine Art auctions online on Arizona time. The operator identifies both auction facilities in Phoenix, Arizona (https://www.pristineauction.com/about).",
+      "verified_at": "2026-12-22"
+    },
+    {
       "name": "Fuji Arts",
       "country_code": "US",
       "evidence_url": "https://www.fujiarts.com/office-tour",

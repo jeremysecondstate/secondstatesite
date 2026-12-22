@@ -93,6 +93,9 @@ _ALIASES = {
 # Match complete credits against the current roster without changing the
 # displayed credit or accepting the same surname or typo in other contexts.
 _VERIFIED_CONTRIBUTORS = {
+    # Akiba 460, Flowers in a Vase. Retain the reproduction credit and publisher.
+    # https://www.invaluable.com/auction-lot/after-pierre-auguste-renoir-french-18411919-flowers-in-a-vase-embellished-giclee-460-c-3533d9947c
+    "After Pierre-Auguste Renoir by Fine Art Inc., Canada": ("Auguste Renoir",),
     # ABC 218–228, after Banksy (1974), including Girl with Balloon and Love Is in the Air.
     # https://www.sdvabc.com/catalogue/184645?lang=fr&max=50&offset=200&search=
     # https://www.christies.com/artists/banksy
@@ -183,7 +186,11 @@ _QUALIFIER = re.compile(
 _END_QUALIFIER = re.compile(
     r"(?:[, ]+|\s*\()(?:after|copy after|based on|attributed(?: to)?|despu[eé]s|d['’]après|attribuée? à)[.)]*$", re.I
 )
-_CONTRIBUTORS = re.compile(r"\s*;\s*|\s+(?:and|et|und|&|\+|×|x|/|-|with|after\.?|d['’]après)\s+", re.I)
+# Keep a spaced lifespan such as (1797 - 1858) intact for _LIFESPAN
+# when it belongs to one of several credited artists.
+_CONTRIBUTORS = re.compile(
+    r"\s*;\s*|\s+(?:and|et|und|&|\+|×|x|/|-(?!\s+\d{4}\s*\))|with|after\.?|d['’]après)\s+", re.I
+)
 _CREDIT_ROLE = re.compile(
     r"\s*\((?:lithographs?|etchings?|screenprints?|illus\.|as catalogued|signature attributed|"
     r"ink drawing|bois gravés|reproductions?|reprint|catalogue|collotype after his drawing|"

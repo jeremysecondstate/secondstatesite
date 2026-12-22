@@ -27,6 +27,7 @@ class OliverHouseMembershipTests(SimpleTestCase):
             "Los Angeles Modern Auctions": "Los Angeles Modern Auctions (LAMA)",
             "Freeman’s": "Freeman's",
             "Dorotheum · online print auctions": "Dorotheum",
+            "Bukowskis · themed online auctions": "Bukowskis",
         }
         for name, canonical in aliases.items():
             with self.subTest(name=name):
@@ -49,6 +50,7 @@ class OliverHouseMembershipTests(SimpleTestCase):
             "Freeman's | Hindman", "Heritage Auctions Europe", "Phillips Auctioneers Example",
             "Wright & Company", "Clarke Auction Gallery", "Rago Auctions Example",
             "Bradford's Collectibles", "Not Bonhams", "Sotheby's Example", "Dorotheum affiliate",
+            "Bukowskis affiliate",
         ):
             with self.subTest(name=name):
                 self.assertFalse(is_oliver_house(name))
