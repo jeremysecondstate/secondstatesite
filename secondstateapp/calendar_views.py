@@ -146,6 +146,11 @@ BIDVISE_LOT_PHOTO = re.compile(
     r"https://bidvise-production\.ams3\.cdn\.digitaloceanspaces\.com/"
     r"uploads/item_image/image/[0-9]+/fitted_[A-Za-z0-9_-]+\.(?:jpg|png)"
 )
+# Tiroche uses a shared Bidspirit CDN. Match its gallery and catalog covers only.
+TIROCHE_LOT_PHOTO = re.compile(
+    r"https://bidspirit-images\.global\.ssl\.fastly\.net/tiroche/cloned-images/"
+    r"[0-9]+/([0-9]{3})/a_ignore_q_80_w_(?:1000_c_limit|400_h_400_c_fit)_\1\.(?:jpg|png)"
+)
 # The grid can paint without waiting for hundreds of detailed sidebar records.
 CALENDAR_INLINE_SIDEBAR_LIMIT = 100
 
@@ -3310,7 +3315,7 @@ def _calendar_image_url(value) -> str:
         return ""
     if host == "image.invaluable.com" and parsed.path.strip("/").casefold() == "housephotos":
         return ""
-    if CLARS_COVER.fullmatch(candidate) or BIDVISE_LOT_PHOTO.fullmatch(candidate):
+    if any(pattern.fullmatch(candidate) for pattern in (CLARS_COVER, BIDVISE_LOT_PHOTO, TIROCHE_LOT_PHOTO)):
         return candidate
     if host == "am-s3-bucket-assets.s3.eu-west-2.amazonaws.com":
         path = unquote(parsed.path)
@@ -3615,6 +3620,7 @@ def sync_auction_calendar(request):
                             or CLARS_COVER.fullmatch(existing_lot.image_url)
                         ))
                         or (source == "Ald Fryslân" and BIDVISE_LOT_PHOTO.fullmatch(existing_lot.image_url))
+                        or (source == "Tiroche Auction House" and TIROCHE_LOT_PHOTO.fullmatch(existing_lot.image_url))
                     )
                     and existing_lot.lot_url and existing_lot.lot_url == defaults["lot_url"]
                     and existing_lot.lot_number == defaults["lot_number"]

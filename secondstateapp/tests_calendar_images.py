@@ -106,6 +106,22 @@ class SavedCalendarImageValidationTests(SimpleTestCase):
             with self.subTest(bad=bad):
                 self.assertEqual(_calendar_image_url(bad), "")
 
+    def test_tiroche_photos_require_the_house_gallery_or_cover_on_bidspirit(self):
+        base = "https://bidspirit-images.global.ssl.fastly.net/tiroche/cloned-images/"
+        photo = base + "113693/006/a_ignore_q_80_w_1000_c_limit_006.jpg"
+        for valid in (
+            photo, base + "113693/006/a_ignore_q_80_w_400_h_400_c_fit_006.jpg",
+            base + "113889/001/a_ignore_q_80_w_1000_c_limit_001.png",
+        ):
+            self.assertEqual(_calendar_image_url(valid), valid)
+        for bad in (
+            photo.replace("tiroche", "another"), photo.replace("https:", "http:"),
+            photo.replace(".net/", ".net.example/"), photo.replace("113693", ".."),
+            photo.replace("/006/", "/002/"), photo.replace(".jpg", ".svg"), photo + "?other=1",
+        ):
+            with self.subTest(bad=bad):
+                self.assertEqual(_calendar_image_url(bad), "")
+
     def test_forum_images_require_the_exact_public_bucket_and_lot_path(self):
         base = "https://am-s3-bucket-assets.s3.eu-west-2.amazonaws.com"
         valid = base + "/forum/prod/lot_images/large/123/456.webp"

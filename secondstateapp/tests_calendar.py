@@ -2851,6 +2851,26 @@ class CalendarSyncApiTests(TestCase):
         self.assertEqual(AuctionWatchLot.objects.get().image_url, "")
 
     @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
+    def test_partial_tiroche_sync_preserves_the_same_lot_photo_and_accepts_a_new_cover(self):
+        sale = "369-israeli-international-art-en"
+        catalog = f"https://www.tiroche.co.il/auction/{sale}"
+        listing = dict(source="Tiroche Auction House", auction_house="Tiroche Auction House",
+                       source_lot_id=f"{sale}/lot-323-marc-chagall", lot_number="323",
+                       lot_url=catalog + "/lot-323-marc-chagall", sale_url=catalog + "/part/2")
+        base = "https://bidspirit-images.global.ssl.fastly.net/tiroche/cloned-images/113693/"
+        first = base + "006/a_ignore_q_80_w_1000_c_limit_006.jpg"
+        newer = base + "002/a_ignore_q_80_w_1000_c_limit_002.jpg"
+        for incoming, expected in (
+            (first, first), ("", first), (base + "logo.jpg", first), (newer, newer), ("", newer),
+        ):
+            with self.subTest(incoming=incoming):
+                self.assertEqual(self._sync(self._payload(**listing, image_url=incoming)).status_code, 200)
+                self.assertEqual(AuctionWatchLot.objects.get().image_url, expected)
+        listing["sale_url"] = catalog + "/part/1"
+        self.assertEqual(self._sync(self._payload(**listing, image_url="")).status_code, 200)
+        self.assertEqual(AuctionWatchLot.objects.get().image_url, "")
+
+    @patch.dict(os.environ, {"CATALOG_API_KEY": "sync-test-key"}, clear=False)
     def test_partial_invaluable_sync_preserves_photo_only_for_the_same_listing(self):
         original = self._payload()
         self.assertEqual(self._sync(original).status_code, 200)
