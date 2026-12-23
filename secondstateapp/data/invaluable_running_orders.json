@@ -1,0 +1,458 @@
+[
+  {
+    "catalog": "XU0F0F2GCI",
+    "house": "Templum Fine Art Auctions",
+    "start": "2026-12-23T15:00:00Z",
+    "photo_prefix": "/housePhotos/templum/22/824222/H22869",
+    "order": "1..12 14..371 374..375 377 379..384 386..387 389..697 699..1064 1066..1345",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_XU0F0F2GCI"
+  },
+  {
+    "catalog": "QOLKNIPXJK",
+    "house": "Trillium Antique Prints & Rare Books",
+    "start": "2026-12-26T15:00:00Z",
+    "photo_prefix": "/housePhotos/trillium/29/824229/H20843",
+    "order": "6801..6920",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_QOLKNIPXJK"
+  },
+  {
+    "catalog": "OZTT5NCO4G",
+    "house": "Danielle Elizabeth Antique & Estate Auctioneers",
+    "start": "2026-12-27T00:00:00Z",
+    "photo_prefix": "/housePhotos/danielleelizabeth/55/824555/H20262",
+    "order": "1..43 43A 43B 44..64 64A 64B 65..73 73A 73B 73C 74..77 77A 78 78A 78B 78C 78D 78E 78F 79 79A 80..90 90A 90B 91..104 104A 105..106 106A 107..108 108A 109..113 113A 114..155 155A 155B 156..157 157A 158..165 165A 166..188 188A 188B 189..203 203A 204..215 215A 216..224 224A 225..235 235A 235B 236..255 255A 256..276 276A 277 277A 278..310 310A 311 311A 311B 312..327 327A 328..330 330A 330B 331..380 380A 381..383 383A 384 384A 385 385A 386..388 388A 388B 388C 389..407 407A 408..412 412A 413..418",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_OZTT5NCO4G"
+  },
+  {
+    "catalog": "WQPXVNGIFX",
+    "house": "Tiroche Auction House",
+    "start": "2026-12-27T17:00:00Z",
+    "photo_prefix": "/housePhotos/tiroche/21/824021/H2594",
+    "order": "1..225",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_WQPXVNGIFX"
+  },
+  {
+    "catalog": "ZA7MBXY37A",
+    "house": "Williamson Auction Gallery",
+    "start": "2026-12-29T15:30:00Z",
+    "photo_prefix": "/housePhotos/williamsonauctiongallery/16/824316/H23170",
+    "order": "75..78 80..87 89..119 121..468 470..557 559..565 567..581 583..623",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_ZA7MBXY37A"
+  },
+  {
+    "catalog": "VEDBKR4W06",
+    "house": "Akiba Galleries",
+    "start": "2026-12-29T16:00:00Z",
+    "photo_prefix": "/housePhotos/akibagalleries/50/824350/H4928",
+    "order": "1..525 527..535",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_VEDBKR4W06"
+  },
+  {
+    "catalog": "NRUB81D5K4",
+    "house": "Henry's Auktionshaus",
+    "start": "2026-12-30T13:00:00Z",
+    "photo_prefix": "/housePhotos/henrys/57/824057/H3419",
+    "order": "6300..6435",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_NRUB81D5K4",
+    "pace": 110,
+    "pace_min": 100,
+    "pace_max": 120,
+    "pace_url": "https://www.henrys.de/index.php?pc=info&spc=faq"
+  },
+  {
+    "catalog": "WJ0HWMYN4H",
+    "house": "Amelia Auctions & Appraisals",
+    "start": "2026-12-30T15:00:00Z",
+    "photo_prefix": "/housePhotos/ameliajeffers/61/824161/H21543",
+    "order": "1..24 26..41 43..73 75..113 115..132 134..178 178A 179..275 277..292 292A 293..393 396..423 423A 424..478 480 482..553 555..572 572A 573 573A 574 574A 575..581 581A 582..585 585A 586..594 594A 594B 595..642",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_WJ0HWMYN4H"
+  },
+  {
+    "catalog": "NN74X81SC2",
+    "house": "Magna Art Auctions",
+    "start": "2026-12-30T16:00:00Z",
+    "photo_prefix": "/housePhotos/Magna/42/824342/H23104",
+    "order": "844..943 945..1064 1066..1546",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_NN74X81SC2"
+  },
+  {
+    "catalog": "4KS0TC46Q4",
+    "house": "Curated Gallery Auctions",
+    "start": "2026-12-31T18:00:00Z",
+    "photo_prefix": "/housePhotos/curatedgallery/55/824255/H23064",
+    "order": "1..30 30A 31..51 51A 52..333",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_4KS0TC46Q4"
+  },
+  {
+    "catalog": "RAFPFIRA9H",
+    "house": "South Shore Auctions",
+    "start": "2027-01-01T16:00:00Z",
+    "photo_prefix": "/housePhotos/southshoreauctiongallery/76/824076/H23210",
+    "order": "1..32 32A 33..51 51A 52..61 61A 62..65 65A 66..69 69A 70 70A 70B 71..73 73A 74..81 81A 81B 82..84 84A 85..110 110A 111..135 135A 135B 136..137 137A 138..147 147A 148..155 155A 156..157 157A 158..176 176A 177..178 178A 179..210 210A 210B 210C 210D 211 211A 212 212A 213 213A 214..215 215A 216 216A 217..219 219A 220..223 223A 224 224A 225..228 228A 229..259 259A 260..264 264A 265..270 270A 271..295 295A 296 296A 296B 297..301 301A 302..304 304A 305 305A 305B 305C 305D 306 306A 307 307A 308..348",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_RAFPFIRA9H"
+  },
+  {
+    "catalog": "TSTJXGRUOM",
+    "house": "Nadeau's Auction Gallery",
+    "start": "2027-01-02T15:00:00Z",
+    "photo_prefix": "/housePhotos/Nadeau/27/824027/H0119",
+    "order": "301..308 308A 309..391 393..413 415..478 478A 479..480 482..525 531..577 580..585 587..617 621..694 697..717 717A 718..779",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_TSTJXGRUOM"
+  },
+  {
+    "catalog": "J5AOHDF9GI",
+    "house": "Austin York LLC",
+    "start": "2027-01-02T16:00:00Z",
+    "photo_prefix": "/housePhotos/AustinYork/10/823810/H22312",
+    "order": "1..313 315..368",
+    "url": "https://www.liveauctioneers.com/catalog/441092_new-year-s-extravaganza/"
+  },
+  {
+    "catalog": "HTHI882A0E",
+    "house": "AA Fine Art",
+    "start": "2027-01-03T23:00:00Z",
+    "photo_prefix": "/housePhotos/Alyes/83/824583/H21147",
+    "order": "1..13 15..52 54..56 58..930 932..961 963..979 981..1000",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_HTHI882A0E",
+    "timed": true,
+    "interval_seconds": 15
+  },
+  {
+    "catalog": "6E4611Y577",
+    "house": "Lawsons",
+    "start": "2027-01-05T08:30:00Z",
+    "photo_prefix": "/housePhotos/Lawsons/12/824412/H0669",
+    "order": "5001..5060",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_6E4611Y577",
+    "timed": true,
+    "interval_seconds": 0
+  },
+  {
+    "catalog": "F28C5E3UUJ",
+    "house": "Williamson Auction Gallery",
+    "start": "2027-01-05T16:00:00Z",
+    "photo_prefix": "/housePhotos/williamsonauctiongallery/48/824548/H23170",
+    "order": "1..699",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_F28C5E3UUJ"
+  },
+  {
+    "catalog": "WVANQF2HQF",
+    "house": "Akiba Galleries",
+    "start": "2027-01-05T16:00:00Z",
+    "photo_prefix": "/housePhotos/akibagalleries/81/824581/H4928",
+    "order": "1..62 62A 63..81 81A 81B 82..217 219..529",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_WVANQF2HQF"
+  },
+  {
+    "catalog": "JITY4AHS6Q",
+    "house": "Lawsons",
+    "start": "2027-01-06T08:00:00Z",
+    "photo_prefix": "/housePhotos/Lawsons/60/824460/H0669",
+    "order": "8001..8282 8284..8300",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_JITY4AHS6Q",
+    "timed": true,
+    "interval_seconds": 0
+  },
+  {
+    "catalog": "XUSO4QPMTU",
+    "house": "Eldred's",
+    "start": "2027-01-06T14:30:00Z",
+    "photo_prefix": "/housePhotos/eldreds/43/822643/H0011",
+    "order": "2001..2035 2035A 2036..2058 2060..2109 2109A 2109B 2109C 2110..2115 2115A 2115B 2116..2117 2119..2129 2131..2178 2178A 2179..2232 2232A 2232B 2233..2238 2240..2243 2245..2248",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_XUSO4QPMTU"
+  },
+  {
+    "catalog": "7RK6166K95",
+    "house": "Tiberius Auctions",
+    "start": "2027-01-06T15:00:00Z",
+    "photo_prefix": "/housePhotos/tiberius-auctions/75/823875/H22821",
+    "order": "6..7 9 12 14 16 20 22 24 28 35..36 39 42..44 48 50..52 55..56 58..59 63..65 67..68 70..71 79..81 83..84 87 91..92 94..96 99..100 103..104 107 111..113 127..128 132 136 138..143 145 153..154 156..157 159 161..166 171 175 177 179..180 183 185 187 191 194..201 207 211..212 215 217..218 222..223 226 228 231 235..236 240..244 248..250 254 260 263..264 268..269 271..274 281..282 284 287 290 292..293 295..296 299 302..303 305 307..314 316 319..330 333..334 337 349..352 354..355 357..358 361..362 366 368..371 378 381..382 389 394 396 403..407 415..417 423 427 436 438 441..447 449..450 452 455..460 462..472 474 478..481 487 489 491 497..500 502..503 505..515 517..526 528..529 532..536 539..547 550..551 554..564 566 569..571 574 577..578 580..583 586 588 590..596 598..607 611..613 615 617..618 620 623 626..627 629..633 635..641 643..644 646 648..650 655..657 659 668..669 672..673 676 682 685 688..692 694..702 704..710 712..719 721 724..730 732 734..735 738 741..742 744..747 749..750 754..755 757 766..768 770..773 776 778..780 784..785 788..794 796..802 811..813 815..820 822 825..826 828..831 837..838 842..846 849 852..854 856..860 862..865 870..872 875..876 881 885 902..906 908 917..918 920 923..924 933 935 945 958 963..964 966 970 972 974 981 988..989 991 994..997 1001 1003 1005..1007 1013..1014 1017 1025 1027..1039 1042..1043 1047..1051 1053..1057 1061 1064 1070 1080 1082..1083 1088..1090 1095 1099 1104..1105 1107..1111 1114 1122..1123 1127 1133..1134 1137..1141 1146..1156 1159..1163 1165 1168..1169 1171..1172 1174 1188 1191 1197..1198 1203 1212 1214 1216..1217 1219 1222 1227 1229..1230 1232 1234..1236 1240 1248 1253..1260 1270 1300 1303 1308 1317 1319..1320 1322..1325 1338..1339 1351..1365 1367..1368 1371 1380 1401 1403..1404 1416..1420 1423 1427 1429..1430 1436..1438 1442..1443 1445 1450 1453 1455..1456 1471..1472 1487..1500 1504 1506..1509 1511 1514 1518 1520 1522..1524 1527 1537 1540 1542",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_7RK6166K95",
+    "timed": true,
+    "interval_seconds": 30
+  },
+  {
+    "catalog": "T90ARGR3VO",
+    "house": "Kodner Galleries",
+    "start": "2027-01-06T23:00:00Z",
+    "photo_prefix": "/housePhotos/kodnergalleries/29/824429/H4023",
+    "order": "1..234",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_T90ARGR3VO"
+  },
+  {
+    "catalog": "TLOJ68QM9R",
+    "house": "Eldred's",
+    "start": "2027-01-07T14:30:00Z",
+    "photo_prefix": "/housePhotos/eldreds/33/824233/H0011",
+    "order": "2301..2306 2306A 2306B 2307..2403 2403A 2403B 2404..2501 2503 2505 2507..2516 2516A 2516B 2517..2607",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_TLOJ68QM9R"
+  },
+  {
+    "catalog": "F10DUMD9T1",
+    "house": "Eldred's",
+    "start": "2027-01-08T14:30:00Z",
+    "photo_prefix": "/housePhotos/eldreds/34/824234/H0011",
+    "order": "2701..2712 2712A 2712B 2713..2715 2715A 2716 2716A 2717 2717A 2718..2928 2928A 2929..3011",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_F10DUMD9T1"
+  },
+  {
+    "catalog": "0FR4J3KQ7P",
+    "house": "Lux Auction",
+    "start": "2027-01-09T13:00:00Z",
+    "photo_prefix": "/housePhotos/Lux/00/824300/H20041",
+    "order": "1..283",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_0FR4J3KQ7P"
+  },
+  {
+    "catalog": "0DKTM1M203",
+    "house": "Roland Auctions NY",
+    "start": "2027-01-09T15:00:00Z",
+    "photo_prefix": "/housePhotos/rolandny/40/824440/H4294",
+    "order": "1..19 21..34 50 250..252 341..344 346..350 358 363..365 367..391 394..399 403..406 670..679 690..724 726",
+    "url": "https://www.liveauctioneers.com/catalog/442406_january-9-estate-auction/"
+  },
+  {
+    "catalog": "270UA668N3",
+    "house": "Kavanagh Auctions",
+    "start": "2027-01-09T16:00:00Z",
+    "photo_prefix": "/housePhotos/KavanaghAuctions/53/824153/H15891",
+    "order": "1..79 79A 80..192 194..301 303..422",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_270UA668N3"
+  },
+  {
+    "catalog": "2XZXX3DMWN",
+    "house": "Vero Beach Auction",
+    "start": "2027-01-09T16:00:00Z",
+    "photo_prefix": "/housePhotos/verobeach/82/824382/H23155",
+    "order": "1..45 50..138 138A 139..140 140A 141..171 171A 172..218 220..260 260A 261..338 338A 339..390",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_2XZXX3DMWN"
+  },
+  {
+    "catalog": "OPJ5PXFUXA",
+    "house": "Public Sale Auction House",
+    "start": "2027-01-09T17:00:00Z",
+    "photo_prefix": "/housePhotos/publicsale/52/824652/H22845",
+    "order": "1..654",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_OPJ5PXFUXA"
+  },
+  {
+    "catalog": "G47T9VB45F",
+    "house": "Gold Coast Auctions",
+    "start": "2027-01-10T15:00:00Z",
+    "photo_prefix": "/housePhotos/goldcoastauction/91/824491/H23159",
+    "order": "1..82 85..224 235..254 256..262 287..292 294..303",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_G47T9VB45F"
+  },
+  {
+    "catalog": "X1LAQQ0MXE",
+    "house": "Amero Auctions",
+    "start": "2027-01-10T16:00:00Z",
+    "photo_prefix": "/housePhotos/AmeroAuctions/89/824489/H21280",
+    "order": "1..8 8A 9..15 15A 16..17 19..31 31A 32..37 37A 38..40 40A 41..48 48A 49..54 54A 55..62 62A 63..64 64A 64B 65..69 69A 70..71 71A 71B 72..78 78A 79..82 82A 83..86 86A 86B 87 87A 88..89 89A 90..95 95A 96..98 98A 99..111 111A 112 112A 113 113A 114..117 117A 118 118A 119 119A 120..124 124A 125..128 128A 128B 129 129A 130..131 131A 132..134 134A 135..138 138A 138B 138C 139..140 140A 141..145 145A 146 146A 147..152 152A 153..154 154A 155..159 159A 160..162 162A 163..168 168A 169..176 176A 177..179 179A 180..184 184A 185..211 211A 212..217 217A 218..227 227A 228..229 229A 230..233 233A 234..239 239A 240..249 249A 250..251 251A 252..259 259A 260..268 268A 269 269A 270..279 279A 279B 280..282 282A 283 283A 284 284A 285 285A 286..292 292A 293..298 298A 298B 299..312 312A 313..321 321A 322 322A 323..327 329..334 334A 334B 335 335A 336 336A 336B 337 337A 338..351 351A 352..353 353A 353B 354..362 362A 363..368 368A 368B 369 369A 370..373 373A 374..375 375A 375B 376 376A 378 378A 378B 378C 380..385 385A 386 388 390..392 394..397 397A 398..408 411..418 420..421 423..431 433..435 440 448..463 465..466",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_X1LAQQ0MXE",
+    "pace": 75,
+    "pace_min": 60,
+    "pace_max": 90,
+    "pace_url": "https://www.auctionzip.com/auction-catalog/lot_X1LAQQ0MXE"
+  },
+  {
+    "catalog": "0QK12PIF5X",
+    "house": "Rivich Auction",
+    "start": "2027-01-10T17:00:00Z",
+    "photo_prefix": "/housePhotos/rivich/86/824586/H21753",
+    "order": "101..118 118A 118B 119..430",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_0QK12PIF5X"
+  },
+  {
+    "catalog": "Z31KF5NAH6",
+    "house": "Sworders",
+    "start": "2027-01-12T10:00:00Z",
+    "photo_prefix": "/housePhotos/Sworder/69/824369/H0961",
+    "order": "1..130 130A 131..287",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_Z31KF5NAH6"
+  },
+  {
+    "catalog": "9DYQ1O3R0K",
+    "house": "Kamelot Auctions",
+    "start": "2027-01-12T16:00:00Z",
+    "photo_prefix": "/housePhotos/kamelot/10/824510/H1089",
+    "order": "1000..1316",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_9DYQ1O3R0K"
+  },
+  {
+    "catalog": "JXAESS2ZIW",
+    "house": "Willow Auction House",
+    "start": "2027-01-12T16:00:00Z",
+    "photo_prefix": "/housePhotos/willowauctionhouse/90/824390/H22834",
+    "order": "1..352",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_JXAESS2ZIW"
+  },
+  {
+    "catalog": "32WNA1BEBH",
+    "house": "John Moran Auctioneers",
+    "start": "2027-01-12T18:00:00Z",
+    "photo_prefix": "/housePhotos/johnmoran/96/822196/H0045",
+    "order": "1..481",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_32WNA1BEBH"
+  },
+  {
+    "catalog": "PI55DUFU8C",
+    "house": "Forum Auctions - UK",
+    "start": "2027-01-13T12:00:00Z",
+    "photo_prefix": "/housePhotos/Forum-Auctions/71/824471/H20198",
+    "order": "1..375",
+    "url": "https://www.forumauctions.co.uk/bidding/1506-online-modern-contemporary-editions-1151",
+    "timed": true,
+    "interval_seconds": 25
+  },
+  {
+    "catalog": "62LUE8MSE9",
+    "house": "Kamelot Auctions",
+    "start": "2027-01-13T16:00:00Z",
+    "photo_prefix": "/housePhotos/kamelot/49/824449/H1089",
+    "order": "2000..2346",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_62LUE8MSE9"
+  },
+  {
+    "catalog": "OQF8UP8P3C",
+    "house": "Willow Auction House",
+    "start": "2027-01-13T16:00:00Z",
+    "photo_prefix": "/housePhotos/willowauctionhouse/44/824444/H22834",
+    "order": "500..537 537A 538..834",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_OQF8UP8P3C"
+  },
+  {
+    "catalog": "T58G0IXHQ5",
+    "house": "Curated Auctions",
+    "start": "2027-01-14T14:00:00Z",
+    "photo_prefix": "/housePhotos/curated/69/824469/H22889",
+    "order": "1..268",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_T58G0IXHQ5"
+  },
+  {
+    "catalog": "FCAAFYB373",
+    "house": "Auctions at Showplace",
+    "start": "2027-01-14T16:00:00Z",
+    "photo_prefix": "/housePhotos/ShowplaceAntiques/97/822197/H20259",
+    "order": "1..460",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_FCAAFYB373"
+  },
+  {
+    "catalog": "Y23TICSKJJ",
+    "house": "Crescent City Auction Gallery",
+    "start": "2027-01-14T16:00:00Z",
+    "photo_prefix": "/housePhotos/crescentcityauctiongallery/30/824230/H4524",
+    "order": "1..325",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_Y23TICSKJJ"
+  },
+  {
+    "catalog": "F9HEA92DBX",
+    "house": "Auktionshaus Bossard",
+    "start": "2027-01-15T09:00:00Z",
+    "photo_prefix": "/housePhotos/bossard/50/824150/H21073",
+    "order": "1..462 464..752 754..1073 1077..1106 1110..1112 1118..1121 1125 1127..1426",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_F9HEA92DBX"
+  },
+  {
+    "catalog": "IRSYT09TQI",
+    "house": "DuMouchelles",
+    "start": "2027-01-15T16:00:00Z",
+    "photo_prefix": "/housePhotos/DuMouchelles/37/824437/H0093",
+    "order": "1000..1234",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_IRSYT09TQI"
+  },
+  {
+    "catalog": "TRDJJVE6NN",
+    "house": "Crescent City Auction Gallery",
+    "start": "2027-01-15T16:00:00Z",
+    "photo_prefix": "/housePhotos/crescentcityauctiongallery/31/824231/H4524",
+    "order": "326..635",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_TRDJJVE6NN"
+  },
+  {
+    "catalog": "SHYO49KM8R",
+    "house": "Crafted Auctions",
+    "start": "2027-01-16T17:00:00Z",
+    "photo_prefix": "/housePhotos/craftedauctions/60/824260/H23157",
+    "order": "1..451",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_SHYO49KM8R"
+  },
+  {
+    "catalog": "WHYUVB8UZE",
+    "house": "Crafted Auctions",
+    "start": "2027-01-17T17:00:00Z",
+    "photo_prefix": "/housePhotos/craftedauctions/29/824129/H23157",
+    "order": "1..440",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_WHYUVB8UZE"
+  },
+  {
+    "catalog": "1TWYWR9REK",
+    "house": "Flanders Auctions",
+    "start": "2027-01-19T12:00:00Z",
+    "photo_prefix": "/housePhotos/Flanders/53/824553/H22803",
+    "order": "1..393",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_1TWYWR9REK"
+  },
+  {
+    "catalog": "B46X89O2QK",
+    "house": "Flanders Auctions",
+    "start": "2027-01-21T12:00:00Z",
+    "photo_prefix": "/housePhotos/Flanders/56/824556/H22803",
+    "order": "809..856 858..906 908..993 998..1153",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_B46X89O2QK"
+  },
+  {
+    "catalog": "YBQJZPZNN0",
+    "house": "Auctions at Showplace",
+    "start": "2027-01-21T16:00:00Z",
+    "photo_prefix": "/housePhotos/ShowplaceAntiques/96/822796/H20259",
+    "order": "1..280",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_YBQJZPZNN0",
+    "pace": 45,
+    "pace_url": "https://nyshowplace.com/pages/faq"
+  },
+  {
+    "catalog": "NK6S29TI69",
+    "house": "Hess Fine Art",
+    "start": "2027-01-21T23:00:00Z",
+    "photo_prefix": "/housePhotos/hessfineauctions/43/824343/H3857",
+    "order": "1000..1001 1003 1005 1007 1010 1100 1102 1104 1106 1108 1110..1111 1113 1115 1117 1119 1121 1123 1125 1300..1315 1318 1321 1324..1325 1327..1328 1330..1331 1333..1334 1337..1340 1342 1345..1346 1348..1349 1351..1352 1354..1355 1357 1360 1363 1366 1369 1372 1375 1378 1381 1384 1387 1390 1393 1396 1399 1402 1405 1408 1411 1414 1417 1420 1423 1426 1429 1432 1435 1438 1441 1444 1447 1450 1453 1456 1459 1462 1465 1468 1471 1474",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69"
+  },
+  {
+    "catalog": "ZERMQXZKQ9",
+    "house": "Auctions at Showplace",
+    "start": "2027-01-28T16:00:00Z",
+    "photo_prefix": "/housePhotos/ShowplaceAntiques/76/822876/H20259",
+    "order": "1..460",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_ZERMQXZKQ9"
+  },
+  {
+    "catalog": "8YRXXXH7SD",
+    "house": "Auctions at Showplace",
+    "start": "2027-02-04T16:00:00Z",
+    "photo_prefix": "/housePhotos/ShowplaceAntiques/99/823299/H20259",
+    "order": "1..280",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_8YRXXXH7SD",
+    "pace": 45,
+    "pace_url": "https://nyshowplace.com/pages/faq"
+  },
+  {
+    "catalog": "D3C9N0HLKP",
+    "house": "Auctions at Showplace",
+    "start": "2027-02-16T16:00:00Z",
+    "photo_prefix": "/housePhotos/ShowplaceAntiques/61/823361/H20259",
+    "order": "1..460",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_D3C9N0HLKP"
+  },
+  {
+    "catalog": "EY9RKQ4W6R",
+    "house": "Auctions at Showplace",
+    "start": "2027-02-18T16:00:00Z",
+    "photo_prefix": "/housePhotos/ShowplaceAntiques/10/824410/H20259",
+    "order": "1..280",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_EY9RKQ4W6R",
+    "pace": 45,
+    "pace_url": "https://nyshowplace.com/pages/faq"
+  }
+]

@@ -73,6 +73,26 @@
     {
       "auction_house": "Goldin",
       "source": "Goldin",
+      "date": "2027-01-08",
+      "country_code": "US",
+      "sale_urls": ["https://goldin.co/buy?Auctions=202603-0420-4511-f6f2a533-81c2-4087-a247-6652bb57dd86"],
+      "evidence_url": "https://goldin.co/item/set-of-3-11-x-23-5-hellboy-portrait-posters-1-18-x-241cpmz",
+      "evidence": "Weekly Auction Dec 22–Jan 7, lot 2534, identifies US fulfillment and open extended bidding on Jan 7 at 7 PM Pacific (Jan 8 UTC). Goldin lists its New Jersey collection location at https://goldin.co/useragreement.",
+      "verified_at": "2026-12-23"
+    },
+    {
+      "auction_house": "Americana Auctions",
+      "source": "Invaluable",
+      "date": "2027-01-09",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/60T0IBTQAP"],
+      "evidence_url": "https://www.auctionzip.com/auction-lot/lot_3143710ffd",
+      "evidence": "Wolf Kahn lot 77 lists the January 9 Splendid January Estates Auction at 11 AM Eastern at 380 Winthrop St., Rehoboth, Massachusetts.",
+      "verified_at": "2026-12-23"
+    },
+    {
+      "auction_house": "Goldin",
+      "source": "Goldin",
       "date": "2026-12-29",
       "country_code": "US",
       "sale_urls": ["https://goldin.co/buy?Auctions=202603-0420-4318-1974c66e-efe2-4ff2-9c16-e0df44a37496"],

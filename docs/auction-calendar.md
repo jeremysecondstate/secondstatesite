@@ -12,6 +12,14 @@ Posted Invaluable sale results sync as separate `sold_price` and `sold_currency`
 
 ## Data flow
 
+### Catalog order and lot times
+
+Check [Invaluable running orders](../secondstateapp/data/invaluable_running_orders.json) and [Drouot running orders](../secondstateapp/data/drouot_running_orders.json) against each complete session. Each space-separated entry in `order` is a lot or an inclusive range. For example, `500..537 537A 538..834` puts 39 lots before 538. Match the exact catalog, house and session time. Use `exclude_ids` when a different listing occupies an old number. Estimates use the stated pace or one minute per preceding lot. A missing position in a verified session leaves the estimate unavailable.
+
+For timed sales, `start` is the first scheduled close. Use an interval only when the entire closing sequence is verified. For individual lot clocks, keep the published time without adding the lot number. [Direct auction schedules](../secondstateapp/calendar_direct_arrivals.py) distinguish soft closes, extended bidding and house call times. These rules affect display and sorting only. Saved observations, Pacific sale days and bidding records stay intact.
+
+### Artist placement
+
 Both main Calendars and Catalogs use the [published artist list](invaluable-bulk-artists.md) together with artists staff explicitly add through **Track artist**. Oliver’s house restrictions also apply. All other surviving lots, including uncredited works, appear only in Discoveries on their Pacific sale day. A search result, bookmark or full catalog import cannot qualify a lot on its own.
 
 For abbreviated credits, check the individual listing and edition. [Verified short credits](../catalogapp/calendar_credit_evidence.py) identify an artist only when the provider, source lot ID and complete credit agree. The artist still needs to be on the live roster. For example, Magna lot 1100 credits “CALDER” and gives Alexander Calder’s dates. Its card uses his full name and the original listing retains “CALDER”. In Django, take the live keys from `secondstateapp.calendar_catalog_scope.calendar_roster_keys()`. Pass `source=lot.source, source_lot_id=lot.source_lot_id` to `is_calendar_artist` along with the credit, watch label and those keys. Without that context an ambiguous surname stays unresolved.

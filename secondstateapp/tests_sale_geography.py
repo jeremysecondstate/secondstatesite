@@ -288,6 +288,7 @@ class SaleGeographyTests(SimpleTestCase):
         for date, catalog in (
             ("2026-12-29", "202603-0420-4318-1974c66e-efe2-4ff2-9c16-e0df44a37496"),
             ("2027-01-04", "202610-1514-1028-9edc45e5-d63c-4cb7-9cbd-269623158a8d"),
+            ("2027-01-08", "202603-0420-4511-f6f2a533-81c2-4087-a247-6652bb57dd86"),
         ):
             url = f"https://goldin.co/buy?Auctions={catalog}"
             event = datetime.fromisoformat(date + "T03:00:00+00:00")
@@ -299,6 +300,7 @@ class SaleGeographyTests(SimpleTestCase):
     def test_january_us_auctions_require_the_recorded_utc_day_and_catalog(self):
         for house, source, day, url in (
             ("Michael Stephen Auctions", "Invaluable", 12, "https://www.invaluable.com/catalog/L67FTD4GMJ"),
+            ("Americana Auctions", "Invaluable", 9, "https://www.invaluable.com/catalog/60T0IBTQAP"),
             ("Goldin", "Goldin", 7, "https://goldin.co/buy?Auctions=202607-1314-4709-6d215873-2060-44ea-9dac-7eda96279dbf"),
             ("Goldin", "Goldin", 10, "https://goldin.co/buy?Auctions=202607-2015-4741-82c5d32d-740d-4925-9de3-1ab7d036eefe"),
         ):

@@ -1,0 +1,102 @@
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest import TestCase
+
+from .calendar_direct_arrivals import direct_estimate, direct_schedule
+
+
+def lot(source, time, number, sale, url="", *, house=None, all_day=False):
+    return SimpleNamespace(
+        source=source, auction_house=house or source, lot_number=number,
+        event_at=datetime.fromisoformat(time + "+00:00"), is_all_day=all_day,
+        sale_url=sale, lot_url=url,
+    )
+
+
+class DirectArrivalTests(TestCase):
+    def test_session_starts_position_and_pace(self):
+        for row, opening, later, pace in (
+            (lot("Fernando Durán", "2026-12-23T10:00", "2000",
+                 "https://fernandoduran.com/es/auctions/current-upcoming-auctions/subasta-de-ocasion-127.html",
+                 house="Fernando Duran"), 2000, 2164, 60),
+            (lot("Tiroche Auction House", "2027-01-03T17:00", "300",
+                 "https://www.tiroche.co.il/auction/369-israeli-international-art-en/part/2"), 300, 525, 60),
+            (lot("Heritage", "2027-01-12T17:00", "42001", "https://fineart.ha.com/c/search.zx?saleNo=16247",
+                 house="Heritage Auctions"), 42001, 42123, 77),
+        ):
+            with self.subTest(source=row.source):
+                for number in (opening, opening + 1, later):
+                    row.lot_number = str(number)
+                    estimate = direct_estimate(row)
+                    self.assertEqual(estimate["kind"], "catalog_estimate")
+                    self.assertEqual(estimate["session_start_at"], row.event_at.isoformat())
+                    self.assertEqual(estimate["first_lot"], str(opening))
+                    self.assertEqual(estimate["lot_number"], str(number))
+                    self.assertEqual(estimate["preceding_lots"], number - opening)
+                    self.assertEqual(estimate["lots_per_hour"], pace)
+                    self.assertIsNone(direct_schedule(row))
+                for change in (dict(lot_number=str(opening - 1)), dict(lot_number=str(later) + "A"),
+                               dict(sale_url=row.sale_url + "0"), dict(source="Other"),
+                               dict(event_at=row.event_at - timedelta(minutes=10)), dict(is_all_day=True)):
+                    self.assertIsNone(direct_estimate(SimpleNamespace(**(vars(row) | change))))
+
+    def test_tiroche_known_date_only_entries_use_part_b_start(self):
+        row = lot("Tiroche Auction House", "2027-01-03T08:00", "323",
+                  "https://www.tiroche.co.il/auction/369-israeli-international-art-en/part/2", all_day=True)
+        estimate = direct_estimate(row)
+        self.assertEqual(estimate["session_start_at"], "2027-01-03T17:00:00+00:00")
+        self.assertEqual(estimate["preceding_lots"], 23)
+        self.assertEqual(row.event_at, datetime(2027, 1, 3, 8, tzinfo=timezone.utc))
+        self.assertTrue(row.is_all_day)
+        row.sale_url = row.sale_url.replace("part/2", "part/1")
+        self.assertIsNone(direct_estimate(row))
+
+    def test_cuxhaven_uses_the_house_call_for_each_day_and_source(self):
+        house = "Auktionshalle Cuxhaven"
+        sale = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
+        for number, expected in (("5027", "15:10"), ("5028", "11:32")):
+            row = lot("Drouot", "2026-12-29T10:00", number, "https://drouot.com/en/v/189387", house=house)
+            self.assertEqual(direct_schedule(row), {
+                "kind": "house_call", "at": f"2026-12-29T{expected}:00+00:00",
+                "lot_number": number, "source_url": sale,
+            })
+            self.assertEqual(row.event_at.hour, 10)
+            row.sale_url = "https://drouot.com/en/v/189388"
+            self.assertIsNone(direct_schedule(row))
+        row = lot(house, "2026-12-30T11:59", "5007", sale)
+        self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+        row.event_at -= timedelta(days=1)
+        self.assertIsNone(direct_schedule(row))
+
+    def test_timed_lots_are_not_running_order_estimates(self):
+        for row, kind in (
+            (lot("Fuji Arts", "2026-12-23T19:37", "1231608", "https://www.fujiarts.com/japanese-print-auctions",
+                 "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1231608-mishima"), "published_closing"),
+            (lot("Bruun Rasmussen", "2027-01-05T18:03:40", "2701/511", "https://bruun-rasmussen.dk/m/auctions/1008845",
+                 "https://bruun-rasmussen.dk/m/lots/C71092DC8B6B"), "published_closing"),
+            (lot("EBTH", "2026-12-24T00:52", "ITMA000OLT", "https://www.ebth.com/sales/89787-curated-modern-gallery",
+                 "https://www.ebth.com/items/14691749-after-shepard-fairey-digital-print-proud-parents"), "published_closing"),
+            (lot("Bukowskis", "2026-12-29T20:16", "1734305", "https://www.bukowskis.com/en/auctions/online/F947/lots",
+                 "https://www.bukowskis.com/en/lots/1734305", house="Bukowskis · themed online auctions"), "published_closing"),
+            (lot("Dorotheum", "2027-01-05T13:38", "116", "https://www.dorotheum.com/en/a/128185",
+                 "https://www.dorotheum.com/en/l/10454101", house="Dorotheum · online print auctions"), "published_closing"),
+            (lot("Strauss & Co", "2027-01-12T12:07", "7", "https://www.straussart.co.za/auctions/details/552-11-jan-2027",
+                 "https://www.straussart.co.za/auctions/lot/552-11-jan-2027/7"), "published_closing"),
+            (lot("Gardner Galleries", "2027-01-11T17:00", "3670", "https://www.gardnergalleries.com/auctions/227-holiday-art-auction",
+                 "https://www.gardnergalleries.com/auctions/227/lot/29225-pablo-picasso-and-fernand-leger-poster-prints"), "scheduled_close"),
+            (lot("Pristine Auction", "2026-12-25T03:00", "13302278", "https://www.pristineauction.com/auction/type/fine-art",
+                 "https://www.pristineauction.com/a13302278-Monroe-POP-folio"), "scheduled_close"),
+            (lot("Goldin", "2027-01-08T03:00", "41",
+                 "https://goldin.co/buy?Auctions=202603-0420-4511-f6f2a533-81c2-4087-a247-6652bb57dd86",
+                 "https://goldin.co/item/andy-warhols-signed-kiku-1983-feldman-schellmann-ii-307-screenprint-21ytlef"), "extended_bidding"),
+            (lot("Heffel", "2027-01-29T00:00", "701", "https://www.heffel.com/online",
+                 "https://www.heffel.com/online/LotDetails_E.aspx?Request=example"), "scheduled_close"),
+        ):
+            with self.subTest(source=row.source):
+                self.assertIsNone(direct_estimate(row))
+                self.assertEqual(direct_schedule(row), {
+                    "kind": kind, "at": row.event_at.isoformat(), "lot_number": row.lot_number, "source_url": row.lot_url,
+                })
+                for change in (dict(lot_url="https://example.com/lot"), dict(auction_house="Another house"),
+                               dict(event_at=row.event_at + timedelta(days=7)), dict(is_all_day=True)):
+                    self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))

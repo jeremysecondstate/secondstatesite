@@ -554,7 +554,7 @@
 <script src="{% static 'secondstateapp/archive_bid_board.js' %}?v=archive-fx-evidence-20261028"></script>
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
-<script src="{% static 'secondstateapp/calendar_artists.js' %}?v=catalog-order-20261215"></script>
+<script src="{% static 'secondstateapp/calendar_artists.js' %}?v=session-order-20261223"></script>
 <script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=track-catalog-20261221"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261218"></script>
@@ -3794,7 +3794,7 @@
   const galleryArtistKey = (lot) => String(lot.artist_sort_key || lot.artist || "");
 
   const galleryTime = (lot) => {
-    if (lot.arrival_estimate?.kind === "catalog_estimate") {
+    if (lot.arrival_estimate?.kind === "catalog_estimate" || lot.arrival_schedule?.lot_number != null) {
       return window.CalendarArtists.lotArrivalDetails(lot)?.startTime ?? null;
     }
     if (typeof lot.event_at !== "string" || !lot.event_at.trim()) return null;
@@ -4214,14 +4214,18 @@
     const arrival = window.CalendarArtists.formatLotArrival(lot, galleryArtists.dataset.timeZone);
     const arrivalDetails = window.CalendarArtists.lotArrivalDetails(lot);
     const publishedArrival = arrivalDetails?.kind === "published_timetable";
-    const publishedClosing = arrivalDetails?.kind === "published_closing";
+    const publishedClosing = ["published_closing", "scheduled_close", "extended_bidding"].includes(arrivalDetails?.kind);
     const listedTime = lot.time ? `Listed auction: ${lot.time}` : "Time TBA";
     appendText(caption, "p", "day-gallery-meta", [lot.medium, lot.lot_number ? `Lot ${lot.lot_number}` : "",
-      publishedClosing && lot.auction_house === "Kanerz Art Luxembourg" ? "" : listedTime].filter(Boolean).join(" · "));
+      (publishedClosing && lot.auction_house === "Kanerz Art Luxembourg") || lot.arrival_schedule?.lot_number != null ? "" : listedTime].filter(Boolean).join(" · "));
     const arrivalLabel = document.createElement("p");
     arrivalLabel.className = "day-gallery-lot-arrival";
     arrivalLabel.textContent = `${window.CalendarArtists.arrivalLabel(arrivalDetails?.kind)}: ${arrival === "Unavailable" || publishedClosing ? arrival : `≈ ${arrival}`}${publishedArrival ? ` · lots ${arrivalDetails.firstLot}–${arrivalDetails.lastLot}` : ""}`;
-    if (publishedClosing) arrivalLabel.title = "Published lot closing time. The source is linked on this card.";
+    if (publishedClosing) arrivalLabel.title = "Scheduled bidding time. Check the linked lot for extensions.";
+    if (arrivalDetails?.kind === "house_call") arrivalLabel.title = "The auctioneer’s estimated call time for this lot.";
+    if (lot.arrival_schedule?.kind === "unavailable" || lot.arrival_estimate?.kind === "unavailable") {
+      arrivalLabel.title = "This listing could not be confirmed in the current auction order.";
+    }
     if (arrivalDetails?.kind === "catalog_estimate") arrivalLabel.title = arrivalDetails.basis;
     if (arrivalDetails?.kind === "published_pace") arrivalLabel.title = `Estimated from the published session start at approximately ${arrivalDetails.lotsPerHour} lots per hour, beginning with lot ${arrivalDetails.firstLot}. Actual pace varies.`;
     if (arrivalDetails?.kind === "published_pace_range") arrivalLabel.title = `Estimated from the catalog order and the house's published pace of ${arrivalDetails.paceLabel}, beginning with lot ${arrivalDetails.firstLot}. Actual pace varies.`;
@@ -4236,7 +4240,7 @@
     const quickLook = externalLink(researchUrl, "day-gallery-quick-look", "Research this lot ↗");
     quickLook.setAttribute("aria-label", researchLabel);
     actions.appendChild(quickLook);
-    if (publishedArrival) actions.appendChild(externalLink(arrivalDetails.sourceUrl, "day-gallery-auction-link", "House timetable ↗"));
+    if (publishedArrival || arrivalDetails?.kind === "house_call") actions.appendChild(externalLink(arrivalDetails.sourceUrl, "day-gallery-auction-link", "House timetable ↗"));
     if (["published_pace", "published_pace_range", "session_estimate", "catalog_estimate"].includes(arrivalDetails?.kind)) actions.appendChild(externalLink(arrivalDetails.sourceUrl, "day-gallery-auction-link", "Estimate basis ↗"));
     appendAuctionLinks(actions, lot, "day-gallery-auction-link", "Auction ↗");
     if (lot.artist_invaluable_url) actions.appendChild(externalLink(lot.artist_invaluable_url, "day-gallery-auction-link", "Invaluable ↗"));
@@ -4348,14 +4352,16 @@
       card.appendChild(auctionTime);
       const arrival = document.createElement("span");
       arrival.className = "day-gallery-artist-time day-gallery-artist-arrival";
-      const publishedClosing = artist.arrivalKind === "published_closing";
+      const publishedClosing = ["published_closing", "scheduled_close", "extended_bidding"].includes(artist.arrivalKind);
       appendText(arrival, "span", "", window.CalendarArtists.arrivalLabel(artist.arrivalKind));
       appendText(arrival, "span", "", artist.arrivalTime === null
         ? "Unavailable" : `${publishedClosing ? "" : "≈ "}${window.CalendarArtists.formatArrival(artist, galleryArtists.dataset.timeZone)}`);
       arrival.title = artist.arrivalTime === null
         ? "A known auction time and numeric lot number in that earliest auction are needed."
         : publishedClosing
-        ? "Published lot closing time. The source is linked on each lot card."
+        ? "Scheduled bidding time. Check the linked lot for extensions."
+        : artist.arrivalKind === "house_call"
+        ? "The auctioneer’s estimated call time for this lot."
         : artist.arrivalKind === "catalog_estimate"
         ? artist.arrivalBasis
         : artist.arrivalKind === "published_timetable"
@@ -4373,7 +4379,7 @@
       }
       card.setAttribute("aria-description", [
         `Listed auction: ${artist.earliestTime === null ? "Time TBA" : artist.timeLabel}.`,
-        `${publishedClosing ? "Lot closes" : artist.arrivalKind === "published_timetable" ? "House timetable" : "Estimated lot arrival"}: ${artist.arrivalTime === null ? "Unavailable" : window.CalendarArtists.formatArrival(artist, galleryArtists.dataset.timeZone)}.`,
+        `${publishedClosing || artist.arrivalKind === "house_call" ? window.CalendarArtists.arrivalLabel(artist.arrivalKind) : artist.arrivalKind === "published_timetable" ? "House timetable" : "Estimated lot arrival"}: ${artist.arrivalTime === null ? "Unavailable" : window.CalendarArtists.formatArrival(artist, galleryArtists.dataset.timeZone)}.`,
         artist.arrivalTime === null ? "" : `Lot ${artist.arrivalDisplayLotNumber ?? artist.arrivalLotNumber}, ${artist.arrivalHouse}.`,
       ].filter(Boolean).join(" "));
       item.appendChild(card);

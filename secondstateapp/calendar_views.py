@@ -408,10 +408,12 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     visual_credits = designs or (official or caza or {}).get("artprice_links", ())
     timed_catalog = verified_timed_catalog(lot)
     arrival_schedule = published_lot_arrival(lot)
-    arrival_estimate = sale_arrival_estimate(lot)
+    arrival_estimate = None if arrival_schedule else sale_arrival_estimate(lot)
     # A provider can import each lot's estimate as its event timestamp.
     # Show the verified auction start consistently while preserving event_at.
     display_time = lot
+    if arrival_schedule and arrival_schedule.get("lot_number") and arrival_schedule.get("at"):
+        display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_schedule["at"]), is_all_day=False)
     if arrival_estimate and arrival_estimate.get("kind") == "catalog_estimate":
         display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_estimate["session_start_at"]),
                                        is_all_day=False)

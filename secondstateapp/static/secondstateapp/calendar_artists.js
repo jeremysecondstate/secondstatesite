@@ -30,6 +30,50 @@
     return Number.isFinite(time) ? time : null;
   };
 
+  // Catalog order is resolved on the server against a specific sale and its full running order.
+  // Do not reinterpret stock numbers, missing numbers or inserts as elapsed minutes.
+  const catalogArrival = (lot, printed, time, estimate) => {
+    const start = knownInstant(estimate.session_start_at);
+    const {preceding_lots: position, lots_per_hour: pace, first_lot: first, source_url: sourceUrl, basis} = estimate;
+    const match = /^(\d+)(?:[a-z]+|-[a-z0-9]+)?$/i.exec(printed);
+    const trusted = /^https:\/\/(?:www\.auctionzip\.com|www\.liveauctioneers\.com|drouot\.com|fineart\.ha\.com|fernandoduran\.com)\//;
+    const dateOnly = lot.source === "Tiroche Auction House" && lot.event_at === null
+      && start === Date.UTC(2027, 0, 3, 17) && lot.calendar_day === "2027-01-03";
+    if (!match || estimate.lot_number !== printed || !trusted.test(sourceUrl) || !basis
+      || start === null || (!dateOnly && (time === null || Math.abs(time - start) > 7200000))
+      || !Number.isSafeInteger(position) || position < 0 || position > 100000
+      || !Number.isFinite(pace) || pace <= 0 || pace > 1000 || !first || (position === 0) !== (first === printed)) return null;
+    const minutes = position * 60 / pace;
+    const result = {number: Number(match[1]), time: start + Math.round(minutes) * 60000,
+      startTime: start, kind: estimate.kind, sourceUrl, minutes, basis, firstLot: first};
+    const {min_lots_per_hour: slow, max_lots_per_hour: fast} = estimate;
+    if (slow != null || fast != null) {
+      if (!Number.isFinite(slow) || !Number.isFinite(fast) || slow <= 0 || slow > pace || fast < pace) return null;
+      result.arrivalWindow = [fast, slow].map(rate => start + Math.round(position * 60 / rate) * 60000);
+    }
+    return result;
+  };
+
+  const scheduledArrival = (lot, printed, time, schedule) => {
+    const at = knownInstant(schedule.at);
+    const {kind, source_url: sourceUrl} = schedule;
+    if (!printed || schedule.lot_number !== printed || at === null || time === null) return null;
+    if (kind === "house_call") {
+      if (lot.auction_house !== "Auktionshalle Cuxhaven" || !["Drouot", "Auktionshalle Cuxhaven"].includes(lot.source)
+        || sourceUrl !== "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
+        || Math.abs(at - time) > 21600000) return null;
+    } else {
+      if (!["published_closing", "scheduled_close", "extended_bidding"].includes(kind)
+        || sourceUrl !== lot.lot_url || !/^https:\/\//.test(sourceUrl)) return null;
+      if (lot.source === "Invaluable") {
+        const m = /^https:\/\/(?:www\.)?invaluable\.com\/auction-lot\/[^/]+-(\d+[a-z]*)-c-[a-f0-9]{10}\/?$/i.exec(sourceUrl);
+        if (!m || m[1].toLowerCase() !== printed.toLowerCase() || Math.abs(at - time) >= 86400000) return null;
+      } else if (at !== time) return null;
+    }
+    // EBTH and Bruun supply item codes. Keep the complete printed identifier in summaries.
+    return {number: Number.parseInt(printed, 10) || 0, time: at, startTime: at, kind, sourceUrl, minutes: null};
+  };
+
   // Published closing/block times and sale-specific pace take precedence. Otherwise an explicitly supplied
   // numbering baseline offsets the one-minute estimate; never infer one from
   // the watched subset, number length, or another sale.
@@ -38,10 +82,12 @@
     const time = knownInstant(lot.event_at);
     // A verified display suffix must not change the existing source-number estimate.
     const printed = String(lot.arrival_lot_number ?? lot.lot_number ?? "").trim();
+    if (lot.arrival_schedule?.lot_number != null) return scheduledArrival(lot, printed, time, lot.arrival_schedule);
     // A catalog position is computed from the full sale, never from the
     // selected cards. Only this verified path accepts inserted lot numbers.
     if (lot.arrival_schedule == null && lot.arrival_estimate?.kind === "catalog_estimate") {
       const estimate = lot.arrival_estimate;
+      if (estimate.preceding_lots != null) return catalogArrival(lot, printed, time, estimate);
       const start = knownInstant(estimate.session_start_at);
       const {minutes, source_url: sourceUrl, basis} = estimate;
       const match = /^([1-9]\d{0,3})(?:-(?:1|bis|A))?$/.exec(printed);
@@ -140,7 +186,7 @@
       const group = groups.get(key);
       group.count += 1;
       const details = lotArrivalDetails(lot);
-      const time = details?.kind === "catalog_estimate" ? details.startTime
+      const time = details && (details.kind === "catalog_estimate" || lot.arrival_schedule?.lot_number != null) ? details.startTime
         : typeof lot.event_at === "string" && lot.event_at.trim() ? Date.parse(lot.event_at) : NaN;
       if (Number.isFinite(time) && (group.earliestTime === null || time < group.earliestTime)) {
         group.earliestTime = time;
@@ -166,7 +212,8 @@
           || (details.time === group.arrivalTime && number < group.arrivalLotNumber))) {
         group.arrivalTime = details.time;
         group.arrivalLotNumber = number;
-        group.arrivalDisplayLotNumber = lot.arrival_lot_number != null || details.kind === "catalog_estimate" ? lot.lot_number : number;
+        group.arrivalDisplayLotNumber = lot.arrival_lot_number != null || details.kind === "catalog_estimate"
+          || lot.arrival_schedule?.lot_number != null ? lot.lot_number : number;
         group.arrivalHouse = lot.auction_house || "";
         group.arrivalKind = details.kind;
         group.arrivalSourceUrl = details.sourceUrl;
@@ -214,6 +261,9 @@
   const estimateLotArrival = (lot) => lotArrivalDetails(lot)?.time ?? null;
 
   const arrivalLabel = (kind) => kind === "published_closing" ? "Lot closes"
+    : kind === "scheduled_close" ? "Scheduled close"
+    : kind === "extended_bidding" ? "Extended bidding starts"
+    : kind === "house_call" ? "House call time"
     : kind === "published_timetable" ? "House timetable" : "Est. lot arrival";
 
   const formatLotArrival = (lot, timeZone) => {

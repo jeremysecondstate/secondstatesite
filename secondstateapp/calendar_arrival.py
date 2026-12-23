@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, urlsplit
 from zoneinfo import ZoneInfo
 
 from .calendar_dec15_arrivals import catalog_estimate, kanerz_closing
+from .calendar_direct_arrivals import direct_estimate, direct_schedule
+from .calendar_running_orders import running_order_estimate, scheduled_catalog_close
 from .calendar_linked_sales import invaluable_catalog_matches, invaluable_catalog_ref
 from .calendar_sessions_2026 import NUMBERED_SESSIONS, drouot_url_matches, invaluable_image_catalog_matches
 from .calendar_sales import verified_timed_catalog
@@ -374,6 +376,8 @@ def _millea_day3_estimate(lot):
 
 def sale_arrival_estimate(lot):
     """Supply verified sale start/pace without replacing the source's timestamp."""
+    if estimate := direct_estimate(lot) or running_order_estimate(lot):
+        return estimate
     if estimate := catalog_estimate(lot):
         return estimate
     millea = _millea_day3_estimate(lot)
@@ -425,6 +429,8 @@ def published_lot_arrival(lot):
     event = lot.event_at
     if lot.is_all_day or not event or event.utcoffset() is None:
         return None
+    if schedule := direct_schedule(lot) or scheduled_catalog_close(lot):
+        return schedule
     if closing := kanerz_closing(lot):
         return closing
     if verified_timed_catalog(lot):

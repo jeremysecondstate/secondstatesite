@@ -82,6 +82,56 @@ def millea_day_three_lot(**changes):
     ) | changes))
 
 
+class RunningOrderTests(SimpleTestCase):
+    def willow(self, number, **changes):
+        return source_lot(**(dict(
+            source="Invaluable", auction_house="Willow Auction House", lot_number=number,
+            event_at=datetime(2027, 1, 13, 16, tzinfo=timezone.utc),
+            sale_url="https://www.invaluable.com/catalog/OQF8UP8P3C",
+            lot_url=f"https://www.invaluable.com/auction-lot/print-{number}-c-a55efd0d61",
+        ) | changes))
+
+    def test_opening_insert_and_separate_session(self):
+        for number, position in (("500", 0), ("501", 1), ("537A", 38), ("538", 39)):
+            lot = self.willow(number)
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual(estimate["preceding_lots"], position)
+            self.assertEqual(estimate["first_lot"], "500")
+            self.assertEqual(estimate["session_start_at"], lot.event_at.isoformat())
+            self.assertIsNone(published_lot_arrival(lot))
+        self.assertEqual(sale_arrival_estimate(self.willow("537B")), {"kind": "unavailable"})
+        self.assertIsNone(sale_arrival_estimate(self.willow("538", sale_url="https://www.invaluable.com/catalog/JXAESS2ZIW")))
+        self.assertIsNone(sale_arrival_estimate(self.willow("538", event_at=datetime(2027, 1, 12, 16, tzinfo=timezone.utc))))
+        self.assertIsNone(sale_arrival_estimate(self.willow("538", lot_url="https://example.org/")))
+
+    def test_drouot_current_slot_does_not_assign_time_to_old_listing(self):
+        lot = source_lot(auction_house="Rhoswens", lot_number="162", source_lot_id="36529429",
+                         sale_url="https://drouot.com/en/v/189179", lot_url="https://drouot.com/en/l/36529429",
+                         event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
+        self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], 54)
+        lot.source_lot_id, lot.lot_url = "36316385", "https://drouot.com/en/l/36316385"
+        self.assertEqual(sale_arrival_estimate(lot)["kind"], "unavailable")
+
+    def test_auctioneer_close_is_computed_from_first_close_only(self):
+        for minute, second in ((0, 0), (4, 10)):
+            lot = self.willow("11", auction_house="Forum Auctions - UK",
+                              event_at=datetime(2027, 1, 13, 12, minute, second, tzinfo=timezone.utc),
+                              sale_url="https://www.invaluable.com/catalog/PI55DUFU8C")
+            self.assertEqual(published_lot_arrival(lot)["at"], "2027-01-13T12:04:10+00:00")
+            self.assertIsNone(sale_arrival_estimate(lot))
+            self.assertEqual(lot.event_at.minute, minute)
+
+    def test_case_restarts_on_sunday_with_its_own_pace(self):
+        lot = source_lot(auction_house="Case Auctions", lot_number="726", source_lot_id="12345678",
+                         sale_url="https://drouot.com/en/v/190084", lot_url="https://drouot.com/en/l/12345678",
+                         event_at=datetime(2027, 1, 31, 15, tzinfo=timezone.utc))
+        estimate = sale_arrival_estimate(lot)
+        self.assertEqual(estimate["preceding_lots"], 0)
+        self.assertEqual((estimate["min_lots_per_hour"], estimate["max_lots_per_hour"]), (80, 100))
+        lot.sale_url = "https://drouot.com/en/v/190083"
+        self.assertIsNone(sale_arrival_estimate(lot))
+
+
 class December15ArrivalTests(TestCase):
     def test_moran_provider_time_is_already_offset(self):
         lot = watch_lot(

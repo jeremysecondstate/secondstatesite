@@ -8,6 +8,45 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("opening, inserts and a second auction use session positions on cards and artist summaries", () => {
+  const start = "2027-01-13T16:00:00+00:00";
+  const makeLot = (number, position, artist = "Printmaker") => ({
+    artist, event_at: start, time: "8:00 AM", lot_number: number, source: "Invaluable",
+    arrival_estimate: {kind: "catalog_estimate", lot_number: number, session_start_at: start,
+      first_lot: "500", preceding_lots: position, lots_per_hour: 60, basis: "From lot 500.",
+      source_url: "https://www.auctionzip.com/auction-catalog/lot_OQF8UP8P3C"},
+  });
+  const first = makeLot("500", 0), later = makeLot("538", 39), inserted = makeLot("537A", 38);
+  for (const [lot, clock] of [[first, "8:00 AM"], [makeLot("501", 1), "8:01 AM"],
+    [inserted, "8:38 AM"], [later, "8:39 AM"]]) {
+    assert.equal(CalendarArtists.formatLotArrival(lot, "America/Los_Angeles"), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([lot])[0], "America/Los_Angeles"), clock);
+  }
+  const other = makeLot("500", 0, "Second");
+  other.event_at = other.arrival_estimate.session_start_at = "2027-01-14T16:00:00Z";
+  const summaries = CalendarArtists.sorted(CalendarArtists.summarize([other, later, inserted]), "arrival_asc");
+  assert.deepEqual(names(summaries), ["Printmaker", "Second"]);
+  assert.equal(summaries[0].arrivalDisplayLotNumber, "537A");
+  for (const changes of [{preceding_lots: -1}, {lot_number: "501"}, {first_lot: "538"},
+    {session_start_at: other.event_at}, {source_url: "https://drouot.com.example.org/"}]) {
+    assert.equal(CalendarArtists.lotArrivalDetails({...later, arrival_estimate: {...later.arrival_estimate, ...changes}}), null);
+  }
+});
+
+test("timed listings use the published clock even with a stock code or a stale listing time", () => {
+  const lot = {artist: "Printmaker", event_at: "2027-01-13T12:00:00Z", lot_number: "11", source: "Invaluable",
+    lot_url: "https://www.invaluable.com/auction-lot/print-11-c-0123456789"};
+  lot.arrival_schedule = {kind: "published_closing", lot_number: "11", at: "2027-01-13T12:04:10Z", source_url: lot.lot_url};
+  assert.equal(CalendarArtists.formatLotArrival(lot, "America/Los_Angeles"), "4:04:10 AM");
+  assert.equal(CalendarArtists.estimateLotArrival({...lot, lot_number: "12"}), null);
+  const soft = {source: "Pristine Auction", event_at: "2026-12-25T03:00:00Z", lot_number: "13302278",
+    lot_url: "https://www.pristineauction.com/a13302278-Monroe-POP-folio"};
+  soft.arrival_schedule = {kind: "scheduled_close", at: soft.event_at, source_url: soft.lot_url, lot_number: soft.lot_number};
+  assert.equal(CalendarArtists.formatLotArrival(soft, "America/Los_Angeles"), "7:00 PM");
+  assert.equal(CalendarArtists.arrivalLabel("extended_bidding"), "Extended bidding starts");
+  assert.equal(CalendarArtists.estimateLotArrival({...lot, arrival_schedule: {kind: "unavailable"}}), null);
+});
+
 test("December 15 summaries use the verified session and never add the printed lot number again", () => {
   const estimate = {kind: "catalog_estimate", session_start_at: "2026-12-15T18:00:00Z", minutes: 60,
     lot_number: "2061", basis: "Lot 61 of 416.", source_url: "https://www.johnmoran.com/auction/no359a/"};
