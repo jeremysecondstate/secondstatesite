@@ -387,7 +387,9 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     artist_artprice_url, artist_invaluable_url = research_urls(source_artist)
     if not artist_artprice_url and source_artist == lot.artist:
         registry = links.artists if links else ArtistResearchRegistry()
-        artist_artprice_url = registry.qualified_artprice_url(source_artist)
+        artist_artprice_url = registry.qualified_artprice_url(
+            source_artist, source=lot.source, source_lot_id=lot.source_lot_id,
+        )
     if (lot.watchlist_artist_id and lot.watchlist_artist.artprice_url
             and (not lot.artist_watchlist_name or source_artist == lot.artist_watchlist_name)):
         try:

@@ -96,6 +96,32 @@ _ARTPRICE_CREDIT_BOOKMARKS = {
     "After Francisco de Goya": "Francisco de Goya",  # Durán 410, La Tauromaquia
     "After Utagawa Hiroshige (reprint)": "Ando Hiroshige",  # Tiberius 1511
     "After Andy Warhol; published by teNeues, 2000": "Andy Warhol",  # Sofe 12029
+    # The dates and alternate name distinguish Kunisada I from his successors.
+    # https://daytonart.emuseum.com/people/819/utagawa-kunisada-i-toyokuni-iii/objects
+    "Kunisada (1786 - 1864)": "Utagawa, Kunisada I",
+    "Utagawa Kunisada / Toyokuni III": "Utagawa, Kunisada I",
+    "Toyokuni III (Utagawa Kunisada)": "Utagawa, Kunisada I",
+    "Utagawa Kunisada (Toyokuni III)": "Utagawa, Kunisada I",
+    "Sharaku (active 1794 - 1795)": "Toshusai Sharaku",  # Fuji Arts 1231773, 1231778, 1232047
+    "Arthur Dow": "Arthur Wesley Dow",  # Willow 37, Modern Art, Les Maîtres de l'Affiche 36
+    "Thomas McKnight": "Thomas Frederick McKnight",  # https://www.swanngalleries.com/profile/thomas-frederick-mcknight/
+    "Thomas Mcknight": "Thomas Frederick McKnight",  # Pristine, Westport and other serigraphs
+    "Zoran Music": "Antonio Zoran Music",  # Cadastre de Cadavres, Willow 574–575 and Red Finch 13
+    "Georg PFAHLER": "Georg Karl Pfahler",  # Schwab 452012, 1970 Venice Biennale
+    "Charles DUFRESNE (after)": "Charles George Dufresne",  # Pastor 247, 1876–1938
+    "HERGÉ (after)": "Hergé",  # Pastor 449, The Calculus Affair
+}
+
+# These short credits identify an artist only in the context of this edition.
+# Keep them out of the roster and the general name index.
+_LISTING_ARTPRICE_BOOKMARKS = {
+    # Templum 336, Cuerpos y flores. https://artikabooks.com/obras/cuerpos-y-flores/
+    ("Invaluable", "208140665", "Antonio López"): "Antonio López García",
+    # Mytika 167, Paul Poiret, Deauville, Trémois, 1931.
+    # https://parismuseescollections.paris.fr/en/node/263054
+    ("Drouot", "36466749", "Van Dongen"): "Kees van Dongen",
+    # Red Finch 204, Faksimile der Moderne 2. https://www.dorotheum.com/de/l/6406709/
+    ("Drouot", "36570753", "After Klimt"): "Gustav Klimt",
 }
 
 
@@ -295,9 +321,9 @@ class ArtistResearchRegistry:
     def research_urls(self, name: str, *, bookmarks_only: bool = False) -> tuple[str, str]:
         return _lookup(str(name or "").strip(), self._bookmarks, None if bookmarks_only else self._generated)
 
-    def qualified_artprice_url(self, credit: str) -> str:
-        """Match one full name under a qualification, without shortening it to a surname."""
-        name = trackable_artist_name(credit)
+    def qualified_artprice_url(self, credit: str, *, source: str = "", source_lot_id: str = "") -> str:
+        """Match a documented edition or one qualified full name to a unique bookmark."""
+        name = _LISTING_ARTPRICE_BOOKMARKS.get((source, source_lot_id, credit)) or trackable_artist_name(credit)
         key = artist_identity_key(name)
         if len(key.split()) < 2 or key == artist_identity_key(credit):
             return ""

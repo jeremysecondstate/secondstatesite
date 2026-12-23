@@ -160,6 +160,49 @@ class ArtistResearchRegistryTests(SimpleTestCase):
 
 
 class CalendarBookmarkFallbackTests(TestCase):
+    def test_discovery_bookmarks_distinguish_generations_and_edition_specific_credits(self):
+        self.client.force_login(get_user_model().objects.create_user("edition-links", is_staff=True))
+        expected = {}
+        for source, identity, credit, artist_id in (
+            ("Fuji Arts", "1231315", "Kunisada (1786 - 1864)", "66633"),
+            ("Fuji Arts", "second", "Kunisada II (1823 - 1880)", "15989"),
+            ("Fuji Arts", "third", "Kunisada III (1848 - 1920)", ""),
+            ("Fuji Arts", "joint", "Kunisada (1786 - 1864) and Hiroshige II (1826 - 1869)", ""),
+            ("Fuji Arts", "1231778", "Sharaku (active 1794 - 1795)", "43168"),
+            ("Invaluable", "207996338", "Utagawa Kunisada / Toyokuni III", "66633"),
+            ("Invaluable", "208181896", "Toyokuni III (Utagawa Kunisada)", "66633"),
+            ("Invaluable", "208230819", "Utagawa Kunisada (Toyokuni III)", "66633"),
+            ("Invaluable", "208226098", "Thomas McKnight", "79349"),
+            ("Pristine Auction", "12604710", "Thomas Mcknight", "79349"),
+            ("Invaluable", "208212331", "Zoran Music", "20761"),
+            ("Drouot", "36501710", "Georg PFAHLER", "22716"),
+            ("Drouot", "36567752", "Charles DUFRESNE (after)", "8246"),
+            ("Drouot", "36568113", "HERGÉ (after)", "13302"),
+            ("Invaluable", "208140665", "Antonio López", "17889"),
+            ("Drouot", "36466749", "Van Dongen", "7927"),
+            ("Drouot", "36570753", "After Klimt", "15495"),
+            ("Drouot", "other", "After Klimt", ""),
+            ("Invaluable", "36466749", "Van Dongen", ""),
+            ("Drouot", "208140665", "Antonio López", ""),
+            ("Drouot", "unverified", "After Chagall", ""),
+        ):
+            lot = watch_lot(source=source, source_lot_id=identity, artist=credit, artist_watchlist_name="",
+                            artprice_url="https://www.artprice.com/saved-example")
+            expected[lot.pk] = credit, artist_id
+        params = {"day": "2026-07-25"}
+        self.assertEqual(self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"], [])
+        cards = self.client.get(reverse("auction_calendar_random_lots"), params).json()["lots"]
+        self.assertCountEqual([card["id"] for card in cards], expected)
+        for card in cards:
+            credit, artist_id = expected[card["id"]]
+            self.assertEqual(card["artist_source"], credit)
+            self.assertEqual(card["artprice_url"], "https://www.artprice.com/saved-example")
+            url = f"https://www.artprice.com/visual-search/search?filter_idartists={artist_id}&filter_idcategories=2"
+            self.assertEqual(card["artist_artprice_visual_url"], url if artist_id else "")
+        self.assertFalse(ArtistResearchRegistry().qualified_artprice_url(
+            "After Klimt", source="Drouot", source_lot_id="36466749",
+        ))
+
     def test_qualified_discoveries_keep_their_credits_and_only_link_a_unique_full_name(self):
         self.client.force_login(get_user_model().objects.create_user("discovery-links", is_staff=True))
         credits = {
@@ -202,6 +245,7 @@ class CalendarBookmarkFallbackTests(TestCase):
             ("Drouot", "JOAN MIRÓ I FERRÀ", "19928"),
             ("Drouot", "Alexandre CALDER", "4516"),
             ("Invaluable", "Gerald Brockhurst", "3948"),
+            ("Invaluable", "Arthur Dow", "8010"),
             ("Drouot", "D’après Bansky", "282428"),
             ("Drouot", "D’après Yoshimoto Nara", "171599"),
             ("Invaluable", "After Francisco de Goya", "11778"),

@@ -73,6 +73,20 @@ class SaleGeographyTests(SimpleTestCase):
                 self.assert_country("US", auction_house=house, location="New York")
                 self.assert_country("GB", auction_house=house, location="London, UK")
 
+    def test_heritage_urban_art_showcase_is_limited_to_the_dallas_sale(self):
+        sale = {
+            "source": "Heritage", "auction_house": "Heritage Auctions",
+            "event_at": datetime(2027, 1, 12, 17, tzinfo=timezone.utc),
+            "sale_url": "https://fineart.ha.com/c/search.zx?saleNo=16247",
+        }
+        self.assert_country("US", **sale)
+        for change in (
+            {"sale_url": "https://fineart.ha.com/c/search.zx?saleNo=16248"},
+            {"sale_url": ""}, {"event_at": "2027-01-13"}, {"source": "Invaluable"},
+        ):
+            self.assert_country("", **{**sale, **change})
+        self.assert_country("GB", **sale, location="London, UK")
+
     def test_verified_house_aliases_match_complete_names_only(self):
         for house in ("Templum Fine Art Auctions", "Templum Fine art Auction"):
             self.assert_country("ES", auction_house=house)

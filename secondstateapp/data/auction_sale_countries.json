@@ -1572,6 +1572,16 @@
       "verified_at": "2026-12-19"
     },
     {
+      "auction_house": "Heritage Auctions",
+      "source": "Heritage",
+      "date": "2027-01-12",
+      "country_code": "US",
+      "sale_urls": ["https://fineart.ha.com/c/search.zx?saleNo=16247"],
+      "evidence_url": "https://fineart.ha.com/c/auction-home.zx?saleNo=16247",
+      "evidence": "Heritage lists Dallas, Texas, as the auction location for Urban Art Showcase 16247. Lots 42001–42123 open January 12 at 11 a.m. Central (17:00 UTC).",
+      "verified_at": "2026-12-22"
+    },
+    {
       "auction_house": "Hess Fine Art",
       "source": "Invaluable",
       "date": "2027-01-21",
