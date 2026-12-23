@@ -118,10 +118,14 @@
         return {number, time, startTime: time, kind: schedule.kind, sourceUrl: schedule.source_url, minutes: null};
       }
       const start = knownInstant(schedule.session_start_at);
+      const franke = schedule.source_url === "https://www.auktionshaus-franke.de/de/Zeitplan"
+        && lot.auction_house === "Auktionshaus Franke" && ["Drouot", "Auktionshaus Franke"].includes(lot.source)
+        && [Date.UTC(2027, 0, 15, 9), Date.UTC(2027, 0, 16, 9)].includes(start)
+        && (time === start || time === at) && at < start + 86400000;
       if (schedule.kind !== "published_timetable" || at === null || start === null || at < start
         || !Number.isSafeInteger(schedule.first_lot) || !Number.isSafeInteger(schedule.last_lot)
         || number < schedule.first_lot || number > schedule.last_lot
-        || schedule.source_url !== "https://www.dobiaschofsky.com/g246.html") return null;
+        || (!franke && schedule.source_url !== "https://www.dobiaschofsky.com/g246.html")) return null;
       return {number, time: at, startTime: start, kind: schedule.kind, sourceUrl: schedule.source_url,
         firstLot: schedule.first_lot, lastLot: schedule.last_lot, minutes: null};
     }
@@ -186,7 +190,8 @@
       const group = groups.get(key);
       group.count += 1;
       const details = lotArrivalDetails(lot);
-      const time = details && (details.kind === "catalog_estimate" || lot.arrival_schedule?.lot_number != null) ? details.startTime
+      const time = details && (details.kind === "catalog_estimate" || lot.arrival_schedule?.lot_number != null
+        || (details.kind === "published_timetable" && lot.source === "Auktionshaus Franke")) ? details.startTime
         : typeof lot.event_at === "string" && lot.event_at.trim() ? Date.parse(lot.event_at) : NaN;
       if (Number.isFinite(time) && (group.earliestTime === null || time < group.earliestTime)) {
         group.earliestTime = time;

@@ -1602,6 +1602,16 @@
       "verified_at": "2026-12-22"
     },
     {
+      "auction_house": "Heritage Auctions",
+      "source": "Heritage",
+      "date": "2027-01-20",
+      "country_code": "US",
+      "sale_urls": ["https://fineart.ha.com/c/search.zx?saleNo=15279"],
+      "evidence_url": "https://fineart.ha.com/c/auction-home.zx?saleNo=15279",
+      "evidence": "The Illustration Art session lists Dallas, Texas, as its auction location. Lots 18001–18193 begin at noon Central on January 20.",
+      "verified_at": "2026-12-23"
+    },
+    {
       "auction_house": "Hess Fine Art",
       "source": "Invaluable",
       "date": "2027-01-21",
@@ -1610,6 +1620,16 @@
       "evidence_url": "https://www.auctionzip.com/auction-catalog/january-jubilee-auction-of-jewelry-watches-decor-fine-art-and-more_NK6S29TI69",
       "evidence": "The January Jubilee catalog lists Saint Petersburg, Florida, on January 21 at 6 p.m. Eastern (23:00 UTC). George Rodrigue's lot 1396 confirms 1131 4th Street North and links to catalog NK6S29TI69 (https://www.auctionzip.com/auction-lot/lot_a4e8ee7c88).",
       "verified_at": "2026-12-16"
+    },
+    {
+      "auction_house": "Hess Fine Art",
+      "source": "Invaluable",
+      "date": "2027-01-28",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/NK6S29TI69"],
+      "evidence_url": "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69",
+      "evidence": "The rescheduled January Jubilee catalog and lot 1396 list Saint Petersburg, Florida, on January 28 at 6 p.m. Eastern (https://www.auctionzip.com/auction-lot/lot_a4e8ee7c88).",
+      "verified_at": "2026-12-23"
     },
     {
       "auction_house": "Case Auctions",

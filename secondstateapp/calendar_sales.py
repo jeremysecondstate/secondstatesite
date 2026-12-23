@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from .calendar_closing_times_2026 import corrected_lot_close
+from . import calendar_hess_jubilee as jubilee
 from .calendar_linked_sales import _drouot_catalog
 from .calendar_sessions_2026 import SESSION_TIMES, corrected_session_time, drouot_url_matches
 
@@ -77,6 +78,11 @@ def verified_timed_catalog(lot):
 
 def calendar_event_at(event_at, *, source, auction_house, sale_url, is_all_day, source_lot_id="", lot_number="",
                       lot_url="", image_url="", observed_at=None):
+    # A refresh of the original listing must not undo the verified postponement.
+    if (event_at == jubilee.ORIGINAL and not is_all_day and source == "Invaluable"
+            and auction_house == "Hess Fine Art" and sale_url == jubilee.CATALOG
+            and jubilee.matches_listing(source_lot_id, lot_number, lot_url)):
+        return jubilee.RESCHEDULED
     # Drouot catalog 188631 supplied 03:00 CET. Templum publishes 15:00
     # in Barcelona for this live sale, also confirmed by the Invaluable lots.
     # https://templumauctions.com/auction/312-gran-subasta-de-es/

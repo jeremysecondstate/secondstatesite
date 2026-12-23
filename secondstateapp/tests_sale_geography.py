@@ -261,11 +261,22 @@ class SaleGeographyTests(SimpleTestCase):
                 with self.subTest(house=house, changed=changed):
                     self.assert_country("", **{**fields, **changed})
 
+    def test_heritage_illustration_art_requires_dallas_catalog_and_utc_date(self):
+        fields = dict(auction_house="Heritage Auctions", source="Heritage",
+                      event_at=datetime(2027, 1, 20, 18, tzinfo=timezone.utc),
+                      sale_url="https://fineart.ha.com/c/search.zx?saleNo=15279")
+        self.assert_country("US", **fields)
+        self.assert_country("GB", **fields, location="London, UK")
+        for changed in ({"sale_url": fields["sale_url"] + "0"}, {"source": "Invaluable"},
+                        {"event_at": datetime(2027, 1, 21, 18, tzinfo=timezone.utc)}):
+            self.assert_country("", **{**fields, **changed})
+
     def test_hess_january_jubilee_requires_the_verified_catalog(self):
         fields = dict(auction_house="Hess Fine Art", source="Invaluable",
                       event_at=datetime(2027, 1, 21, 23, tzinfo=timezone.utc),
                       sale_url="https://www.invaluable.com/catalog/NK6S29TI69")
         self.assert_country("US", **fields)
+        self.assert_country("US", **{**fields, "event_at": datetime(2027, 1, 28, 23, tzinfo=timezone.utc)})
         self.assert_country("GB", **fields, location="London, UK")
         for changed in (
             {"source": "Drouot"}, {"auction_house": "Hess Fine Art affiliate"},

@@ -83,6 +83,23 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_trillium_starts_at_7001_and_hannams_restarts_on_day_two(self):
+        for number, index in (("7001", 0), ("7002", 1), ("7024", 23)):
+            lot = self.willow(number, auction_house="Trillium Antique Prints & Rare Books",
+                              event_at=datetime(2027, 1, 2, 15, tzinfo=timezone.utc),
+                              sale_url="https://www.invaluable.com/catalog/E93O6GXXQQ")
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("7001", index))
+        for day, catalog, number, first, index in (
+            (4, "190139", "950", "1", 951), (5, "190142", "1000", "1000", 0),
+            (5, "190142", "1030", "1000", 30), (5, "190142", "1919", "1000", 920),
+        ):
+            lot = source_lot(auction_house="Hannam's Auctioneers", lot_number=number,
+                             event_at=datetime(2027, 1, day, 9, 30, tzinfo=timezone.utc),
+                             sale_url=f"https://drouot.com/en/v/{catalog}", lot_url="https://drouot.com/en/l/35448391")
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), (first, index))
+
     def willow(self, number, **changes):
         return source_lot(**(dict(
             source="Invaluable", auction_house="Willow Auction House", lot_number=number,
@@ -112,6 +129,14 @@ class RunningOrderTests(SimpleTestCase):
         lot.source_lot_id, lot.lot_url = "36316385", "https://drouot.com/en/l/36316385"
         self.assertEqual(sale_arrival_estimate(lot)["kind"], "unavailable")
 
+    def test_rossini_withdrawn_timed_listing_does_not_supply_a_close(self):
+        lot = source_lot(auction_house="Rossini", lot_number="340", source_lot_id="36600116",
+                         sale_url="https://drouot.com/en/v/186916", lot_url="https://drouot.com/en/l/36600116",
+                         event_at=datetime(2027, 1, 20, 15, 50, tzinfo=timezone.utc))
+        self.assertEqual(published_lot_arrival(lot), {"kind": "unavailable"})
+        lot.source_lot_id, lot.lot_url = "36600117", "https://drouot.com/en/l/36600117"
+        self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+
     def test_auctioneer_close_is_computed_from_first_close_only(self):
         for minute, second in ((0, 0), (4, 10)):
             lot = self.willow("11", auction_house="Forum Auctions - UK",
@@ -130,6 +155,39 @@ class RunningOrderTests(SimpleTestCase):
         self.assertEqual((estimate["min_lots_per_hour"], estimate["max_lots_per_hour"]), (80, 100))
         lot.sale_url = "https://drouot.com/en/v/190083"
         self.assertIsNone(sale_arrival_estimate(lot))
+
+
+class HessJubileeTests(TestCase):
+    def test_only_original_matching_lots_move_and_cached_refresh_cannot_undo_the_move(self):
+        from importlib import import_module
+        from django.apps import apps
+        from django.db import connection
+        from . import calendar_hess_jubilee as jubilee
+        from .calendar_sales import calendar_event_at
+
+        migration = import_module("secondstateapp.migrations.0068_reschedule_hess_january_jubilee")
+        fields = dict(source="Invaluable", source_lot_id="208175649", auction_house="Hess Fine Art",
+                      event_at=jubilee.ORIGINAL, sale_url=jubilee.CATALOG, lot_number="1396", is_all_day=False,
+                      lot_url="https://www.invaluable.com/auction-lot/blue-dog-1396-c-a4e8ee7c88")
+        lot = watch_lot(**fields, artprice_url="https://www.artprice.com/artist/1", won_by_us=True)
+        other = watch_lot(**{**fields, "source_lot_id": "208175619", "lot_number": "1306"})
+        original = type(lot).objects.values().get(pk=lot.pk)
+        for _ in range(2):
+            migration.reschedule(apps, SimpleNamespace(connection=connection))
+        self.assertEqual(type(lot).objects.values().get(pk=lot.pk), {**original, "event_at": jubilee.RESCHEDULED})
+        other.refresh_from_db()
+        self.assertEqual(other.event_at, jubilee.ORIGINAL)
+        lot.refresh_from_db()
+        card = _lot_json(lot, CALENDAR_ZONE)
+        self.assertEqual(card["calendar_day"], "2027-01-28")
+        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 79)
+        self.assertEqual(calendar_event_at(**fields), jubilee.RESCHEDULED)
+        for changes in ({"source": "Drouot"}, {"lot_number": "1397"}, {"is_all_day": True},
+                        {"lot_url": ""}, {"sale_url": jubilee.CATALOG + "0"},
+                        {"event_at": datetime(2027, 1, 21, 22, tzinfo=timezone.utc)}):
+            incoming = {**fields, **changes}
+            self.assertEqual(calendar_event_at(**incoming), incoming["event_at"])
+
 
 
 class December15ArrivalTests(TestCase):

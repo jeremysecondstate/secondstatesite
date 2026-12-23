@@ -23,6 +23,8 @@ class DirectArrivalTests(TestCase):
                  "https://www.tiroche.co.il/auction/369-israeli-international-art-en/part/2"), 300, 525, 60),
             (lot("Heritage", "2027-01-12T17:00", "42001", "https://fineart.ha.com/c/search.zx?saleNo=16247",
                  house="Heritage Auctions"), 42001, 42123, 77),
+            (lot("Heritage", "2027-01-20T18:00", "18001", "https://fineart.ha.com/c/search.zx?saleNo=15279",
+                 house="Heritage Auctions"), 18001, 18167, 70),
         ):
             with self.subTest(source=row.source):
                 for number in (opening, opening + 1, later):
@@ -67,9 +69,59 @@ class DirectArrivalTests(TestCase):
         self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
         row.event_at -= timedelta(days=1)
         self.assertIsNone(direct_schedule(row))
+        for number in ("5067", "5068"):
+            row = lot(house, "2026-12-29T15:33", number, sale)
+            self.assertEqual(direct_schedule(row)["at"], "2026-12-29T15:35:00+00:00")
+            self.assertEqual(row.event_at.minute, 33)
+            row.event_at += timedelta(minutes=2)
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+            row.event_at += timedelta(minutes=1)
+            self.assertIsNone(direct_schedule(row))
+
+    def test_franke_timetable_restarts_on_saturday_and_preserves_the_friday_block(self):
+        house = "Auktionshaus Franke"
+        for day, catalog, number, item, first, last, clock in (
+            (15, "en/v/189678", 838, 36553659, 838, 845, "09:00"),
+            (15, "en/v/189678", 850, 36553671, 846, 895, "09:10"),
+            (15, "en/v/189678", 1294, 36554055, 1181, 1294, "11:00"),
+            (15, "en/v/189678", 1465, 36554226, 1331, 1499, "13:30"),
+            (16, "de/v/189679", 1508, 36603342, 1508, 1763, "09:00"),
+            (16, "de/v/189679", 2425, 36604259, 2222, 2443, "14:15"),
+            (16, "de/v/189679", 2471, 36604305, 2444, 2489, "15:30"),
+        ):
+            with self.subTest(number=number):
+                row = lot("Drouot", f"2027-01-{day}T09:00", str(number), f"https://drouot.com/{catalog}",
+                          f"https://drouot.com/en/l/{item}-example", house=house)
+                row.source_lot_id = str(item)
+                self.assertEqual(direct_schedule(row), {
+                    "kind": "published_timetable", "session_start_at": row.event_at.isoformat(),
+                    "at": f"2027-01-{day}T{clock}:00+00:00", "first_lot": first, "last_lot": last,
+                    "source_url": "https://www.auktionshaus-franke.de/de/Zeitplan",
+                })
+                for change in (dict(event_at=row.event_at + timedelta(days=1)), dict(sale_url=row.sale_url + "1"),
+                               dict(lot_number="1180A"), dict(source_lot_id="123"), dict(is_all_day=True)):
+                    self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))
+        row = lot(house, "2027-01-15T10:40", "1180",
+                  "https://www.auktionshaus-franke.de/de/objekte/au-75/ac-103/winterauktion_2027/historika-militaria?Lstatus=1")
+        self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+        self.assertEqual(direct_schedule(row)["session_start_at"], "2027-01-15T09:00:00+00:00")
+        row.lot_number = "1181"
+        self.assertIsNone(direct_schedule(row))
 
     def test_timed_lots_are_not_running_order_estimates(self):
         for row, kind in (
+            (lot("Fuji Arts", "2026-12-30T19:17", "1232805", "https://www.fujiarts.com/japanese-print-auctions",
+                 "https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1232805-ine-no-funaya"), "published_closing"),
+            (lot("EBTH", "2026-12-30T00:40:40", "ITMGV78874", "https://www.ebth.com/sales/89937-passport-stories",
+                 "https://www.ebth.com/items/14698718-utagawa-kunisada"), "published_closing"),
+            (lot("EBTH", "2026-12-30T01:13:40", "ITMGV76932", "https://www.ebth.com/sales/90131-grand-estates",
+                 "https://www.ebth.com/items/14705141-offset-lithograph"), "published_closing"),
+            (lot("Bukowskis", "2026-12-30T10:03", "1756208", "https://www.bukowskis.com/en/lots",
+                 "https://www.bukowskis.com/en/lots/1756208-jean-hans-arp-untitled"), "published_closing"),
+            (lot("Pristine Auction", "2026-12-24T03:00", "13666369", "https://www.pristineauction.com/auction/type/daily",
+                 "https://www.pristineauction.com/a13666369-Joshua-Barton"), "scheduled_close"),
+            (lot("Pristine Auction", "2026-12-30T03:00", "13716151", "https://www.pristineauction.com/auction/type/tristar",
+                 "https://www.pristineauction.com/a13716151-Larry-Walker"), "scheduled_close"),
             (lot("Fuji Arts", "2026-12-23T19:37", "1231608", "https://www.fujiarts.com/japanese-print-auctions",
                  "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1231608-mishima"), "published_closing"),
             (lot("Bruun Rasmussen", "2027-01-05T18:03:40", "2701/511", "https://bruun-rasmussen.dk/m/auctions/1008845",

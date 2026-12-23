@@ -8,6 +8,48 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("Trillium starts at 7001 and Hannam's second session resets the offset", () => {
+  const zone = "America/Los_Angeles";
+  for (const [first, lot, position, start, source, expected] of [
+    ["7001", "7001", 0, "2027-01-02T15:00Z", "www.auctionzip.com/auction-catalog/lot_E93O6GXXQQ", "7:00 AM"],
+    ["7001", "7024", 23, "2027-01-02T15:00Z", "www.auctionzip.com/auction-catalog/lot_E93O6GXXQQ", "7:23 AM"],
+    ["1000", "1030", 30, "2027-01-05T09:30Z", "drouot.com/en/v/190142", "2:00 AM"],
+  ]) {
+    const card = {event_at: start, lot_number: lot, arrival_estimate: {
+      kind: "catalog_estimate", session_start_at: start, lot_number: lot, first_lot: first,
+      preceding_lots: position, lots_per_hour: 60, source_url: "https://" + source, basis: "Catalog order",
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
+  }
+});
+
+test("Franke timetable keeps each session and category clock separate", () => {
+  const zone = "America/Los_Angeles";
+  const block = (day, number, first, last, clock, direct = false) => {
+    const start = "2027-01-" + day + "T09:00Z", at = "2027-01-" + day + "T" + clock + "Z";
+    return {artist: String(number), auction_house: "Auktionshaus Franke", source: direct ? "Auktionshaus Franke" : "Drouot",
+      lot_number: String(number), event_at: direct ? at : start, time: "1:00 AM", arrival_schedule: {
+        kind: "published_timetable", session_start_at: start, at, first_lot: first, last_lot: last,
+        source_url: "https://www.auktionshaus-franke.de/de/Zeitplan",
+      }};
+  };
+  const opening = block(15, 838, 838, 845, "09:00");
+  const direct = block(15, 1180, 1121, 1180, "10:40", true);
+  const next = block(16, 2470, 2444, 2489, "15:30");
+  for (const [card, time] of [[opening, "1:00 AM"], [direct, "2:40 AM"], [next, "7:30 AM"]]) {
+    const [artist] = CalendarArtists.summarize([card]);
+    assert.equal(artist.earliestTime, Date.parse(card.arrival_schedule.session_start_at));
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), time);
+    assert.equal(CalendarArtists.formatArrival(artist, zone), time);
+  }
+  const artists = CalendarArtists.summarize([next, direct, opening]);
+  assert.deepEqual(names(CalendarArtists.sorted(artists, "arrival_asc")), ["838", "1180", "2470"]);
+  for (const changed of [{lot_number: "1181"}, {auction_house: "Other"}, {event_at: next.event_at}]) {
+    assert.equal(CalendarArtists.lotArrivalDetails({...direct, ...changed}), null);
+  }
+});
+
 test("opening, inserts and a second auction use session positions on cards and artist summaries", () => {
   const start = "2027-01-13T16:00:00+00:00";
   const makeLot = (number, position, artist = "Printmaker") => ({

@@ -554,7 +554,7 @@
 <script src="{% static 'secondstateapp/archive_bid_board.js' %}?v=archive-fx-evidence-20261028"></script>
 <script src="{% static 'secondstateapp/saved_bid_board.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_currency.js' %}?v=usd-20261021"></script>
-<script src="{% static 'secondstateapp/calendar_artists.js' %}?v=session-order-20261223"></script>
+<script src="{% static 'secondstateapp/calendar_artists.js' %}?v=franke-timetable-20261223"></script>
 <script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=track-catalog-20261221"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261218"></script>
@@ -3794,7 +3794,8 @@
   const galleryArtistKey = (lot) => String(lot.artist_sort_key || lot.artist || "");
 
   const galleryTime = (lot) => {
-    if (lot.arrival_estimate?.kind === "catalog_estimate" || lot.arrival_schedule?.lot_number != null) {
+    if (lot.arrival_estimate?.kind === "catalog_estimate" || lot.arrival_schedule?.lot_number != null
+      || (lot.arrival_schedule?.kind === "published_timetable" && lot.source === "Auktionshaus Franke")) {
       return window.CalendarArtists.lotArrivalDetails(lot)?.startTime ?? null;
     }
     if (typeof lot.event_at !== "string" || !lot.event_at.trim()) return null;

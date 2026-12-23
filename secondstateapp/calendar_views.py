@@ -414,6 +414,11 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     display_time = lot
     if arrival_schedule and arrival_schedule.get("lot_number") and arrival_schedule.get("at"):
         display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_schedule["at"]), is_all_day=False)
+    if (arrival_schedule and arrival_schedule["kind"] == "published_timetable"
+            and lot.source == "Auktionshaus Franke"):
+        # The house imports the category clock, while Drouot lists the session opening.
+        display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_schedule["session_start_at"]),
+                                       is_all_day=False)
     if arrival_estimate and arrival_estimate.get("kind") == "catalog_estimate":
         display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_estimate["session_start_at"]),
                                        is_all_day=False)

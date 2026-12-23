@@ -103,6 +103,10 @@ def scheduled_catalog_close(lot):
     rule, start, positions = session
     number = str(lot.lot_number)
     at = lot.event_at
+    # A withdrawn listing can retain its original clock even after the
+    # auctioneer has removed it from a timed sale.
+    if str(lot.source_lot_id) in rule.get("exclude_ids", ()):
+        return {"kind": "unavailable"}
     if positions:
         index = positions.get(number.upper())
         if index is None:

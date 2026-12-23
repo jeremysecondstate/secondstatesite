@@ -4,15 +4,24 @@ import re
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
+from .calendar_sessions_2026 import drouot_url_matches
+
 UTC = timezone.utc
 
 _DURAN = "https://fernandoduran.com/es/auctions/current-upcoming-auctions/subasta-de-ocasion-127.html"
 _TIROCHE = "https://www.tiroche.co.il/auction/369-israeli-international-art-en/part/2"
-_HERITAGE = "https://fineart.ha.com/c/search.zx?saleNo=16247"
+# Session 1 in each compact catalog is consecutive. The proxy cutoff is
+# ten minutes before the live session, never the start for an estimate.
+# https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=16247
+# https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=15279
+_HERITAGE = {
+    "https://fineart.ha.com/c/search.zx?saleNo=16247": (datetime(2027, 1, 12, 17, tzinfo=UTC), 42001, 42123, 77),
+    "https://fineart.ha.com/c/search.zx?saleNo=15279": (datetime(2027, 1, 20, 18, tzinfo=UTC), 18001, 18193, 70),
+}
 
 
 def direct_estimate(lot):
-    """Only count through verified consecutive parts of these three catalogs."""
+    """Only count through verified consecutive parts of these catalogs."""
     source = getattr(lot, "source", "")
     if source not in {"Fernando Durán", "Tiroche Auction House", "Heritage"}:
         return None
@@ -42,14 +51,13 @@ def direct_estimate(lot):
         first = 300
         evidence = "https://www.liveauctioneers.com/catalog/442189_israeli-and-international-art-auction-part-b/"
     else:
-        # Session 1 starts at 11 Central. Proxy bidding ends ten minutes earlier.
-        # https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=16247
-        start = datetime(2027, 1, 12, 17, tzinfo=UTC)
-        if (lot.auction_house != "Heritage Auctions" or lot.sale_url != _HERITAGE
-                or lot.is_all_day or event != start or not 42001 <= number <= 42123):
+        session = _HERITAGE.get(lot.sale_url)
+        if not session or lot.auction_house != "Heritage Auctions" or lot.is_all_day:
             return None
-        first, pace = 42001, 77
-        evidence = "https://fineart.ha.com/c/auction-home.zx?saleNo=16247"
+        start, first, last, pace = session
+        if event != start or not first <= number <= last:
+            return None
+        evidence = lot.sale_url.replace("/search.zx", "/auction-home.zx")
     return {
         "kind": "catalog_estimate", "session_start_at": start.isoformat(),
         "first_lot": str(first), "lot_number": printed, "preceding_lots": number - first,
@@ -75,7 +83,7 @@ for _number, _clock in enumerate((
     1133, 1134, 1134, 1134, 1134, 1135, 1136, 1136, 1515, 1515,
     1516, 1516, 1516, 1517, 1517, 1518, 1518, 1519, 1519, 1519,
     1520, 1520, 1521, 1526, 1526, 1527, 1527, 1527, 1528, 1528,
-    1529, 1529, 1529, 1530, 1530, 1531, 1533, 1533,
+    1529, 1529, 1529, 1530, 1530, 1531, 1535, 1535,
 ), start=5001):
     _CUXHAVEN_CALLS[_number] = (30 if _number <= 5013 else 29, _clock)
 _DROUOT_189387_TIMES = {5022: 1122, 5024: 1123, 5027: 1000, 5028: 1000, 5032: 1133}
@@ -95,9 +103,62 @@ def _cuxhaven_call(lot, printed):
             accepted.add(datetime(2026, 12, 29, *divmod(_DROUOT_189387_TIMES[number], 100), tzinfo=UTC))
     elif lot.source != "Auktionshalle Cuxhaven" or lot.sale_url != _CUXHAVEN:
         return None
+    elif number in (5067, 5068):
+        # The original listings said 16:33 CET. Both item pages and the
+        # updated Grafik/Gerahmtes timetable now show 16:35 CET.
+        # https://www.auktionshalle-cuxhaven.com/browse.php?order_by_sort=losnummer_asc&block=145&search_closed=n&search_category=116&page=2
+        accepted.add(datetime(2026, 12, 29, 15, 33, tzinfo=UTC))
     if lot.event_at not in accepted:
         return None
     return {"kind": "house_call", "at": at.isoformat(), "source_url": _CUXHAVEN, "lot_number": printed}
+
+
+# Franke Winterauktion, Nürnberg. The published category openings (CET)
+# take precedence over estimates from a platform's partial running order.
+# Drouot skips the entire 1121–1180 block and four further numbers on Friday.
+_FRANKE_TIMETABLE = "https://www.auktionshaus-franke.de/de/Zeitplan"
+_FRANKE_HISTORIKA = (
+    "https://www.auktionshaus-franke.de/de/objekte/au-75/ac-103/winterauktion_2027/historika-militaria?Lstatus=1"
+)
+_FRANKE_BLOCKS = {
+    15: ("189678", (
+        (838, 845, 1000), (846, 895, 1010), (896, 942, 1025), (943, 948, 1040),
+        (949, 955, 1045), (956, 1031, 1050), (1032, 1120, 1110), (1121, 1180, 1140),
+        (1181, 1294, 1200), (1295, 1314, 1400), (1315, 1330, 1415),
+        (1331, 1499, 1430), (1500, 1507, 1525),
+    )),
+    16: ("189679", (
+        (1508, 1763, 1000), (1764, 1929, 1145), (1930, 1972, 1240), (1973, 2017, 1300),
+        (2018, 2103, 1400), (2104, 2153, 1435), (2154, 2221, 1450), (2222, 2443, 1515),
+        (2444, 2489, 1630), (2490, 2581, 1645), (2582, 2589, 1720),
+    )),
+}
+
+
+def _franke_timetable(lot, printed):
+    day = lot.event_at.astimezone(UTC).day
+    if day not in _FRANKE_BLOCKS or not re.fullmatch(r"[1-9][0-9]{2,3}", printed):
+        return None
+    catalog, blocks = _FRANKE_BLOCKS[day]
+    start = datetime(2027, 1, day, 9, tzinfo=UTC)
+    number = int(printed)
+    if lot.source == "Drouot":
+        item = str(getattr(lot, "source_lot_id", ""))
+        if (lot.event_at != start or not drouot_url_matches(lot.sale_url, "v", catalog)
+                or not item.isdigit() or not drouot_url_matches(lot.lot_url, "l", item)):
+            return None
+    elif (lot.source != "Auktionshaus Franke" or lot.sale_url != _FRANKE_HISTORIKA
+          or lot.event_at != datetime(2027, 1, 15, 10, 40, tzinfo=UTC) or not 1121 <= number <= 1180):
+        return None
+    for first, last, clock in blocks:
+        if first <= number <= last:
+            hour, minute = divmod(clock, 100)
+            return {
+                "kind": "published_timetable", "session_start_at": start.isoformat(),
+                "at": start.replace(hour=hour - 1, minute=minute).isoformat(),
+                "first_lot": first, "last_lot": last, "source_url": _FRANKE_TIMETABLE,
+            }
+    return None
 
 
 # For timed auctions the provider already supplied the item clock, including
@@ -110,13 +171,16 @@ _EBTH_DAYS = {
         (27, (88199, 89789, 89935, 89853, 89999, 90129)),
         (28, (89997, 90981, 90752)),
         (29, (90000, 89790, 89936, 90975, 90852, 90130)),
-        (30, (89791, 90803)),
+        (30, (89791, 90803, 89937, 90131)),
     ) for sale in sales
 }
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # https://pristineauction.zendesk.com/hc/en-us/articles/22411572304919-Auction-Types
 # https://www.pristineauction.com/default/index/auction-policy
-_PRISTINE_DAYS = {"classic": 24, "fine-art": 25, "pop-culture": 26, "showcase": 26, "elite": 28, "sports-gear": 29}
+_PRISTINE_DAYS = {
+    "classic": 24, "daily": 24, "fine-art": 25, "pop-culture": 26, "showcase": 26,
+    "elite": 28, "sports-gear": 29, "tristar": 30,
+}
 # https://goldin.co/auction-calendar and https://goldin.co/faq
 _GOLDIN_EXTENDED = {
     "202603-0420-4318-1974c66e-efe2-4ff2-9c16-e0df44a37496": datetime(2026, 12, 29, 3, tzinfo=UTC),
@@ -133,6 +197,10 @@ def _timed_kind(lot, event, link):
         if lot.auction_house == "Bukowskis" and sale == "https://www.bukowskis.com/en/lots":
             if datetime(2026, 12, 23, tzinfo=UTC) <= event < datetime(2026, 12, 29, tzinfo=UTC):
                 return "published_closing"
+            if (event.date().isoformat() in {"2026-12-30", "2026-12-31"}
+                    and re.fullmatch(r"[0-9]{7}", str(lot.lot_number))
+                    and link.path.startswith(f"/en/lots/{lot.lot_number}-")):
+                return "published_closing"
         elif lot.auction_house == "Bukowskis · themed online auctions":
             theme = re.fullmatch(r"https://www\.bukowskis\.com/en/auctions/online/(F947|E1420|F925)/lots", sale)
             if theme and event.date() == datetime(2026, 12, 29 if theme[1] == "F947" else 30).date():
@@ -148,7 +216,7 @@ def _timed_kind(lot, event, link):
         return None
     elif source == "Fuji Arts":
         if (sale == "https://www.fujiarts.com/japanese-print-auctions"
-                and datetime(2026, 12, 23, 18, tzinfo=UTC) <= event < datetime(2026, 12, 30, tzinfo=UTC)):
+                and datetime(2026, 12, 23, 18, tzinfo=UTC) <= event <= datetime(2026, 12, 30, 19, 17, tzinfo=UTC)):
             return "published_closing"
     elif source == "Bruun Rasmussen":
         if (sale == "https://bruun-rasmussen.dk/m/auctions/1008845" and link.path.startswith("/m/lots/")
@@ -196,6 +264,8 @@ def direct_schedule(lot):
     printed = str(lot.lot_number)
     if lot.auction_house == "Auktionshalle Cuxhaven":
         return _cuxhaven_call(lot, printed)
+    if lot.auction_house == "Auktionshaus Franke":
+        return _franke_timetable(lot, printed)
     if lot.source not in {"Bukowskis", "Dorotheum", "Fuji Arts", "Bruun Rasmussen", "Strauss & Co", "EBTH",
                           "Gardner Galleries", "Heffel", "Pristine Auction", "Goldin"}:
         return None
