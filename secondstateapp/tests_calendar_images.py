@@ -351,6 +351,69 @@ class CalendarSavedImageSyncTests(TestCase):
     def image_files(self):
         return list(Path(self.temporary.name).rglob("*.*"))
 
+    def photo_record(self, number):
+        source_id = str(36500000 + number)
+        fields = dict(source="Drouot", source_lot_id=source_id, lot_number=str(number),
+                      sale_url="https://drouot.com/en/v/190104",
+                      lot_url=f"https://drouot.com/en/l/{source_id}-print",
+                      image_url=f"https://cdn.drouot.com/d/lot/ftall/1689/190104/{number:032x}")
+        lot = watch_lot(**fields, current_bid=125, random_lot=True,
+                        artprice_url="https://www.artprice.com/artist/123/example/lots/pasts")
+        return dict(fields, id=lot.pk, saved_image_base64=encoded_image(image_format="PNG"))
+
+    def save_photos(self, lots, **extra):
+        return self.client.post(self.endpoint, {"mode": "save_photos", "lots": lots, **extra},
+                                content_type="application/json", HTTP_X_API_KEY="saved-image-test-key")
+
+    def test_save_photos_changes_only_the_photo_and_rejects_replacement(self):
+        record = self.photo_record(24)
+        before = AuctionWatchLot.objects.values().get()
+        response = self.save_photos([record])
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"ok": True, "images_saved": 1})
+        after = AuctionWatchLot.objects.values().get()
+        self.assertEqual(after, dict(before, image_url=after["image_url"]))
+        self.assertRegex(after["image_url"], r"^/media/calendar-lots/[0-9a-f]{64}\.jpg$")
+        saved, = self.image_files()
+        self.assertEqual(saved.name, Path(after["image_url"]).name)
+        self.assertEqual(saved.read_bytes(), prepare_saved_calendar_image(record["saved_image_base64"]))
+        replacement = dict(record, saved_image_base64=encoded_image(color="blue"))
+        self.assertEqual(self.save_photos([replacement]).status_code, 409)
+        self.assertEqual(AuctionWatchLot.objects.values().get(), after)
+        self.assertEqual(self.image_files(), [saved])
+
+    def test_save_photos_rejects_unauthorized_or_malformed_batches_before_writing(self):
+        first, second = self.photo_record(24), self.photo_record(25)
+        before = list(AuctionWatchLot.objects.values())
+        response = self.client.post(self.endpoint, {"mode": "save_photos", "lots": [first]},
+                                    content_type="application/json")
+        self.assertEqual(response.status_code, 401)
+        for lots, extra in (([first, first], {}), ([first], {"artist_links": []}),
+                            ([first, dict(second, current_bid=0)], {}),
+                            ([first, dict(second, saved_image_base64="bm90IGFuIGltYWdl")], {})):
+            self.assertEqual(self.save_photos(lots, **extra).status_code, 400)
+            self.assertEqual(list(AuctionWatchLot.objects.values()), before)
+            self.assertEqual(self.image_files(), [])
+
+    def test_save_photos_stale_second_lot_prevents_both_writes(self):
+        first, second = self.photo_record(24), self.photo_record(25)
+        lot = AuctionWatchLot.objects.filter(pk=second["id"])
+        original = lot.values().get()
+        for change in ({"active": False}, {"superseded_by_id": first["id"]}, {"lot_number": "25A"},
+                       {"lot_url": second["lot_url"] + "-new"}, {"sale_url": "https://drouot.com/en/v/190105"},
+                       {"image_url": second["image_url"][:-1] + "a"}, {"source_lot_id": "36500026"}, None):
+            with self.subTest(change=change):
+                if change:
+                    lot.update(**change)
+                else:
+                    lot.delete()
+                before = list(AuctionWatchLot.objects.values())
+                self.assertEqual(self.save_photos([first, second]).status_code, 409)
+                self.assertEqual(list(AuctionWatchLot.objects.values()), before)
+                self.assertEqual(self.image_files(), [])
+                if change:
+                    lot.update(**{key: original[key] for key in change})
+
     def test_sync_saves_valid_image_and_reuses_the_same_file_on_repeated_upload(self):
         first = self.sync()
         self.assertEqual(first.status_code, 200)

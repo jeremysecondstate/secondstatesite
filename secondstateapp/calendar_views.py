@@ -3431,6 +3431,43 @@ def _create_random_lots(prepared, zone):
     })
 
 
+def _save_calendar_photos(payload):
+    """Cache photos for existing listings without replaying a full auction import."""
+    records = payload["lots"]
+    if set(payload) != {"mode", "lots"} or not 1 <= len(records) <= 32:
+        return JsonResponse({"ok": False, "error": "Supply 1–32 photos without other changes."}, status=400)
+
+    identity = ("source", "source_lot_id", "lot_number", "sale_url", "lot_url", "image_url")
+    fields = {"id", "saved_image_base64", *identity}
+    prepared = {}
+    for index, row in enumerate(records):
+        if (not isinstance(row, dict) or set(row) != fields
+                or type(row["id"]) is not int or not 0 < row["id"] < 2**63 or row["id"] in prepared
+                or not all(isinstance(row[key], str) and row[key] for key in identity)
+                or not row["image_url"].startswith("https://")
+                or _calendar_image_url(row["image_url"]) != row["image_url"]):
+            return JsonResponse({"ok": False, "error": f"Invalid photo identity at lots[{index}]."}, status=400)
+        try:
+            prepared[row["id"]] = (row, prepare_saved_calendar_image(row["saved_image_base64"]))
+        except ValueError as exc:
+            return JsonResponse({"ok": False, "error": f"lots[{index}]: {exc}"}, status=400)
+
+    # Lock in a stable order and verify the entire batch before writing any files.
+    # A newer observation or an already saved photo must win over a stale upload.
+    with transaction.atomic():
+        lots = list(AuctionWatchLot.objects.select_for_update().filter(
+            pk__in=prepared, active=True, superseded_by__isnull=True,
+        ).only(*identity).order_by("pk"))
+        if len(lots) != len(prepared) or any(
+            getattr(lot, key) != prepared[lot.pk][0][key] for lot in lots for key in identity
+        ):
+            return JsonResponse({"ok": False, "error": "Lot or photo changed. Refresh the batch."}, status=409)
+        for lot in lots:
+            lot.image_url = store_saved_calendar_image(prepared[lot.pk][1])
+        AuctionWatchLot.objects.bulk_update(lots, ["image_url"])
+    return JsonResponse({"ok": True, "images_saved": len(lots)})
+
+
 @csrf_exempt
 @require_POST
 def sync_auction_calendar(request):
@@ -3454,6 +3491,8 @@ def sync_auction_calendar(request):
     if len(payload["lots"]) > MAX_SYNC_LOTS:
         return JsonResponse({"ok": False, "error": f"At most {MAX_SYNC_LOTS} lots may be synced at once."}, status=400)
     mode = payload.get("mode")
+    if mode == "save_photos":
+        return _save_calendar_photos(payload)
     if mode not in (None, RANDOM_LOTS_CREATE_MODE):
         return JsonResponse({"ok": False, "error": "Unknown sync mode."}, status=400)
     create_only = mode == RANDOM_LOTS_CREATE_MODE
