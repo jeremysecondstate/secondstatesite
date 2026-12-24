@@ -261,6 +261,16 @@ class SaleGeographyTests(SimpleTestCase):
                 with self.subTest(house=house, changed=changed):
                     self.assert_country("", **{**fields, **changed})
 
+    def test_heritage_photography_only_for_the_dallas_session(self):
+        fields = dict(auction_house="Heritage Auctions", source="Heritage",
+                      event_at=datetime(2027, 1, 13, 19, tzinfo=timezone.utc),
+                      sale_url="https://fineart.ha.com/c/search.zx?saleNo=14244")
+        self.assert_country("US", **fields)
+        self.assert_country("GB", **fields, location="London, UK")
+        for change in ({"event_at": fields["event_at"].replace(day=14)}, {"source": "Drouot"},
+                       {"sale_url": fields["sale_url"] + "0"}):
+            self.assert_country("", **{**fields, **change})
+
     def test_heritage_illustration_art_requires_dallas_catalog_and_utc_date(self):
         fields = dict(auction_house="Heritage Auctions", source="Heritage",
                       event_at=datetime(2027, 1, 20, 18, tzinfo=timezone.utc),

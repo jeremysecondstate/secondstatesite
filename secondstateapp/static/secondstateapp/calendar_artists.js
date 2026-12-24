@@ -37,10 +37,15 @@
     const {preceding_lots: position, lots_per_hour: pace, first_lot: first, source_url: sourceUrl, basis} = estimate;
     const match = /^(\d+)(?:[a-z]+|-[a-z0-9]+)?$/i.exec(printed);
     const trusted = /^https:\/\/(?:www\.auctionzip\.com|www\.liveauctioneers\.com|drouot\.com|fineart\.ha\.com|fernandoduran\.com)\//;
+    const directCatalog = (lot.source === "Doyle" && sourceUrl === "https://doyle.com/auction/search/?au=9281")
+      || (lot.source === "Easy Live Auction" && /^https:\/\/www\.easyliveauction\.com\/catalogue\/[a-f0-9]{32}\/[a-f0-9]{32}\/[a-z0-9-]+\/\?currentPage=\d+$/.test(sourceUrl))
+      || (lot.source === "Invaluable" && /^https:\/\/www\.invaluable\.com\/catalog\/[A-Z0-9]{10}$/.test(sourceUrl));
     const dateOnly = lot.source === "Tiroche Auction House" && lot.event_at === null
       && start === Date.UTC(2027, 0, 3, 17) && lot.calendar_day === "2027-01-03";
-    if (!match || estimate.lot_number !== printed || !trusted.test(sourceUrl) || !basis
-      || start === null || (!dateOnly && (time === null || Math.abs(time - start) > 7200000))
+    const resumed = lot.source === "Drouot" && sourceUrl === "https://drouot.com/en/v/187686"
+      && first === "131" && time === Date.UTC(2027, 0, 13, 9, 30) && start === Date.UTC(2027, 0, 13, 13);
+    if (!match || estimate.lot_number !== printed || (!trusted.test(sourceUrl) && !directCatalog) || !basis
+      || start === null || (!dateOnly && !resumed && (time === null || Math.abs(time - start) > 7200000))
       || !Number.isSafeInteger(position) || position < 0 || position > 100000
       || !Number.isFinite(pace) || pace <= 0 || pace > 1000 || !first || (position === 0) !== (first === printed)) return null;
     const minutes = position * 60 / pace;
@@ -59,15 +64,26 @@
     const {kind, source_url: sourceUrl} = schedule;
     if (!printed || schedule.lot_number !== printed || at === null || time === null) return null;
     if (kind === "house_call") {
-      if (lot.auction_house !== "Auktionshalle Cuxhaven" || !["Drouot", "Auktionshalle Cuxhaven"].includes(lot.source)
-        || sourceUrl !== "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
-        || Math.abs(at - time) > 21600000) return null;
+      const cuxhaven = lot.auction_house === "Auktionshalle Cuxhaven" && ["Drouot", "Auktionshalle Cuxhaven"].includes(lot.source)
+        && sourceUrl === "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html";
+      const setdart = lot.auction_house === "Setdart.com" && ["Drouot", "Setdart.com"].includes(lot.source)
+        && /^https:\/\/www\.setdart\.com\/subasta\/catalogo\/[a-z0-9-]+\/cm=(?:2556|2505\/cmg=45[01]|2568)\/$/.test(sourceUrl)
+        && at >= time && at - time < 7 * 3600000;
+      if (!setdart && !(cuxhaven && Math.abs(at - time) <= 21600000)) return null;
     } else {
       if (!["published_closing", "scheduled_close", "extended_bidding"].includes(kind)
         || sourceUrl !== lot.lot_url || !/^https:\/\//.test(sourceUrl)) return null;
       if (lot.source === "Invaluable") {
         const m = /^https:\/\/(?:www\.)?invaluable\.com\/auction-lot\/[^/]+-(\d+[a-z]*)-c-[a-f0-9]{10}\/?$/i.exec(sourceUrl);
         if (!m || m[1].toLowerCase() !== printed.toLowerCase() || Math.abs(at - time) >= 86400000) return null;
+      } else if (lot.source === "Dorotheum" && kind === "published_closing" && time === Date.UTC(2027, 0, 5, 13) && at !== time) {
+        const number = Number(printed);
+        if (!Number.isInteger(number) || number < 15 || number > 133 || number === 121
+          || sourceUrl.replace(/\/$/, "") !== "https://www.dorotheum.com/en/l/" + (10453753 + 3 * number)
+          || at !== time + Math.floor(number / 3) * 60000) return null;
+      } else if (lot.source === "EBTH" && kind === "published_closing" && time % 60000 === 0
+        && /^https:\/\/www\.ebth\.com\/items\/\d+-/.test(sourceUrl)) {
+        if (![0, 20000, 40000].includes(at - time)) return null;
       } else if (at !== time) return null;
     }
     // EBTH and Bruun supply item codes. Keep the complete printed identifier in summaries.

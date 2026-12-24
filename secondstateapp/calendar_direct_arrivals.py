@@ -1,7 +1,7 @@
 """Auctioneer schedules for direct listings, without changing source observations."""
 
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 from .calendar_sessions_2026 import drouot_url_matches
@@ -14,8 +14,10 @@ _TIROCHE = "https://www.tiroche.co.il/auction/369-israeli-international-art-en/p
 # ten minutes before the live session, never the start for an estimate.
 # https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=16247
 # https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=15279
+# https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=14244
 _HERITAGE = {
     "https://fineart.ha.com/c/search.zx?saleNo=16247": (datetime(2027, 1, 12, 17, tzinfo=UTC), 42001, 42123, 77),
+    "https://fineart.ha.com/c/search.zx?saleNo=14244": (datetime(2027, 1, 13, 19, tzinfo=UTC), 38001, 38114, 99),
     "https://fineart.ha.com/c/search.zx?saleNo=15279": (datetime(2027, 1, 20, 18, tzinfo=UTC), 18001, 18193, 70),
 }
 
@@ -83,7 +85,7 @@ for _number, _clock in enumerate((
     1133, 1134, 1134, 1134, 1134, 1135, 1136, 1136, 1515, 1515,
     1516, 1516, 1516, 1517, 1517, 1518, 1518, 1519, 1519, 1519,
     1520, 1520, 1521, 1526, 1526, 1527, 1527, 1527, 1528, 1528,
-    1529, 1529, 1529, 1530, 1530, 1531, 1535, 1535,
+    1529, 1529, 1529, 1530, 1530, 1531, 1535, 1535, 1536,
 ), start=5001):
     _CUXHAVEN_CALLS[_number] = (30 if _number <= 5013 else 29, _clock)
 _DROUOT_189387_TIMES = {5022: 1122, 5024: 1123, 5027: 1000, 5028: 1000, 5032: 1133}
@@ -161,6 +163,47 @@ def _franke_timetable(lot, printed):
     return None
 
 
+# Setdart publishes "Hora estimada" for each item, including the gaps
+# in its sequence. These three timetables display the minute containing
+# each 50-second slot. Do not extrapolate beyond the verified ranges.
+_SETDART = {
+    "189865": (datetime(2026, 12, 30, 15, tzinfo=UTC), 174, 6,
+               "https://www.setdart.com/subasta/catalogo/objetos-de-arte-y-diseno-moderno-miercoles-30-de-diciembre/cm=2556/"),
+    "189946": (datetime(2027, 1, 7, 14, tzinfo=UTC), 223, 218,
+               "https://www.setdart.com/subasta/catalogo/contemporary-art-thursday-january-7/cm=2505/cmg=450/"),
+    "190148": (datetime(2027, 1, 13, 11, 30, tzinfo=UTC), 444, None,
+               "https://www.setdart.com/subasta/catalogo/objetos-singulares-para-coleccionistas-miercoles-13-de-enero/cm=2568/"),
+}
+
+
+def _setdart_call(lot, printed):
+    if not re.fullmatch(r"[1-9][0-9]{0,2}", printed):
+        return None
+    number = int(printed)
+    if lot.source == "Setdart.com":
+        start, _, _, url = _SETDART["189865"]
+        if (lot.sale_url != "https://www.setdart.com/subasta/catalogo/modern-art-and-design-objects-wednesday-december-30/cm=2556"
+                or str(lot.source_lot_id) != "40039527" or number != 175 or lot.event_at != start):
+            return None
+    elif lot.source == "Drouot":
+        item = str(lot.source_lot_id)
+        if not item.isdigit() or not drouot_url_matches(lot.lot_url, "l", item):
+            return None
+        for catalog, (start, last, omitted, url) in _SETDART.items():
+            if lot.event_at == start and drouot_url_matches(lot.sale_url, "v", catalog):
+                if number > last or number == omitted:
+                    return {"kind": "unavailable"}
+                if catalog == "189946" and number <= 78:
+                    url = "https://www.setdart.com/subasta/catalogo/contemporary-art-prints-and-photography-thursday-january-7/cm=2505/cmg=451/"
+                break
+        else:
+            return None
+    else:
+        return None
+    at = start + timedelta(minutes=(number - 1) * 50 // 60)
+    return {"kind": "house_call", "at": at.isoformat(), "source_url": url, "lot_number": printed}
+
+
 # For timed auctions the provider already supplied the item clock, including
 # seconds when available. Never use inventory IDs as offsets from those clocks.
 _EBTH_DAYS = {
@@ -191,13 +234,34 @@ _GOLDIN_EXTENDED = {
 }
 
 
+# The published saleEndsAt on these EBTH item pages includes seconds
+# omitted from the imported minute. Match the original UTC minute too,
+# so extensions and refreshed timestamps always win.
+_EBTH_SECONDS = {
+    "14704009": (1798591800, 20), "14698814": (1798246560, 20), "14700659": (1798246560, 40),
+    "14701341": (1798332540, 40), "14698683": (1798159560, 40), "14703979": (1798331640, 20),
+    "14703190": (1798505100, 40), "14698617": (1798247580, 20), "14700539": (1798248240, 20),
+    "14701653": (1798334820, 20), "14701654": (1798337400, 40), "14700662": (1798245180, 40),
+    "14704006": (1798333860, 40), "14703997": (1798504560, 40), "14704012": (1798505100, 40),
+    "14698525": (1798247760, 40), "14688981": (1798421280, 20), "14698616": (1798596000, 20),
+    "14704005": (1798590600, 20), "14704013": (1798590900, 40),
+}
+
+# ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
+_ARTBID_DAYS = {
+    5174: "2026-12-23", 5171: "2026-12-25", 5173: "2026-12-26", 5175: "2026-12-27",
+    5176: "2026-12-28", 5177: "2026-12-29", 5178: "2026-12-29", 5180: "2027-01-01",
+    5182: "2027-01-03", 5184: "2027-01-04",
+}
+
+
 def _timed_kind(lot, event, link):
     source, sale = lot.source, lot.sale_url
     if source == "Bukowskis":
         if lot.auction_house == "Bukowskis" and sale == "https://www.bukowskis.com/en/lots":
             if datetime(2026, 12, 23, tzinfo=UTC) <= event < datetime(2026, 12, 29, tzinfo=UTC):
                 return "published_closing"
-            if (event.date().isoformat() in {"2026-12-30", "2026-12-31"}
+            if (event.date().isoformat() in {"2026-12-30", "2026-12-31", "2027-01-01"}
                     and re.fullmatch(r"[0-9]{7}", str(lot.lot_number))
                     and link.path.startswith(f"/en/lots/{lot.lot_number}-")):
                 return "published_closing"
@@ -214,10 +278,31 @@ def _timed_kind(lot, event, link):
             return "published_closing"
     elif lot.auction_house != source:
         return None
-    elif source == "Fuji Arts":
-        if (sale == "https://www.fujiarts.com/japanese-print-auctions"
-                and datetime(2026, 12, 23, 18, tzinfo=UTC) <= event <= datetime(2026, 12, 30, 19, 17, tzinfo=UTC)):
+    elif source == "ArtBid":
+        match = re.fullmatch(r"https://artbid\.pt/en/auction/(\d+)/[a-z0-9-]+", sale)
+        if (match and _ARTBID_DAYS.get(int(match[1])) == event.date().isoformat()
+                and link.path.startswith(f"/en/lot/{lot.source_lot_id}-")):
             return "published_closing"
+    elif source == "K Auction":
+        # Premium 234 closes in five-minute blocks starting at 16:00 KST.
+        if (sale == "https://www.k-auction.com/Auction/Premium/234"
+                and link.path == f"/Auction/Premium/234/{lot.source_lot_id}"
+                and datetime(2026, 12, 24, 7, tzinfo=UTC) <= event <= datetime(2026, 12, 24, 8, tzinfo=UTC)
+                and not (event.minute % 5 or event.second or event.microsecond)):
+            return "published_closing"
+    elif source == "Fuji Arts":
+        if sale != "https://www.fujiarts.com/japanese-print-auctions":
+            return None
+        if datetime(2026, 12, 23, 18, tzinfo=UTC) <= event <= datetime(2026, 12, 30, 19, 17, tzinfo=UTC):
+            return "published_closing"
+        # The later December 30 blocks use two different sequences of item IDs.
+        printed = str(lot.lot_number)
+        if re.fullmatch(r"12328[0-9]{2}", printed) and f"/{printed}-" in link.path:
+            item = int(printed)
+            if 1232806 <= item <= 1232841 and event == datetime(2026, 12, 30, 19, 18, tzinfo=UTC) + timedelta(minutes=item - 1232806):
+                return "published_closing"
+            if (item == 1232867 or 1232873 <= item <= 1232884) and event == datetime(2026, 12, 30, 20, item - 1232864, tzinfo=UTC):
+                return "published_closing"
     elif source == "Bruun Rasmussen":
         if (sale == "https://bruun-rasmussen.dk/m/auctions/1008845" and link.path.startswith("/m/lots/")
                 and datetime(2027, 1, 5, 18, tzinfo=UTC) <= event < datetime(2027, 1, 5, 21, tzinfo=UTC)):
@@ -262,12 +347,14 @@ def direct_schedule(lot):
     if not event or event.utcoffset() is None or lot.is_all_day:
         return None
     printed = str(lot.lot_number)
+    if lot.auction_house == "Setdart.com":
+        return _setdart_call(lot, printed)
     if lot.auction_house == "Auktionshalle Cuxhaven":
         return _cuxhaven_call(lot, printed)
     if lot.auction_house == "Auktionshaus Franke":
         return _franke_timetable(lot, printed)
     if lot.source not in {"Bukowskis", "Dorotheum", "Fuji Arts", "Bruun Rasmussen", "Strauss & Co", "EBTH",
-                          "Gardner Galleries", "Heffel", "Pristine Auction", "Goldin"}:
+                          "Gardner Galleries", "Heffel", "Pristine Auction", "Goldin", "ArtBid", "K Auction"}:
         return None
     try:
         link = urlsplit(lot.lot_url or "")
@@ -278,5 +365,19 @@ def direct_schedule(lot):
         return None
     event = event.astimezone(UTC)
     if kind := _timed_kind(lot, event, link):
+        # The Linz print catalog lists staggered closes. Some observations
+        # recorded the sale opening instead of the time on the item page.
+        if (lot.source == "Dorotheum" and lot.sale_url == "https://www.dorotheum.com/en/a/128185"
+                and event == datetime(2027, 1, 5, 13, tzinfo=UTC) and re.fullmatch(r"[1-9][0-9]{1,2}", printed)):
+            number = int(printed)
+            item = str(10453753 + 3 * number)
+            if (15 <= number <= 133 and number != 121 and str(getattr(lot, "source_lot_id", "")) == item
+                    and link.path.rstrip("/") == f"/en/l/{item}"):
+                event += timedelta(minutes=number // 3)
+        if lot.source == "EBTH":
+            item = str(getattr(lot, "source_lot_id", ""))
+            slot = _EBTH_SECONDS.get(item)
+            if slot and event.timestamp() == slot[0] and link.path.startswith(f"/items/{item}-"):
+                event += timedelta(seconds=slot[1])
         return {"kind": kind, "at": event.isoformat(), "lot_number": printed, "source_url": lot.lot_url}
     return None

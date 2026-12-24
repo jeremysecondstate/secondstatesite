@@ -24,6 +24,50 @@ test("Trillium starts at 7001 and Hannam's second session resets the offset", ()
   }
 });
 
+test("direct and resumed sales use the verified session opening in Pacific time", () => {
+  const zone = "America/Los_Angeles";
+  const afternoon = "2027-01-13T13:00Z", morning = "2027-01-13T09:30Z";
+  const doyle = "2027-01-13T15:00Z", hannams = "2027-01-08T09:30Z";
+  const house = "https://www.easyliveauction.com/catalogue/30d3e9373825d7faf3989a782288fc37/"
+    + "0af8d24542e81eb9357e7ef448a6646f/fine-antiques-oriental-works-of-art-auction/?currentPage=66";
+  const cards = [];
+  for (const [source, event, start, first, number, position, url, clock] of [
+    ["Easy Live Auction", hannams, hannams, "6000", "6000", 0, house, "1:30 AM"],
+    ["Easy Live Auction", hannams, hannams, "6000", "6229", 229, house, "5:19 AM"],
+    ["Drouot", morning, morning, "1", "130", 129, "https://drouot.com/en/v/187686", "3:39 AM"],
+    ["Drouot", morning, afternoon, "131", "131", 0, "https://drouot.com/en/v/187686", "5:00 AM"],
+    ["Drouot", morning, afternoon, "131", "164", 33, "https://drouot.com/en/v/187686", "5:33 AM"],
+    ["Doyle", doyle, doyle, "1", "142", 140, "https://doyle.com/auction/search/?au=9281", "9:20 AM"],
+  ]) {
+    const card = {artist: number, source, event_at: event, lot_number: number, arrival_estimate: {
+      kind: "catalog_estimate", first_lot: first, lot_number: number, preceding_lots: position,
+      session_start_at: start, lots_per_hour: 60, source_url: url, basis: "Full session order",
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    cards.push(card);
+  }
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize([...cards].reverse()), "arrival_asc")),
+    cards.map(card => card.artist));
+  assert.equal(CalendarArtists.lotArrivalDetails({...cards[3], source: "Other"}), null);
+});
+
+test("published calls and individual item clocks keep their exact offsets", () => {
+  for (const [source, house, number, event, at, kind, url, label] of [
+    ["Drouot", "Setdart.com", "424", "2027-01-13T11:30Z", "2027-01-13T17:22Z", "house_call",
+      "https://www.setdart.com/subasta/catalogo/objetos-singulares-para-coleccionistas-miercoles-13-de-enero/cm=2568/", "9:22 AM"],
+    ["EBTH", "EBTH", "ITMGK59788", "2026-12-26T00:56Z", "2026-12-26T00:56:20Z", "published_closing",
+      "https://www.ebth.com/items/14698814-alexander-calder", "4:56:20 PM"],
+    ["Dorotheum", "Dorotheum", "15", "2027-01-05T13:00Z", "2027-01-05T13:05Z", "published_closing",
+      "https://www.dorotheum.com/en/l/10453798", "5:05 AM"],
+  ]) {
+    const card = {source, auction_house: house, lot_number: number, event_at: event, lot_url: url,
+      arrival_schedule: {kind, lot_number: number, source_url: url, at}};
+    assert.equal(CalendarArtists.formatLotArrival(card, "America/Los_Angeles"), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, source: "Other"}), null);
+  }
+});
+
 test("Franke timetable keeps each session and category clock separate", () => {
   const zone = "America/Los_Angeles";
   const block = (day, number, first, last, clock, direct = false) => {

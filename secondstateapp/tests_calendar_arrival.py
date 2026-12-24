@@ -83,6 +83,43 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_catalog_positions_include_insertions_and_honor_the_new_session(self):
+        for number, index in (("1", 0), ("8A", 8), ("9", 9), ("204", 222)):
+            row = self.willow(number, auction_house="White's Auctions",
+                              event_at=datetime(2027, 1, 10, 16, tzinfo=timezone.utc),
+                              sale_url="https://www.invaluable.com/catalog/10O6P1DOKQ")
+            self.assertEqual(sale_arrival_estimate(row)["preceding_lots"], index)
+        for number, index in (("1", 0), ("120", 119), ("142", 140), ("315A", 314)):
+            row = source_lot(source="Doyle", auction_house="Doyle", lot_number=number,
+                             sale_url="https://doyle.com/auction/search?au=9281",
+                             event_at=datetime(2027, 1, 13, 15, tzinfo=timezone.utc))
+            self.assertEqual(sale_arrival_estimate(row)["preceding_lots"], index)
+            row.sale_url += "0"
+            self.assertIsNone(sale_arrival_estimate(row))
+
+    def test_giraudeau_afternoon_restarts_at_131_without_changing_the_listing(self):
+        for number, opening, index, hour in (("130", "1", 129, 9), ("131", "131", 0, 13),
+                                             ("141", "131", 10, 13), ("164", "131", 33, 13)):
+            row = source_lot(auction_house="Hôtel des ventes Giraudeau", lot_number=number,
+                             sale_url="https://drouot.com/en/v/187686", lot_url="https://drouot.com/en/l/35448391",
+                             event_at=datetime(2027, 1, 13, 9, 30, tzinfo=timezone.utc))
+            result = sale_arrival_estimate(row)
+            self.assertEqual((result["first_lot"], result["preceding_lots"]), (opening, index))
+            self.assertEqual(datetime.fromisoformat(result["session_start_at"]).hour, hour)
+            self.assertEqual(row.event_at.hour, 9)
+            row.sale_url = "https://drouot.com/en/v/189878"
+            self.assertIsNone(sale_arrival_estimate(row))
+
+    def test_hannams_general_sale_starts_with_6000_on_day_five(self):
+        sale = ("https://www.easyliveauction.com/catalogue/30d3e9373825d7faf3989a782288fc37/"
+                "0af8d24542e81eb9357e7ef448a6646f/fine-antiques-oriental-works-of-art-auction")
+        for number, index in (("6000", 0), ("6001", 1), ("6957", 957)):
+            row = source_lot(source="Easy Live Auction", auction_house="Hannam's Auctioneers",
+                             event_at=datetime(2027, 1, 8, 9, 30, tzinfo=timezone.utc), lot_number=number, sale_url=sale)
+            self.assertEqual(sale_arrival_estimate(row)["preceding_lots"], index)
+            row.event_at = row.event_at.replace(day=7)
+            self.assertIsNone(sale_arrival_estimate(row))
+
     def test_trillium_starts_at_7001_and_hannams_restarts_on_day_two(self):
         for number, index in (("7001", 0), ("7002", 1), ("7024", 23)):
             lot = self.willow(number, auction_house="Trillium Antique Prints & Rare Books",
@@ -180,7 +217,7 @@ class HessJubileeTests(TestCase):
         lot.refresh_from_db()
         card = _lot_json(lot, CALENDAR_ZONE)
         self.assertEqual(card["calendar_day"], "2027-01-28")
-        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 79)
+        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 91)
         self.assertEqual(calendar_event_at(**fields), jubilee.RESCHEDULED)
         for changes in ({"source": "Drouot"}, {"lot_number": "1397"}, {"is_all_day": True},
                         {"lot_url": ""}, {"sale_url": jubilee.CATALOG + "0"},

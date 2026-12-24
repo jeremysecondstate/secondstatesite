@@ -23,6 +23,8 @@ class DirectArrivalTests(TestCase):
                  "https://www.tiroche.co.il/auction/369-israeli-international-art-en/part/2"), 300, 525, 60),
             (lot("Heritage", "2027-01-12T17:00", "42001", "https://fineart.ha.com/c/search.zx?saleNo=16247",
                  house="Heritage Auctions"), 42001, 42123, 77),
+            (lot("Heritage", "2027-01-13T19:00", "38001", "https://fineart.ha.com/c/search.zx?saleNo=14244",
+                 house="Heritage Auctions"), 38001, 38114, 99),
             (lot("Heritage", "2027-01-20T18:00", "18001", "https://fineart.ha.com/c/search.zx?saleNo=15279",
                  house="Heritage Auctions"), 18001, 18167, 70),
         ):
@@ -108,8 +110,35 @@ class DirectArrivalTests(TestCase):
         row.lot_number = "1181"
         self.assertIsNone(direct_schedule(row))
 
+    def test_published_item_clocks_are_scoped_to_the_correct_sale_and_time(self):
+        row = lot("Drouot", "2027-01-13T11:30", "424", "https://drouot.com/en/v/190148",
+                  "https://drouot.com/en/l/12345678", house="Setdart.com")
+        row.source_lot_id = "12345678"
+        self.assertEqual(direct_schedule(row)["at"], "2027-01-13T17:22:00+00:00")
+        row.sale_url = "https://drouot.com/en/v/189865"
+        self.assertIsNone(direct_schedule(row))
+        row.event_at = datetime(2026, 12, 30, 15, tzinfo=timezone.utc)
+        row.lot_number = "6"
+        self.assertEqual(direct_schedule(row), {"kind": "unavailable"})
+
+        row = lot("EBTH", "2026-12-26T00:56", "ITMGK59788", "https://www.ebth.com/sales/89788-the-modern-mix",
+                  "https://www.ebth.com/items/14698814-alexander-calder")
+        row.source_lot_id = "14698814"
+        self.assertEqual(direct_schedule(row)["at"], "2026-12-26T00:56:20+00:00")
+        row.event_at += timedelta(minutes=1)
+        self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+
+        row = lot("Dorotheum", "2027-01-05T13:00", "15", "https://www.dorotheum.com/en/a/128185",
+                  "https://www.dorotheum.com/en/l/10453798", house="Dorotheum · online print auctions")
+        row.source_lot_id = "10453798"
+        self.assertEqual(direct_schedule(row)["at"], "2027-01-05T13:05:00+00:00")
+        row.event_at += timedelta(minutes=7)
+        self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+
     def test_timed_lots_are_not_running_order_estimates(self):
         for row, kind in (
+            (lot("Fuji Arts", "2026-12-30T20:20", "1232884", "https://www.fujiarts.com/japanese-print-auctions",
+                 "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1232884-evening-cool"), "published_closing"),
             (lot("Fuji Arts", "2026-12-30T19:17", "1232805", "https://www.fujiarts.com/japanese-print-auctions",
                  "https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1232805-ine-no-funaya"), "published_closing"),
             (lot("EBTH", "2026-12-30T00:40:40", "ITMGV78874", "https://www.ebth.com/sales/89937-passport-stories",

@@ -1604,6 +1604,16 @@
     {
       "auction_house": "Heritage Auctions",
       "source": "Heritage",
+      "date": "2027-01-13",
+      "country_code": "US",
+      "sale_urls": ["https://fineart.ha.com/c/search.zx?saleNo=14244"],
+      "evidence_url": "https://fineart.ha.com/c/auction-home.zx?saleNo=14244",
+      "evidence": "Heritage lists Dallas, Texas, as the venue for Depth of Field, with photography lots 38001–38114 beginning at 1 p.m. Central on January 13.",
+      "verified_at": "2026-12-23"
+    },
+    {
+      "auction_house": "Heritage Auctions",
+      "source": "Heritage",
       "date": "2027-01-20",
       "country_code": "US",
       "sale_urls": ["https://fineart.ha.com/c/search.zx?saleNo=15279"],

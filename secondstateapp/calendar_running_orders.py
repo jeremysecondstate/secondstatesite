@@ -25,23 +25,47 @@ def _numbers(order):
             yield item.upper()
 
 
-@lru_cache(maxsize=1)
-def _rules():
-    index = defaultdict(list)
+# The final day restarts at 6000. The five-day catalog includes four earlier
+# sessions, so the position in the combined catalog is not an arrival offset.
+_HANNAMS = ("https://www.easyliveauction.com/catalogue/30d3e9373825d7faf3989a782288fc37/"
+            "0af8d24542e81eb9357e7ef448a6646f/fine-antiques-oriental-works-of-art-auction")
+_DOYLE = "https://doyle.com/auction/search?au=9281"
+_DIRECT = (
+    ("Easy Live Auction", {"house": "Hannam's Auctioneers", "catalog": _HANNAMS,
+                           "start": "2027-01-08T09:30:00Z", "url": _HANNAMS + "/?currentPage=66",
+                           "order": "6000..6999"}),
+    ("Doyle", {"house": "Doyle", "catalog": _DOYLE, "start": "2027-01-13T15:00:00Z",
+               "url": "https://doyle.com/auction/search/?au=9281", "order": "1..120 122..315 315A 316..339"}),
+)
+
+
+def _catalogs():
     for source in ("Invaluable", "Drouot"):
         path = Path(__file__).with_name("data") / f"{source.lower()}_running_orders.json"
         for row in json.loads(path.read_text(encoding="utf-8")):
-            numbers = list(_numbers(row.get("order", "")))
-            positions = {}
-            for position, number in enumerate(numbers):
-                # Do not assign either position when a catalog reuses a number.
-                positions[number] = position if number not in positions else None
-            start = datetime.fromisoformat(row["start"])
-            index[source, row["house"]].append((row, start, positions))
+            if block := row.get("resumption"):
+                # Giraudeau also lists the afternoon lots under the morning opening.
+                yield source, {**row, **block, "listed_at": row["start"]}
+            yield source, row
+    yield from _DIRECT
+
+
+@lru_cache(maxsize=1)
+def _rules():
+    index = defaultdict(list)
+    for source, row in _catalogs():
+        positions = {}
+        for position, number in enumerate(_numbers(row.get("order", ""))):
+            # Do not assign either position when a catalog reuses a number.
+            positions[number] = position if number not in positions else None
+        start = datetime.fromisoformat(row["start"])
+        index[source, row["house"]].append((row, start, positions))
     return dict(index)
 
 
 def _matches(lot, rule):
+    if lot.source in ("Doyle", "Easy Live Auction"):
+        return lot.sale_url.rstrip("/") == rule["catalog"]
     if lot.source == "Drouot":
         return (drouot_url_matches(lot.sale_url, "v", rule["catalog"])
                 and str(lot.source_lot_id).isdigit()
@@ -54,12 +78,16 @@ def _matches(lot, rule):
 def _session(lot, *, timed):
     event = lot.event_at
     if (lot.is_all_day or not event or event.utcoffset() is None
-            or getattr(lot, "source", "") not in ("Invaluable", "Drouot")):
+            or getattr(lot, "source", "") not in ("Invaluable", "Drouot", "Easy Live Auction", "Doyle")):
         return None
     for rule, start, positions in _rules().get((lot.source, lot.auction_house), ()):
         if bool(rule.get("timed")) != timed:
             continue
-        if timed:
+        if "listed_at" in rule:
+            if (str(lot.lot_number).upper() not in positions
+                    or event not in (start, datetime.fromisoformat(rule["listed_at"]))):
+                continue
+        elif timed:
             if not start <= event < start + timedelta(days=1):
                 continue
         elif event != start:

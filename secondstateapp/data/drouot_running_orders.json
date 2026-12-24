@@ -46,6 +46,13 @@
     "pace_url": "https://www.henrys.de/index.php?pc=info&spc=faq"
   },
   {
+    "catalog": "189873",
+    "house": "Sala Retiro Subastas",
+    "start": "2026-12-29T17:00:00+00:00",
+    "url": "https://drouot.com/en/v/189873",
+    "order": "1..230"
+  },
+  {
     "catalog": "190317",
     "house": "Wotton Auction Rooms",
     "start": "2026-12-30T10:00:00+00:00",
@@ -64,11 +71,25 @@
     "pace_url": "https://www.henrys.de/index.php?pc=info&spc=faq"
   },
   {
+    "catalog": "183422",
+    "house": "Besch Cannes Auction",
+    "start": "2026-12-30T13:30:00+00:00",
+    "url": "https://drouot.com/en/v/183422",
+    "order": "1..155 155-bis 156..163 163-bis 164..364"
+  },
+  {
     "catalog": "189887",
     "house": "Magna Art Auctions",
     "start": "2026-12-30T16:00:00+00:00",
     "url": "https://drouot.com/en/v/189887",
     "order": "844..943 945..1064 1066..1546"
+  },
+  {
+    "catalog": "190165",
+    "house": "Art Research Paris",
+    "start": "2026-12-30T18:00:00+00:00",
+    "url": "https://drouot.com/en/v/190165",
+    "timed": true
   },
   {
     "catalog": "188742",
@@ -92,6 +113,13 @@
     "order": "1..230 230-1 231..314 314-1 314-2 314-3 315 315-1 316..402"
   },
   {
+    "catalog": "190405",
+    "house": "Cannes Enchères",
+    "start": "2027-01-03T15:00:00+00:00",
+    "url": "https://drouot.com/en/v/190405",
+    "timed": true
+  },
+  {
     "catalog": "190104",
     "house": "Pastor Maison de Ventes",
     "start": "2027-01-03T17:30:00+00:00",
@@ -106,6 +134,14 @@
     "order": "1..74 74-A 75..899 899-A 900..999"
   },
   {
+    "catalog": "189569",
+    "house": "Kâ-Mondo",
+    "start": "2027-01-04T10:00:00+00:00",
+    "url": "https://drouot.com/en/v/189569",
+    "exclude_ids": ["36444061"],
+    "timed": true
+  },
+  {
     "catalog": "189593",
     "house": "Uccle St-Job",
     "start": "2027-01-04T13:00:00+00:00",
@@ -117,6 +153,13 @@
     "house": "Rey & Guinot - Maison de ventes aux enchères",
     "start": "2027-01-04T13:00:00+00:00",
     "url": "https://drouot.com/en/v/189557",
+    "timed": true
+  },
+  {
+    "catalog": "190406",
+    "house": "Aletheia Subastas",
+    "start": "2027-01-04T16:00:00+00:00",
+    "url": "https://drouot.com/en/v/190406",
     "timed": true
   },
   {
@@ -134,11 +177,39 @@
     "order": "1000..1544 1544-A 1545..1999"
   },
   {
+    "catalog": "190152",
+    "house": "Yellow Peacock",
+    "start": "2027-01-05T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190152",
+    "timed": true
+  },
+  {
     "catalog": "190144",
     "house": "Hannam's Auctioneers",
     "start": "2027-01-06T09:30:00+00:00",
     "url": "https://drouot.com/en/v/190144",
     "order": "2000..2420 2420-A 2421..2624 2624-A 2625..2999"
+  },
+  {
+    "catalog": "189258",
+    "house": "Ader Entreprises & Patrimoine",
+    "start": "2027-01-06T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/189258",
+    "order": "1..32 34..65 67..104 106..140 151..154 156..168"
+  },
+  {
+    "catalog": "189287",
+    "house": "Artflow Enchères",
+    "start": "2027-01-06T14:00:00+00:00",
+    "url": "https://drouot.com/en/v/189287",
+    "order": "1..2 5..52 54..102 102-1 103..104 104-1 105..106 108..117 119..171"
+  },
+  {
+    "catalog": "190039",
+    "house": "Alexandre Landre Paris",
+    "start": "2027-01-06T19:00:00+00:00",
+    "url": "https://drouot.com/en/v/190039",
+    "timed": true
   },
   {
     "catalog": "189892",
@@ -162,6 +233,27 @@
     "timed": true
   },
   {
+    "catalog": "189369",
+    "house": "De Baecque Marseille",
+    "start": "2027-01-07T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/189369",
+    "order": "1..3 6..9 11..52 54..90 92..100 102..122 124..142 145..154 156..165 167..184 186..214 217..259 261..266 268..276 278 280..291 295..297 299..307 309..336 338..349 351..379 381..517"
+  },
+  {
+    "catalog": "190033",
+    "house": "ArtLaRosa",
+    "start": "2027-01-08T16:00:00+00:00",
+    "url": "https://drouot.com/en/v/190033",
+    "order": "1..167"
+  },
+  {
+    "catalog": "189810",
+    "house": "Ethereal Auctioneers",
+    "start": "2027-01-09T03:00:00+00:00",
+    "url": "https://drouot.com/en/v/189810",
+    "order": "101..171 201..215 250..277 301..408 501..782"
+  },
+  {
     "catalog": "190191",
     "house": "Auktionshaus Schwab 2",
     "start": "2027-01-09T08:00:00+00:00",
@@ -171,11 +263,25 @@
     "pace_url": "https://schwab-auktionen.de/_site/pages/1/index.php"
   },
   {
+    "catalog": "189682",
+    "house": "FauveParis",
+    "start": "2027-01-09T09:30:00+00:00",
+    "url": "https://drouot.com/en/v/189682",
+    "order": "1..200"
+  },
+  {
     "catalog": "189859",
     "house": "Lux-Auction",
     "start": "2027-01-09T13:00:00+00:00",
     "url": "https://drouot.com/en/v/189859",
     "order": "1..283"
+  },
+  {
+    "catalog": "188457",
+    "house": "Ouest Enchères Publiques",
+    "start": "2027-01-09T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/188457",
+    "order": "1..97 99..208"
   },
   {
     "catalog": "190203",
@@ -206,6 +312,24 @@
     "order": "1..78 80..95 97..158 160..169 171..183 185..190 192..275 277..281"
   },
   {
+    "catalog": "190290",
+    "house": "Viscontea Casa d'Aste srl",
+    "start": "2027-01-13T09:00:00+00:00",
+    "url": "https://drouot.com/en/v/190290",
+    "timed": true
+  },
+  {
+    "catalog": "187686",
+    "house": "Hôtel des ventes Giraudeau",
+    "start": "2027-01-13T09:30:00+00:00",
+    "url": "https://drouot.com/en/v/187686",
+    "resumption": {
+      "start": "2027-01-13T13:00:00+00:00",
+      "order": "131..180 182..275 275-1 275-2 276..327"
+    },
+    "order": "1..130"
+  },
+  {
     "catalog": "189948",
     "house": "Ader Entreprises & Patrimoine",
     "start": "2027-01-13T10:00:00+00:00",
@@ -227,10 +351,31 @@
     "timed": true
   },
   {
+    "catalog": "189336",
+    "house": "Artenchères",
+    "start": "2027-01-13T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/189336",
+    "order": "1..132 134..295"
+  },
+  {
+    "catalog": "186914",
+    "house": "Rossini",
+    "start": "2027-01-13T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/186914",
+    "timed": true
+  },
+  {
     "catalog": "190282",
     "house": "Deutsch Auctioneers",
     "start": "2027-01-13T17:00:00+00:00",
     "url": "https://drouot.com/en/v/190282",
+    "timed": true
+  },
+  {
+    "catalog": "190424",
+    "house": "Senequier-Crozet (Anciennement Sadde Grenoble)",
+    "start": "2027-01-13T17:00:00+00:00",
+    "url": "https://drouot.com/en/v/190424",
     "timed": true
   },
   {
@@ -262,6 +407,13 @@
     "timed": true
   },
   {
+    "catalog": "189469",
+    "house": "FauveParis",
+    "start": "2027-01-16T09:30:00+00:00",
+    "url": "https://drouot.com/en/v/189469",
+    "order": "1..80"
+  },
+  {
     "catalog": "189927",
     "house": "Quai des Enchères",
     "start": "2027-01-17T16:00:00+00:00",
@@ -286,12 +438,47 @@
     "timed": true
   },
   {
+    "catalog": "190373",
+    "house": "Lux-Auction",
+    "start": "2027-01-18T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190373",
+    "timed": true
+  },
+  {
+    "catalog": "190115",
+    "house": "L'Huillier & Associés",
+    "start": "2027-01-19T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190115",
+    "order": "1 1-1 2..3 3-1 4 4-1 4-2 4-3 4-4 5..48 48-1 49..118 118-1 118-2 118-3 118-4 119..205 207..211 213..233 235..246 248 250..251 253 256..257 260..322"
+  },
+  {
+    "catalog": "189959",
+    "house": "Vanderkindere",
+    "start": "2027-01-19T17:30:00+00:00",
+    "url": "https://drouot.com/en/v/189959",
+    "order": "1..250"
+  },
+  {
+    "catalog": "190310",
+    "house": "BYDealers",
+    "start": "2027-01-19T19:00:00+00:00",
+    "url": "https://drouot.com/en/v/190310",
+    "timed": true
+  },
+  {
     "catalog": "186916",
     "house": "Rossini",
     "start": "2027-01-20T13:00:00+00:00",
     "url": "https://drouot.com/en/v/186916",
     "exclude_ids": ["36600116"],
     "timed": true
+  },
+  {
+    "catalog": "189960",
+    "house": "Vanderkindere",
+    "start": "2027-01-20T17:30:00+00:00",
+    "url": "https://drouot.com/en/v/189960",
+    "order": "251..500"
   },
   {
     "catalog": "190193",
@@ -350,5 +537,12 @@
     "pace_min": 80,
     "pace_max": 100,
     "pace_url": "https://caseantiques.com/bidding-at-auction/"
+  },
+  {
+    "catalog": "189878",
+    "house": "Hôtel des ventes Giraudeau",
+    "start": "2027-02-15T09:00:00+00:00",
+    "url": "https://drouot.com/en/v/189878",
+    "order": "1..19 21..126 128..133"
   }
 ]
