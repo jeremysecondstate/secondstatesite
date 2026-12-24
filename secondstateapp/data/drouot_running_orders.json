@@ -127,6 +127,13 @@
     "timed": true
   },
   {
+    "catalog": "190391",
+    "house": "Richard Bedot Auction",
+    "closing_day_utc": "2027-01-03",
+    "url": "https://drouot.com/en/v/190391",
+    "timed": true
+  },
+  {
     "catalog": "190139",
     "house": "Hannam's Auctioneers",
     "start": "2027-01-04T09:30:00+00:00",
@@ -163,6 +170,13 @@
     "timed": true
   },
   {
+    "catalog": "190451",
+    "house": "Minerve Enchères",
+    "closing_day_utc": "2027-01-04",
+    "url": "https://drouot.com/en/v/190451",
+    "timed": true
+  },
+  {
     "catalog": "189809",
     "house": "Auktionshaus Schwab",
     "start": "2027-01-05T08:00:00+00:00",
@@ -181,6 +195,20 @@
     "house": "Yellow Peacock",
     "start": "2027-01-05T13:00:00+00:00",
     "url": "https://drouot.com/en/v/190152",
+    "timed": true
+  },
+  {
+    "catalog": "190457",
+    "house": "Artesia",
+    "closing_day_utc": "2027-01-05",
+    "url": "https://drouot.com/en/v/190457",
+    "timed": true
+  },
+  {
+    "catalog": "190399",
+    "house": "Sophie Renard",
+    "closing_day_utc": "2027-01-05",
+    "url": "https://drouot.com/en/v/190399",
     "timed": true
   },
   {
@@ -298,6 +326,13 @@
     "timed": true
   },
   {
+    "catalog": "190460",
+    "house": "Pastor Maison de Ventes",
+    "closing_day_utc": "2027-01-10",
+    "url": "https://drouot.com/en/v/190460",
+    "timed": true
+  },
+  {
     "catalog": "189958",
     "house": "Uccle St-Job",
     "start": "2027-01-11T13:00:00+00:00",
@@ -384,6 +419,14 @@
     "start": "2027-01-14T10:00:00+00:00",
     "url": "https://drouot.com/en/v/189757",
     "timed": true
+  },
+  {
+    "catalog": "190439",
+    "house": "Lots Road",
+    "start": "2027-01-14T11:00:00+00:00",
+    "url": "https://drouot.com/en/v/190439",
+    "schedule_url": "https://auctions.lotsroad.com/auction/details/-fine-interiors-featuring-an-exceptional-private-collection-from-anouska-hempel---11-12-13-14-jan/?au=137",
+    "order": "1047..1275"
   },
   {
     "catalog": "189529",

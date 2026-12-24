@@ -14,6 +14,30 @@ def lot(source, time, number, sale, url="", *, house=None, all_day=False):
 
 
 class DirectArrivalTests(TestCase):
+    def test_published_item_clocks_do_not_take_a_number_offset(self):
+        for row in (
+            lot("EBTH", "2026-12-31T01:06:20", "ITMGV78059", "https://www.ebth.com/sales/90132-fine-art-decor",
+                "https://www.ebth.com/items/14701959-robert-fabe-offset-lithographs-first-frost-and-others-late-20th-century"),
+            lot("Bruun Rasmussen", "2027-01-04T19:21", "2701/244", "https://bruun-rasmussen.dk/m/auctions/1008843",
+                "https://bruun-rasmussen.dk/m/lots/8A4857CB4630"),
+            lot("Bruun Rasmussen", "2027-01-12T18:16:40", "2702/550", "https://bruun-rasmussen.dk/m/auctions/1008920",
+                "https://bruun-rasmussen.dk/m/lots/274DC095BAB9"),
+        ):
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+            row.event_at += timedelta(days=1)
+            self.assertIsNone(direct_schedule(row))
+
+    def test_december_31_fuji_clocks_exclude_unverified_item_numbers(self):
+        for number, clock in (("1233034", "19:31"), ("1233042", "19:39"), ("1233063", "20:00"), ("1233067", "20:04")):
+            row = lot("Fuji Arts", "2026-12-31T" + clock, number, "https://www.fujiarts.com/japanese-print-auctions",
+                      f"https://www.fujiarts.com/prints/{number}-print")
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+            row.event_at += timedelta(minutes=1)
+            self.assertIsNone(direct_schedule(row))
+        gap = lot("Fuji Arts", "2026-12-31T19:40", "1233043", "https://www.fujiarts.com/japanese-print-auctions",
+                  "https://www.fujiarts.com/prints/1233043-print")
+        self.assertIsNone(direct_schedule(gap))
+
     def test_clean_sweep_close_matches_item_and_session(self):
         sale = "https://marketplace.cleansweepauctions.com/listview.cgi?listing_type=auction&sort_by=end"
         for session, date, number, item in ((1, 7, "774", "908376"), (2, 8, "2095", "910809")):

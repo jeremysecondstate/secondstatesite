@@ -216,10 +216,16 @@ _EBTH_DAYS = {
         (28, (89997, 90981, 90752)),
         (29, (90000, 89790, 89936, 90975, 90852, 90130)),
         (30, (89791, 90803, 89937, 90131)),
-        (31, (90298,)),
+        (31, (90132, 90298)),
     ) for sale in sales
 }
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
+# January online sales give a separate CET deadline on each item page.
+_BRUUN_JANUARY = {
+    "https://bruun-rasmussen.dk/m/auctions/1008843": 4,
+    "https://bruun-rasmussen.dk/m/auctions/1008845": 5,
+    "https://bruun-rasmussen.dk/m/auctions/1008920": 12,
+}
 # https://pristineauction.zendesk.com/hc/en-us/articles/22411572304919-Auction-Types
 # https://www.pristineauction.com/default/index/auction-policy
 _PRISTINE_DAYS = {
@@ -306,9 +312,17 @@ def _timed_kind(lot, event, link):
                 return "published_closing"
             if 1232858 <= item <= 1232909 and event == datetime(2026, 12, 30, 19, 54, tzinfo=UTC) + timedelta(minutes=item - 1232858):
                 return "published_closing"
+        # Match the original December 31 item clocks, skipping the unverified gap.
+        # https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233034-matsuyama-castle-in-summer-1987
+        if re.fullmatch(r"12330[0-9]{2}", printed) and f"/{printed}-" in link.path:
+            item = int(printed)
+            if ((1233034 <= item <= 1233042 or 1233063 <= item <= 1233067)
+                    and event == datetime(2026, 12, 31, 19, 31, tzinfo=UTC) + timedelta(minutes=item - 1233034)):
+                return "published_closing"
     elif source == "Bruun Rasmussen":
-        if (sale == "https://bruun-rasmussen.dk/m/auctions/1008845" and link.path.startswith("/m/lots/")
-                and datetime(2027, 1, 5, 18, tzinfo=UTC) <= event < datetime(2027, 1, 5, 21, tzinfo=UTC)):
+        day = _BRUUN_JANUARY.get(sale)
+        if (day and link.path.startswith("/m/lots/")
+                and datetime(2027, 1, day, 18, tzinfo=UTC) <= event < datetime(2027, 1, day, 21, tzinfo=UTC)):
             return "published_closing"
     elif source == "Strauss & Co":
         if (sale == "https://www.straussart.co.za/auctions/details/552-11-jan-2027"

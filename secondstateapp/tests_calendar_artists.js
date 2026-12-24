@@ -25,6 +25,23 @@ test("January 12 catalog clocks start at lot 100 and show each house's pace wind
   }
 });
 
+test("AuctionZip catalog revisions count inserted lots and skip removed numbers", () => {
+  const zone = "America/Los_Angeles";
+  for (const [catalog, event, lot, position, clock] of [
+    ["OZTT5NCO4G", "2026-12-27T00:00Z", "1", 0, "4:00 PM"],
+    ["OZTT5NCO4G", "2026-12-27T00:00Z", "323A", 367, "10:07 PM"],
+    ["WJ0HWMYN4H", "2026-12-30T15:00Z", "642", 638, "5:38 PM"],
+  ]) {
+    const card = {artist: lot, source: "Invaluable", event_at: event, lot_number: lot, arrival_estimate: {
+      kind: "catalog_estimate", session_start_at: event, lot_number: lot, first_lot: "1",
+      preceding_lots: position, lots_per_hour: 60, basis: "Full catalog order",
+      source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalog,
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+  }
+});
+
 test("Trillium starts at 7001 and Hannam's second session resets the offset", () => {
   const zone = "America/Los_Angeles";
   for (const [first, lot, position, start, source, expected] of [
@@ -55,6 +72,10 @@ test("direct and resumed sales use the verified session opening in Pacific time"
     ["Drouot", morning, afternoon, "131", "131", 0, "https://drouot.com/en/v/187686", "5:00 AM"],
     ["Drouot", morning, afternoon, "131", "164", 33, "https://drouot.com/en/v/187686", "5:33 AM"],
     ["Doyle", doyle, doyle, "1", "142", 140, "https://doyle.com/auction/search/?au=9281", "9:20 AM"],
+    ["Drouot", "2027-01-14T11:00Z", "2027-01-14T11:00Z", "1047", "1047", 0, "https://drouot.com/en/v/190439", "3:00 AM"],
+    ["Drouot", "2027-01-14T11:00Z", "2027-01-14T11:00Z", "1047", "1267", 220, "https://drouot.com/en/v/190439", "6:40 AM"],
+    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1396", 95,
+      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:35 PM"],
   ]) {
     const card = {artist: number, source, event_at: event, lot_number: number, arrival_estimate: {
       kind: "catalog_estimate", first_lot: first, lot_number: number, preceding_lots: position,
@@ -83,6 +104,26 @@ test("published calls and individual item clocks keep their exact offsets", () =
     assert.equal(CalendarArtists.formatLotArrival(card, "America/Los_Angeles"), label);
     assert.equal(CalendarArtists.lotArrivalDetails({...card, source: "Other"}), null);
   }
+});
+
+test("timed sales preserve item clocks and exact seconds regardless of lot number", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [
+    ["EBTH", "ITMGV78059", "2026-12-31T01:06:20Z", "www.ebth.com/items/14701959-robert-fabe", "5:06:20 PM"],
+    ["Fuji Arts", "1233034", "2026-12-31T19:31Z", "www.fujiarts.com/prints/1233034-print", "11:31 AM"],
+    ["Drouot", "205", "2027-01-03T20:42:30Z", "drouot.com/en/l/36609406", "12:42:30 PM"],
+    ["Bruun Rasmussen", "2702/550", "2027-01-12T18:16:40Z", "bruun-rasmussen.dk/m/lots/274DC095BAB9", "10:16:40 AM"],
+  ].map(([source, lot_number, event_at, path, label]) => {
+    const lot_url = "https://" + path;
+    const card = {source, lot_number, event_at, lot_url, artist: source, arrival_schedule: {
+      kind: "published_closing", lot_number, source_url: lot_url, at: event_at,
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize([...cards].reverse()), "arrival_asc")),
+    cards.map(card => card.artist));
 });
 
 test("Franke timetable keeps each session and category clock separate", () => {

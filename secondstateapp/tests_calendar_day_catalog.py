@@ -47,6 +47,8 @@ class CalendarDayCatalogLinkTests(TestCase):
         CalendarTrackedArtist.objects.create(name="Paul Gauguin", identity="gauguin paul")
         expected = {}
         for identity, credit, badge, artist_id in (
+            ("36566601", "PIRANESE, D'après - XXe SIECLE", "After", "22998"),
+            ("208303326", "After Pablo Picasso by Jacques Villon", "After", ""),
             ("36570598", "Kandinsky and others", "", ""),
             ("36570730", "After Kandinsky, Marc and Rousseau", "After", ""),
             ("36501757", "Paul & Pola GAUGUIN", "", ""),
@@ -63,12 +65,15 @@ class CalendarDayCatalogLinkTests(TestCase):
             ("klee", "After Paul Klee", "After", "15447"),
             ("flanders", "Leonard Foujita", "", "10153"),
         ):
-            lot = watch_lot(source="Invaluable" if identity == "flanders" else "Drouot",
+            lot = watch_lot(source="Invaluable" if identity in {"flanders", "208303326"} else "Drouot",
                             source_lot_id=identity, artist=credit, artist_watchlist_name="", random_lot=True)
             expected[lot.pk] = credit, badge, artist_id
         others = [
             watch_lot(source=source, source_lot_id=identity, artist=credit, artist_watchlist_name="Wassily Kandinsky")
             for source, identity, credit in (
+                ("Invaluable", "36566601", "PIRANESE, D'après - XXe SIECLE"),
+                ("Drouot", "208303326", "After Pablo Picasso by Jacques Villon"),
+                ("Drouot", "other-print", "PIRANESE, D'après - XXe SIECLE"),
                 ("Invaluable", "36570598", "Kandinsky and others"),
                 ("Invaluable", "36501757", "Paul & Pola GAUGUIN"),
                 ("Drouot", "unverified", "ARMAN Fernandez, d'après"),

@@ -102,6 +102,14 @@ SHORT_CREDITS = (
 # These credits qualify through a named contributor. Keep the full credit on
 # the card so group members and qualifications are never replaced by one name.
 _QUALIFIED_CREDITS = (
+    # Yellow Peacock 80, a 20th-century print after Piranesi's Imaginary Prisons.
+    # https://drouot.com/en/l/36566601-piranese-after-20th-century-plate-from-imaginary-prisons
+    # https://www.metmuseum.org/art/collection/search/362795
+    ("Drouot", "PIRANESE, D'après - XXe SIECLE", "Giovanni Battista Piranesi", ("36566601",)),
+    # LAMA 167, Nature Morte. Villon made the print after Picasso's composition.
+    # https://www.invaluable.com/auction-lot/after-pablo-picasso-by-jacques-villon-nature-morte-167-c-7f51d10e7b
+    # https://www.christies.com/en/lot/lot-5299895
+    ("Invaluable", "After Pablo Picasso by Jacques Villon", "Pablo Picasso", ("208303326",)),
     # Kamelot 2149 includes Chagall's Paris Opera ceiling composition
     # (green arc and central dancers in the lower left print), plus two other works.
     # https://bidspirit.com/ui/lotPage/kamelotauctions/source/catalog/auction/85503/lot/63809/view

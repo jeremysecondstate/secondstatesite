@@ -83,6 +83,48 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_auctionzip_insertions_and_withdrawal_change_the_preceding_count(self):
+        for house, catalog, start, positions in (
+            ("Danielle Elizabeth Antique & Estate Auctioneers", "OZTT5NCO4G", "2026-12-27T00:00Z",
+             {"1": 0, "47A": 49, "142": 163, "308A": 348, "323A": 367, "361": 408}),
+            ("Amelia Auctions & Appraisals", "WJ0HWMYN4H", "2026-12-30T15:00Z",
+             {"1": 0, "598": 595, "600": 596, "642": 638}),
+        ):
+            for number, position in positions.items():
+                row = self.willow(number, auction_house=house, event_at=datetime.fromisoformat(start),
+                                  sale_url=f"https://www.invaluable.com/catalog/{catalog}")
+                estimate = sale_arrival_estimate(row)
+                self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+                row.event_at = row.event_at.replace(hour=1)
+                self.assertIsNone(sale_arrival_estimate(row))
+
+    def test_lots_road_pictures_begin_the_fourth_day(self):
+        for number, position in (("1047", 0), ("1231", 184), ("1267", 220)):
+            row = source_lot(auction_house="Lots Road", sale_url="https://drouot.com/en/v/190439",
+                             source_lot_id="36627648", lot_url="https://drouot.com/en/l/36627648",
+                             lot_number=number, event_at=datetime.fromisoformat("2027-01-14T11:00Z"))
+            estimate = sale_arrival_estimate(row)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1047", position))
+            row.event_at = row.event_at.replace(day=13)
+            self.assertIsNone(sale_arrival_estimate(row))
+
+    def test_online_drouot_uses_each_lots_own_published_deadline(self):
+        for house, catalog, item, number, clock in (
+            ("Richard Bedot Auction", "190391", "36609206", "5", "2027-01-03T19:02:30Z"),
+            ("Richard Bedot Auction", "190391", "36609406", "205", "2027-01-03T20:42:30Z"),
+            ("Minerve Enchères", "190451", "36630181", "220", "2027-01-04T20:50Z"),
+            ("Artesia", "190457", "36629289", "240", "2027-01-05T15:00Z"),
+            ("Sophie Renard", "190399", "36628844", "167", "2027-01-05T20:23:30Z"),
+            ("Pastor Maison de Ventes", "190460", "36630996", "410", "2027-01-10T20:55Z"),
+        ):
+            row = source_lot(auction_house=house, sale_url=f"https://drouot.com/en/v/{catalog}",
+                             source_lot_id=item, lot_url=f"https://drouot.com/en/l/{item}",
+                             lot_number=number, event_at=datetime.fromisoformat(clock))
+            self.assertEqual(published_lot_arrival(row)["at"], row.event_at.isoformat())
+            self.assertIsNone(sale_arrival_estimate(row))
+            row.event_at = row.event_at.replace(day=11)
+            self.assertIsNone(published_lot_arrival(row))
+
     def test_january_12_prints_and_design_have_separate_clocks_and_a_published_pace(self):
         for house, catalog, hour, later in (
             ("Los Angeles Modern Auctions", "8FMMHD5BBT", 18, 266),
@@ -240,7 +282,7 @@ class HessJubileeTests(TestCase):
         lot.refresh_from_db()
         card = _lot_json(lot, CALENDAR_ZONE)
         self.assertEqual(card["calendar_day"], "2027-01-28")
-        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 91)
+        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 95)
         self.assertEqual(calendar_event_at(**fields), jubilee.RESCHEDULED)
         for changes in ({"source": "Drouot"}, {"lot_number": "1397"}, {"is_all_day": True},
                         {"lot_url": ""}, {"sale_url": jubilee.CATALOG + "0"},

@@ -343,7 +343,7 @@ _CREDIT_BIOGRAPHY = re.compile(r"\s*\([^)]*\b\d{4}\b[^)]*\)\s*")
 _BILINGUAL_AFTER = re.compile(r"\bnach\s*[-–—/]\s*after\b", re.IGNORECASE)
 _TRAILING_CREDIT_SUFFIX = re.compile(
     rf"^(?P<name>.+?)(?:,\s*|\s+)(?P<marker>after|attributed\s+to|{_FRENCH_ATTRIBUTION})"
-    r"(?:\.(?:\s+(?:Jacques\s+Villon|Villon,\s*Jacques))?)?$", re.IGNORECASE,
+    r"(?:\.(?:\s+(?:Jacques\s+Villon|Villon,\s*Jacques))?|\s+[-–—]\s+XXe\s+si[èe]cle)?$", re.IGNORECASE,
 )
 _QUOTED_TITLE_AFTER_CREDIT = re.compile(
     r'^(?P<name>.+?)\s+after\s+(?:"[^"]+"|“[^”]+”)$', re.IGNORECASE,
@@ -427,8 +427,14 @@ def _structured_title_credits(text: str):
         yield f"After {match['name']}"
 
 
-# Each complete source credit identifies the maker first and the designer second.
+# Match the complete source credit so a maker-only label is never flagged.
 _MAKER_AFTER_DESIGNER_CREDITS = (
+    re.compile(r"Jacques Villon \(1875–1963\), after (?P<designer>Georges Braque)", re.IGNORECASE),
+    re.compile(r"Charles Sorlier after (?P<designer>Marc Chagall)", re.IGNORECASE),
+    re.compile(r"(?:Laurent Marcel Salinas|Henri Deschamps) after (?P<designer>Pablo Picasso)", re.IGNORECASE),
+    re.compile(r"Daniel Jacomet after (?P<designer>Henri de Toulouse-Lautrec|Léger)", re.IGNORECASE),
+    re.compile(r"Michel Cot and after (?P<designer>Georges Braque)", re.IGNORECASE),
+    re.compile(r"(?P<designer>Pablo Picasso), d’après, Christiain Bérard", re.IGNORECASE),
     re.compile(r"Sorlier,\s*after\s+(?P<designer>Bernard Buffet|Buffet,\s*Bernard)", re.IGNORECASE),
     re.compile(r"Horst Janssen after (?P<designer>Backhuysen)", re.IGNORECASE),
 )

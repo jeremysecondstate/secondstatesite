@@ -115,6 +115,8 @@ _ARTPRICE_CREDIT_BOOKMARKS = {
 # These short credits identify an artist only in the context of this edition.
 # Keep them out of the roster and the general name index.
 _LISTING_ARTPRICE_BOOKMARKS = {
+    # Yellow Peacock 80, after Piranesi. See calendar_credit_evidence.
+    ("Drouot", "36566601", "PIRANESE, D'après - XXe SIECLE"): "Giovanni Battista Piranesi",
     # Hannam's 950 and Rossini 12. Listing evidence is in calendar_credit_evidence.
     ("Drouot", "36587776", "Kiyoshi Sato"): "Kiyoshi Saito",
     ("Drouot", "36597854", "ARMAN Fernandez, d'après"): "Arman",

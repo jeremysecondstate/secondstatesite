@@ -11,6 +11,30 @@ from .models import AuctionWatchArtist, AuctionWatchLot
 
 
 class ArtistAttributionLabelTests(SimpleTestCase):
+    def test_after_is_visible_on_the_complete_credit_and_the_designers_card(self):
+        for credit, designer, maker in (
+            ("Charles Sorlier after Marc Chagall", "Marc Chagall", "Charles Sorlier"),
+            ("Laurent Marcel Salinas after Pablo Picasso", "Pablo Picasso", "Laurent Marcel Salinas"),
+            ("Henri Deschamps after Pablo Picasso", "Pablo Picasso", "Henri Deschamps"),
+            ("Daniel Jacomet after Henri de Toulouse-Lautrec", "Henri de Toulouse-Lautrec", "Daniel Jacomet"),
+            ("Daniel Jacomet after Léger", "Léger", "Daniel Jacomet"),
+            ("Michel Cot and after Georges BRAQUE", "Georges Braque", "Michel Cot"),
+            ("Pablo PICASSO, d’après, Christiain Bérard", "Pablo Picasso", "Christiain Bérard"),
+        ):
+            with self.subTest(credit=credit):
+                self.assertEqual(artist_attribution_label(credit, credit), "After")
+                self.assertEqual(artist_attribution_label(credit, designer), "After")
+                self.assertEqual(artist_attribution_label(credit, maker), "")
+                self.assertEqual(artist_attribution_label(credit + " II", designer), "")
+
+    def test_yellow_peacock_preserves_the_printmaker_and_after_credit(self):
+        credit = "Jacques VILLON (1875–1963), after Georges BRAQUE"
+        self.assertEqual(artist_attribution_label(credit, credit), "After")
+        self.assertEqual(artist_attribution_label(credit, "Georges Braque"), "After")
+        self.assertEqual(artist_attribution_label(credit, "Jacques Villon"), "")
+        self.assertEqual(artist_attribution_label("PIRANESE, D'après - XXe SIECLE"), "After")
+        self.assertEqual(artist_attribution_label("PIRANESE - XXe SIECLE"), "")
+
     def test_metz_janssen_after_backhuysen_credit_preserves_roles(self):
         credit = "Horst Janssen after Backhuysen"
         self.assertEqual(artist_attribution_label(credit, credit, title="Claudia"), "After")

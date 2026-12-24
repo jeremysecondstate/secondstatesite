@@ -58,7 +58,14 @@ def _rules():
         for position, number in enumerate(_numbers(row.get("order", ""))):
             # Do not assign either position when a catalog reuses a number.
             positions[number] = position if number not in positions else None
-        start = datetime.fromisoformat(row["start"])
+        # Drouot ONLINE items with a bidEndDate already have a published
+        # close. A UTC calendar day only bounds the match, never an offset.
+        if "closing_day_utc" in row:
+            if source != "Drouot" or not row.get("timed") or positions or "start" in row:
+                raise ValueError("A closing day alone requires individual Drouot item clocks")
+            start = datetime.fromisoformat(row["closing_day_utc"] + "T00:00:00Z")
+        else:
+            start = datetime.fromisoformat(row["start"])
         index[source, row["house"]].append((row, start, positions))
     return dict(index)
 
