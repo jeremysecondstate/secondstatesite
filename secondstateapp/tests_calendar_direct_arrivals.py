@@ -14,6 +14,26 @@ def lot(source, time, number, sale, url="", *, house=None, all_day=False):
 
 
 class DirectArrivalTests(TestCase):
+    def test_clean_sweep_close_matches_item_and_session(self):
+        sale = "https://marketplace.cleansweepauctions.com/listview.cgi?listing_type=auction&sort_by=end"
+        for session, date, number, item in ((1, 7, "774", "908376"), (2, 8, "2095", "910809")):
+            row = lot("Clean Sweep Auctions", f"2027-01-0{date}T05:45", number, sale,
+                      f"https://marketplace.cleansweepauctions.com/item-{item}")
+            row.source_lot_id = item
+            row.sale_title = f"Double Play Auction — Session {session}"
+            self.assertEqual(direct_schedule(row)["kind"], "scheduled_close")
+            row.source_lot_id = "0"
+            self.assertIsNone(direct_schedule(row))
+            row.source_lot_id = item
+            row.event_at += timedelta(days=1)
+            self.assertIsNone(direct_schedule(row))
+
+    def test_december_30_ebth_close_includes_published_seconds(self):
+        row = lot("EBTH", "2026-12-31T02:41", "ITMGV18936", "https://www.ebth.com/sales/90298-literary-grand-tour",
+                  "https://www.ebth.com/items/14693968-after-rembrandt")
+        row.source_lot_id = "14693968"
+        self.assertEqual(direct_schedule(row)["at"], "2026-12-31T02:41:40+00:00")
+
     def test_session_starts_position_and_pace(self):
         for row, opening, later, pace in (
             (lot("Fernando Durán", "2026-12-23T10:00", "2000",
@@ -137,6 +157,14 @@ class DirectArrivalTests(TestCase):
 
     def test_timed_lots_are_not_running_order_estimates(self):
         for row, kind in (
+            (lot("Fuji Arts", "2026-12-30T19:54", "1232858", "https://www.fujiarts.com/japanese-print-auctions",
+                 "https://www.fujiarts.com/clearance-japanese-prints/2999/other/1232858-example"), "published_closing"),
+            (lot("Fuji Arts", "2026-12-30T20:45", "1232909", "https://www.fujiarts.com/japanese-print-auctions",
+                 "https://www.fujiarts.com/meiji-era-japanese-prints/kunichika/1232909-example"), "published_closing"),
+            (lot("Pristine Auction", "2026-12-25T03:00", "13719838", "https://www.pristineauction.com/auction/type/daily",
+                 "https://www.pristineauction.com/a13719838-example"), "scheduled_close"),
+            (lot("Pristine Auction", "2026-12-27T03:00", "13302875", "https://www.pristineauction.com/auction/type/classic",
+                 "https://www.pristineauction.com/a13302875-example"), "scheduled_close"),
             (lot("Fuji Arts", "2026-12-30T20:20", "1232884", "https://www.fujiarts.com/japanese-print-auctions",
                  "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1232884-evening-cool"), "published_closing"),
             (lot("Fuji Arts", "2026-12-30T19:17", "1232805", "https://www.fujiarts.com/japanese-print-auctions",

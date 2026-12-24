@@ -8,6 +8,23 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("January 12 catalog clocks start at lot 100 and show each house's pace window", () => {
+  const zone = "America/Los_Angeles";
+  for (const [start, url, number, expected] of [
+    ["2027-01-12T18:00Z", "www.auctionzip.com/auction-catalog/lot_8FMMHD5BBT", "100", "10:00 AM"],
+    ["2027-01-12T18:00Z", "www.auctionzip.com/auction-catalog/lot_8FMMHD5BBT", "266", "12:22 PM–12:46 PM"],
+    ["2027-01-12T17:00Z", "www.liveauctioneers.com/catalog/443128_essential-design/", "309", "11:59 AM–12:29 PM"],
+  ]) {
+    const card = {artist: "Example", source: "Invaluable", event_at: start, lot_number: number, arrival_estimate: {
+      kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: "100",
+      preceding_lots: Number(number) - 100, lots_per_hour: 65, min_lots_per_hour: 60, max_lots_per_hour: 70,
+      source_url: "https://" + url, basis: "Catalog order",
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
+  }
+});
+
 test("Trillium starts at 7001 and Hannam's second session resets the offset", () => {
   const zone = "America/Los_Angeles";
   for (const [first, lot, position, start, source, expected] of [

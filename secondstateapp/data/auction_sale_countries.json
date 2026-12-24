@@ -71,6 +71,36 @@
   ],
   "sales": [
     {
+      "auction_house": "Four Seasons Auction Gallery",
+      "source": "Invaluable",
+      "date": "2027-01-10",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/QWXGLQAM6A"],
+      "evidence_url": "https://www.invaluable.com/catalog/QWXGLQAM6A",
+      "evidence": "January Estates Collection at 1 PM EST lists 4316 Mundy Mill Road, Suite C, Oakwood, Georgia 30566.",
+      "verified_at": "2026-12-24"
+    },
+    {
+      "auction_house": "Clean Sweep Auctions",
+      "source": "Clean Sweep Auctions",
+      "date": "2027-01-07",
+      "country_code": "US",
+      "sale_urls": ["https://marketplace.cleansweepauctions.com/listview.cgi?listing_type=auction&sort_by=end"],
+      "evidence_url": "https://marketplace.cleansweepauctions.com/item-908376",
+      "evidence": "Double Play session 1 lot 774 lists Clean Sweep Auctions at 99 Seaview Boulevard, Port Washington, New York 11050, with a January 7 close at 12:45 AM EST.",
+      "verified_at": "2026-12-24"
+    },
+    {
+      "auction_house": "Clean Sweep Auctions",
+      "source": "Clean Sweep Auctions",
+      "date": "2027-01-08",
+      "country_code": "US",
+      "sale_urls": ["https://marketplace.cleansweepauctions.com/listview.cgi?listing_type=auction&sort_by=end"],
+      "evidence_url": "https://marketplace.cleansweepauctions.com/item-910809",
+      "evidence": "Double Play session 2 lot 2095 lists Clean Sweep Auctions at 99 Seaview Boulevard, Port Washington, New York 11050, with a January 8 close at 12:45 AM EST.",
+      "verified_at": "2026-12-24"
+    },
+    {
       "auction_house": "Goldin",
       "source": "Goldin",
       "date": "2027-01-08",

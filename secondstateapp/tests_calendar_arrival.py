@@ -83,6 +83,29 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_january_12_prints_and_design_have_separate_clocks_and_a_published_pace(self):
+        for house, catalog, hour, later in (
+            ("Los Angeles Modern Auctions", "8FMMHD5BBT", 18, 266),
+            ("Wright", "ZV8DSG7YCF", 17, 309),
+        ):
+            for number in (100, later):
+                row = self.willow(str(number), auction_house=house,
+                                  event_at=datetime(2027, 1, 12, hour, tzinfo=timezone.utc),
+                                  sale_url=f"https://www.invaluable.com/catalog/{catalog}")
+                estimate = sale_arrival_estimate(row)
+                self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("100", number - 100))
+                self.assertEqual((estimate["min_lots_per_hour"], estimate["max_lots_per_hour"]), (60, 70))
+                row.event_at = row.event_at.replace(hour=17 if hour == 18 else 18)
+                self.assertIsNone(sale_arrival_estimate(row))
+
+    def test_potomack_timed_lots_skip_number_21(self):
+        for number, hour, minute in (("1", 15, 0), ("22", 15, 20), ("72", 16, 10), ("73", 16, 11)):
+            row = self.willow(number, auction_house="Potomack Company",
+                              event_at=datetime(2027, 1, 26, hour, minute, tzinfo=timezone.utc),
+                              sale_url="https://www.invaluable.com/catalog/WSCAH77A7V")
+            self.assertEqual(published_lot_arrival(row)["at"], row.event_at.isoformat())
+            self.assertIsNone(sale_arrival_estimate(row))
+
     def test_catalog_positions_include_insertions_and_honor_the_new_session(self):
         for number, index in (("1", 0), ("8A", 8), ("9", 9), ("204", 222)):
             row = self.willow(number, auction_house="White's Auctions",

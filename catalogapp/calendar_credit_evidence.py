@@ -113,6 +113,18 @@ _QUALIFIED_CREDITS = (
     # Red Finch 179. Derrière le Miroir 133–134, Maeght 1962, three lithographs.
     # https://emuseum.toledomuseum.org/objects/58617/derriere-le-miroir-der-blaue-reiter-numeros-133134-oct
     ("Drouot", "After Kandinsky, Marc and Rousseau", "Wassily Kandinsky", ("36570730",)),
+    # Schwab 456486, L'Univers est crée, Noa Noa. Paul made the woodcut, Pola printed it.
+    # https://www.nga.gov/artworks/30260-lunivers-est-cree-creation-universe
+    ("Drouot", "Paul & Pola GAUGUIN", "Paul Gauguin", ("36501757",)),
+    # Rossini 12, Vœux 1995. The Nice Matin reproduction retains the "after" credit.
+    # https://www.rossini.fr/lot/189757/36597854-arman-fernandez-dapres-voeux-1995-reproduction-en-couleur
+    # https://www.centrepompidou.fr/en/ressources/personne/crgzbAr
+    ("Drouot", "ARMAN Fernandez, d'après", "Arman", ("36597854",)),
+    # Hannam's 950, Village girl. Photo 4 shows Kiyoshi Saito's signature and seal.
+    # The catalog gives his dates (1907–1997) but spells his surname Sato.
+    # https://www.the-saleroom.com/en-gb/auction-catalogues/hannams-auctioneers/catalogue-id-srhan10166/lot-96d9ac68-a55e-4ffd-bb09-b52700fc419b
+    # https://www.town.yanaizu.fukushima.jp/bijutsu/en/about/profile/
+    ("Drouot", "Kiyoshi Sato", "Kiyoshi Saito", ("36587776",)),
     # Schwab 472014 includes a city view after Rembrandt.
     # https://drouot.com/en/l/36579748-collection-of-views-19th-century-contents-views-of
     ("Drouot", "u. a. nach Rembrandt", "Rembrandt", ("36579748",)),

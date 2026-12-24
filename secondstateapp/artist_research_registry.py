@@ -115,6 +115,12 @@ _ARTPRICE_CREDIT_BOOKMARKS = {
 # These short credits identify an artist only in the context of this edition.
 # Keep them out of the roster and the general name index.
 _LISTING_ARTPRICE_BOOKMARKS = {
+    # Hannam's 950 and Rossini 12. Listing evidence is in calendar_credit_evidence.
+    ("Drouot", "36587776", "Kiyoshi Sato"): "Kiyoshi Saito",
+    ("Drouot", "36597854", "ARMAN Fernandez, d'après"): "Arman",
+    # Rossini 50, Asymétrie, 1972. Preserve the auctioneer's after credit.
+    # https://www.rossini.fr/lot/189757/36597892-calder-alexandre-dapres-asymetrie-1972-lithographie-originale
+    ("Drouot", "36597892", "CALDER Alexandre, d'après"): "Alexander Calder",
     # Templum 336, Cuerpos y flores. https://artikabooks.com/obras/cuerpos-y-flores/
     ("Invaluable", "208140665", "Antonio López"): "Antonio López García",
     # Mytika 167, Paul Poiret, Deauville, Trémois, 1931.
@@ -323,9 +329,12 @@ class ArtistResearchRegistry:
 
     def qualified_artprice_url(self, credit: str, *, source: str = "", source_lot_id: str = "") -> str:
         """Match a documented edition or one qualified full name to a unique bookmark."""
-        name = _LISTING_ARTPRICE_BOOKMARKS.get((source, source_lot_id, credit)) or trackable_artist_name(credit)
+        verified = _LISTING_ARTPRICE_BOOKMARKS.get((source, source_lot_id, credit))
+        name = verified or trackable_artist_name(credit)
         key = artist_identity_key(name)
-        if len(key.split()) < 2 or key == artist_identity_key(credit):
+        # A documented listing can identify a mononym. Keep the full-name
+        # requirement for all other matches and reject competing bookmark IDs.
+        if (not verified and len(key.split()) < 2) or key == artist_identity_key(credit):
             return ""
         index = _registry(self._bookmarks, None)
         matches = {}

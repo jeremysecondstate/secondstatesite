@@ -75,7 +75,8 @@ def direct_estimate(lot):
 # revisions from being overridden by an older timetable.
 _CUXHAVEN = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
 _CUXHAVEN_CALLS = {
-    3009: (29, 1110), 3031: (29, 1442),
+    # https://www.auktionshalle-cuxhaven.com/buecher--block-145-search_closed-n-search_category-115-browse.html
+    3009: (29, 1110), 3028: (29, 1440), 3031: (29, 1442),
     15557: (30, 1235), 15570: (30, 1303), 15571: (30, 1304),
 }
 for _number, _clock in enumerate((
@@ -215,6 +216,7 @@ _EBTH_DAYS = {
         (28, (89997, 90981, 90752)),
         (29, (90000, 89790, 89936, 90975, 90852, 90130)),
         (30, (89791, 90803, 89937, 90131)),
+        (31, (90298,)),
     ) for sale in sales
 }
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
@@ -238,6 +240,7 @@ _GOLDIN_EXTENDED = {
 # omitted from the imported minute. Match the original UTC minute too,
 # so extensions and refreshed timestamps always win.
 _EBTH_SECONDS = {
+    "14693968": (1798684860, 40),
     "14704009": (1798591800, 20), "14698814": (1798246560, 20), "14700659": (1798246560, 40),
     "14701341": (1798332540, 40), "14698683": (1798159560, 40), "14703979": (1798331640, 20),
     "14703190": (1798505100, 40), "14698617": (1798247580, 20), "14700539": (1798248240, 20),
@@ -297,11 +300,11 @@ def _timed_kind(lot, event, link):
             return "published_closing"
         # The later December 30 blocks use two different sequences of item IDs.
         printed = str(lot.lot_number)
-        if re.fullmatch(r"12328[0-9]{2}", printed) and f"/{printed}-" in link.path:
+        if re.fullmatch(r"1232[89][0-9]{2}", printed) and f"/{printed}-" in link.path:
             item = int(printed)
             if 1232806 <= item <= 1232841 and event == datetime(2026, 12, 30, 19, 18, tzinfo=UTC) + timedelta(minutes=item - 1232806):
                 return "published_closing"
-            if (item == 1232867 or 1232873 <= item <= 1232884) and event == datetime(2026, 12, 30, 20, item - 1232864, tzinfo=UTC):
+            if 1232858 <= item <= 1232909 and event == datetime(2026, 12, 30, 19, 54, tzinfo=UTC) + timedelta(minutes=item - 1232858):
                 return "published_closing"
     elif source == "Bruun Rasmussen":
         if (sale == "https://bruun-rasmussen.dk/m/auctions/1008845" and link.path.startswith("/m/lots/")
@@ -329,9 +332,24 @@ def _timed_kind(lot, event, link):
                 and datetime(2027, 1, 28, 18, tzinfo=UTC) <= event <= datetime(2027, 1, 29, tzinfo=UTC)
                 and not (event.minute or event.second or event.microsecond)):
             return "scheduled_close"
+    elif source == "Clean Sweep Auctions":
+        # https://cleansweepauctions.com/auction-rules — the item page's 12:45 AM EST
+        # scheduled close can extend. The 8 PM initial-bid cutoff is not the close.
+        session = {"Double Play Auction — Session 1": 7, "Double Play Auction — Session 2": 8}.get(
+            getattr(lot, "sale_title", "")
+        )
+        if (session and event == datetime(2027, 1, session, 5, 45, tzinfo=UTC)
+                and sale == "https://marketplace.cleansweepauctions.com/listview.cgi?listing_type=auction&sort_by=end"
+                and re.fullmatch(r"/item-[0-9]+", link.path)
+                and link.path == f"/item-{getattr(lot, 'source_lot_id', '')}"):
+            return "scheduled_close"
     elif source == "Pristine Auction":
         match = re.fullmatch(r"https://www\.pristineauction\.com/auction/type/([a-z-]+)", sale)
         day = _PRISTINE_DAYS.get(match[1]) if match else None
+        # Daily on Thursday and Classic on Saturday both close at 8 PM MST.
+        if (match and (match[1], event.day) in {("daily", 25), ("classic", 27)}
+                and str(lot.lot_number).isdigit() and link.path.startswith(f"/a{lot.lot_number}-")):
+            day = event.day
         if day and event == datetime(2026, 12, day, 3, tzinfo=UTC) and re.match(r"/a[0-9]+-", link.path):
             return "scheduled_close"
     elif source == "Goldin":
@@ -354,7 +372,8 @@ def direct_schedule(lot):
     if lot.auction_house == "Auktionshaus Franke":
         return _franke_timetable(lot, printed)
     if lot.source not in {"Bukowskis", "Dorotheum", "Fuji Arts", "Bruun Rasmussen", "Strauss & Co", "EBTH",
-                          "Gardner Galleries", "Heffel", "Pristine Auction", "Goldin", "ArtBid", "K Auction"}:
+                          "Gardner Galleries", "Heffel", "Pristine Auction", "Goldin", "ArtBid", "K Auction",
+                          "Clean Sweep Auctions"}:
         return None
     try:
         link = urlsplit(lot.lot_url or "")

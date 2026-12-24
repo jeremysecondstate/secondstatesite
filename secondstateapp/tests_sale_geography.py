@@ -20,6 +20,19 @@ class SaleGeographyTests(SimpleTestCase):
         self.assertEqual(result["country_code"], expected)
         self.assertEqual(result["region"], "us" if expected == "US" else "outside_us" if expected else "unknown")
 
+    def test_january_sale_locations_require_the_exact_catalog_and_utc_date(self):
+        sweep = "https://marketplace.cleansweepauctions.com/listview.cgi?listing_type=auction&sort_by=end"
+        for house, source, day, url in (
+            ("Clean Sweep Auctions", "Clean Sweep Auctions", 7, sweep),
+            ("Clean Sweep Auctions", "Clean Sweep Auctions", 8, sweep),
+            ("Four Seasons Auction Gallery", "Invaluable", 10, "https://www.invaluable.com/catalog/QWXGLQAM6A"),
+        ):
+            fields = dict(auction_house=house, source=source, sale_url=url,
+                          event_at=datetime(2027, 1, day, 5, 45, tzinfo=timezone.utc))
+            self.assert_country("US", **fields)
+            self.assert_country("", **(fields | {"sale_url": url + "0"}))
+            self.assert_country("", **(fields | {"event_at": fields["event_at"].replace(day=9)}))
+
     def test_explicit_country_locations_include_provider_address_formats(self):
         cases = {
             "Detroit, MI, US": "US", "New York, NY, USA": "US",

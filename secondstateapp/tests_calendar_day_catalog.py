@@ -44,10 +44,15 @@ class CalendarDayCatalogLinkTests(TestCase):
         CalendarTrackedArtist.objects.create(name="Wassily Kandinsky", identity="kandinsky wassily")
         CalendarTrackedArtist.objects.create(name="Léonard Tsuguharu Foujita", identity="foujita leonard tsuguharu")
         CalendarTrackedArtist.objects.create(name="Paul Klee", identity="klee paul")
+        CalendarTrackedArtist.objects.create(name="Paul Gauguin", identity="gauguin paul")
         expected = {}
         for identity, credit, badge, artist_id in (
             ("36570598", "Kandinsky and others", "", ""),
             ("36570730", "After Kandinsky, Marc and Rousseau", "After", ""),
+            ("36501757", "Paul & Pola GAUGUIN", "", ""),
+            ("36597854", "ARMAN Fernandez, d'après", "After", "788"),
+            ("36597892", "CALDER Alexandre, d'après", "After", "4516"),
+            ("36587776", "Kiyoshi Sato", "", "74678"),
             ("36579748", "u. a. nach Rembrandt", "After", ""),
             ("36522134", "Signed Pablo Picasso", "", "22796"),
             ("36495633", "Léonard FOUJITA", "", "10153"),
@@ -65,6 +70,9 @@ class CalendarDayCatalogLinkTests(TestCase):
             watch_lot(source=source, source_lot_id=identity, artist=credit, artist_watchlist_name="Wassily Kandinsky")
             for source, identity, credit in (
                 ("Invaluable", "36570598", "Kandinsky and others"),
+                ("Invaluable", "36501757", "Paul & Pola GAUGUIN"),
+                ("Drouot", "unverified", "ARMAN Fernandez, d'après"),
+                ("Drouot", "other-artist", "Kiyoshi Sato"),
                 ("Drouot", "different", "Kandinsky and others"),
                 ("Drouot", "other", "Signed Pablo Picasso"),
                 ("Drouot", "blank", ""),
