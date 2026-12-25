@@ -305,6 +305,15 @@
     "order": "1..283"
   },
   {
+    "catalog": "190095",
+    "house": "Meeting Art",
+    "start": "2027-01-09T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190095",
+    "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
+    "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11461&PageSize=120",
+    "order": "1..16 16-A 18..100"
+  },
+  {
     "catalog": "188457",
     "house": "Ouest Enchères Publiques",
     "start": "2027-01-09T13:00:00+00:00",
@@ -475,6 +484,15 @@
     "order": "201..300"
   },
   {
+    "catalog": "190160",
+    "house": "Meeting Art",
+    "start": "2027-01-17T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190160",
+    "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
+    "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11464&PageSize=120",
+    "order": "301..391 391A 392 392A 393..400"
+  },
+  {
     "catalog": "189927",
     "house": "Quai des Enchères",
     "start": "2027-01-17T16:00:00+00:00",
@@ -556,6 +574,15 @@
     "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
     "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11465&PageSize=120",
     "order": "401..418 418A 419..441 441A 442..490"
+  },
+  {
+    "catalog": "190162",
+    "house": "Meeting Art",
+    "start": "2027-01-24T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190162",
+    "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
+    "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11466&PageSize=120",
+    "order": "491..567 567A 568 568A 569..580"
   },
   {
     "catalog": "190153",

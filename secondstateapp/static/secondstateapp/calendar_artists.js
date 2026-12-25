@@ -38,7 +38,17 @@
     const match = /^(\d+)(?:[a-z]+|-[a-z0-9]+)?$/i.exec(printed);
     const trusted = /^https:\/\/(?:www\.auctionzip\.com|www\.liveauctioneers\.com|drouot\.com|fineart\.ha\.com|fernandoduran\.com)\//;
     const directCatalog = (lot.source === "Doyle" && sourceUrl === "https://doyle.com/auction/search/?au=9281")
+      || (lot.source === "Heritage" && sourceUrl === "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196"
+        && start === Date.UTC(2027, 0, 16, 18) && first === "8001" && pace === 94 && position <= 182
+        && Number(printed) === 8001 + position)
       || (lot.source === "Easy Live Auction" && /^https:\/\/www\.easyliveauction\.com\/catalogue\/[a-f0-9]{32}\/[a-f0-9]{32}\/[a-z0-9-]+\/\?currentPage=\d+$/.test(sourceUrl))
+      || (lot.source === "Mainichi Auction" && lot.auction_house === lot.source && sourceUrl === lot.sale_url
+        && first === "0001" && /^\d{4}$/.test(printed) && start === time && pace === 125
+        && estimate.min_lots_per_hour === 100 && estimate.max_lots_per_hour === 150
+        && ((sourceUrl === "https://www.my-auction.co.jp/en/schedule/work_init/5145"
+          && start === Date.UTC(2027, 0, 14, 4) && position < 449)
+          || (sourceUrl === "https://www.my-auction.co.jp/en/schedule/work_init/872"
+          && start === Date.UTC(2027, 0, 15, 1) && position < 738)))
       || (lot.source === "Invaluable" && /^https:\/\/www\.invaluable\.com\/catalog\/[A-Z0-9]{10}$/.test(sourceUrl));
     const dateOnly = lot.source === "Tiroche Auction House" && lot.event_at === null
       && start === Date.UTC(2027, 0, 3, 17) && lot.calendar_day === "2027-01-03";

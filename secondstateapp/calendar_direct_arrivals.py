@@ -15,9 +15,11 @@ _TIROCHE = "https://www.tiroche.co.il/auction/369-israeli-international-art-en/p
 # https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=16247
 # https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=15279
 # https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=14244
+# https://movieposters.ha.com/c/catalog-print.zx?compact=1&saleNo=42196
 _HERITAGE = {
     "https://fineart.ha.com/c/search.zx?saleNo=16247": (datetime(2027, 1, 12, 17, tzinfo=UTC), 42001, 42123, 77),
     "https://fineart.ha.com/c/search.zx?saleNo=14244": (datetime(2027, 1, 13, 19, tzinfo=UTC), 38001, 38114, 99),
+    "https://movieposters.ha.com/c/search.zx?saleNo=42196": (datetime(2027, 1, 16, 18, tzinfo=UTC), 8001, 8183, 94),
     "https://fineart.ha.com/c/search.zx?saleNo=15279": (datetime(2027, 1, 20, 18, tzinfo=UTC), 18001, 18193, 70),
 }
 
@@ -219,6 +221,8 @@ _EBTH_DAYS = {
         (31, (90132, 90298)),
     ) for sale in sales
 }
+# The December 31 evening sales close after midnight UTC.
+_EBTH_JAN_1 = {87928, 89793, 90770}
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.
@@ -240,6 +244,12 @@ _BRUUN_JANUARY = {
     "https://bruun-rasmussen.dk/m/auctions/1008845": 5,
     "https://bruun-rasmussen.dk/m/auctions/1008918": 11,
     "https://bruun-rasmussen.dk/m/auctions/1008920": 12,
+}
+# Stamp auction 2652. Each item page publishes its own hammer time.
+# https://bruun-rasmussen.dk/m/auctions/1008754
+_BRUUN_STAMPS = {
+    "C4F411164B1B": ("2652/4334", datetime(2026, 12, 27, 15, 51, 20, tzinfo=UTC)),
+    "31EA979EFBDE": ("2652/4335", datetime(2026, 12, 27, 15, 51, 40, tzinfo=UTC)),
 }
 # https://pristineauction.zendesk.com/hc/en-us/articles/22411572304919-Auction-Types
 # https://www.pristineauction.com/default/index/auction-policy
@@ -269,6 +279,14 @@ _EBTH_SECONDS = {
     "14704006": (1798333860, 40), "14703997": (1798504560, 40), "14704012": (1798505100, 40),
     "14698525": (1798247760, 40), "14688981": (1798421280, 20), "14698616": (1798596000, 20),
     "14704005": (1798590600, 20), "14704013": (1798590900, 40),
+    "14701338": (1798765440, 40), "14691516": (1798765560, 40), "14691517": (1798765620, 40),
+    "14674905": (1798765740, 40), "14664602": (1798766460, 40), "14672659": (1798766580, 40),
+    "14691520": (1798767720, 20), "14602868": (1798767900, 40), "14677203": (1798768320, 20),
+    "14688861": (1798768320, 40), "14697225": (1798768440, 20), "14697230": (1798768440, 40),
+    "14688855": (1798768620, 20), "14693953": (1798768980, 40), "14706863": (1798769040, 40),
+    "14701336": (1798769100, 40), "14706877": (1798764480, 20), "14706864": (1798765200, 20),
+    "14706853": (1798765740, 20), "14706892": (1798766460, 20), "14706898": (1798766520, 20),
+    "14706882": (1798767060, 40), "14706885": (1798768320, 40), "14707285": (1798770600, 40),
 }
 
 # ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
@@ -335,6 +353,10 @@ def _timed_kind(lot, event, link):
                     if event == start + timedelta(minutes=item - first):
                         return "published_closing"
     elif source == "Bruun Rasmussen":
+        item = str(getattr(lot, "source_lot_id", ""))
+        if (sale == "https://bruun-rasmussen.dk/m/auctions/1008754" and link.path == f"/m/lots/{item}"
+                and _BRUUN_STAMPS.get(item) == (str(lot.lot_number), event)):
+            return "published_closing"
         day = _BRUUN_JANUARY.get(sale)
         if (day and link.path.startswith("/m/lots/")
                 and datetime(2027, 1, day, 18, tzinfo=UTC) <= event < datetime(2027, 1, day, 21, tzinfo=UTC)):
@@ -346,6 +368,9 @@ def _timed_kind(lot, event, link):
             return "published_closing"
     elif source == "EBTH":
         match = re.fullmatch(r"https://www\.ebth\.com/sales/([0-9]{5})-[a-z0-9-]+", sale)
+        if (match and int(match[1]) in _EBTH_JAN_1 and event.date() == datetime(2027, 1, 1).date()
+                and link.path.startswith(f"/items/{getattr(lot, 'source_lot_id', '')}-")):
+            return "published_closing"
         if (match and link.path.startswith("/items/") and (event.year, event.month) == (2026, 12)
                 and _EBTH_DAYS.get(int(match[1])) == event.day):
             return "published_closing"
@@ -374,6 +399,13 @@ def _timed_kind(lot, event, link):
             return "scheduled_close"
     elif source == "Pristine Auction":
         match = re.fullmatch(r"https://www\.pristineauction\.com/auction/type/([a-z-]+)", sale)
+        # Friday Daily and Thursday Fine Art close at 8 PM MST on the prior local day.
+        if (match and (match[1], event) in {
+                ("daily", datetime(2026, 12, 26, 3, tzinfo=UTC)),
+                ("fine-art", datetime(2027, 1, 1, 3, tzinfo=UTC)),
+        } and str(lot.lot_number).isdigit() and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
+                and link.path.startswith(f"/a{lot.lot_number}-")):
+            return "scheduled_close"
         day = _PRISTINE_DAYS.get(match[1]) if match else None
         # Daily on Thursday and Classic on Saturday both close at 8 PM MST.
         if (match and (match[1], event.day) in {("daily", 25), ("classic", 27)}

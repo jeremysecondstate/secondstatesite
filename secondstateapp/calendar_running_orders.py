@@ -25,6 +25,20 @@ def _numbers(order):
             yield item.upper()
 
 
+_MAINICHI = "https://www.my-auction.co.jp/en/schedule"
+
+
+def _mainichi(catalog, start, order):
+    # https://www.my-auction.co.jp/faq/ gives 100–150 lots/hour depending
+    # on category. The English FAQ quotes the fast end of that range.
+    return "Mainichi Auction", {
+        "house": "Mainichi Auction", "catalog": catalog, "start": start,
+        "url": f"{_MAINICHI}/work_init/{catalog}",
+        "order": " ".join(n.zfill(4) for n in _numbers(order)),
+        "pace": 125, "pace_min": 100, "pace_max": 150,
+    }
+
+
 # The final day restarts at 6000. The five-day catalog includes four earlier
 # sessions, so the position in the combined catalog is not an arrival offset.
 _HANNAMS = ("https://www.easyliveauction.com/catalogue/30d3e9373825d7faf3989a782288fc37/"
@@ -36,6 +50,14 @@ _DIRECT = (
                            "order": "6000..6999"}),
     ("Doyle", {"house": "Doyle", "catalog": _DOYLE, "start": "2027-01-13T15:00:00Z",
                "url": "https://doyle.com/auction/search/?au=9281", "order": "1..120 122..315 315A 316..339"}),
+    # The 449-lot streaming sale opens at 13:00 JST, the 738-lot Tokyo sale
+    # at 10:00 JST the following day. Both restart at 0001.
+    # https://www.my-auction.co.jp/en/schedule/top/5145
+    # https://www.my-auction.co.jp/en/schedule/top/872
+    _mainichi("5145", "2027-01-14T04:00:00Z", "1..63 67..70 72..367 369..454"),
+    _mainichi("872", "2027-01-15T01:00:00Z",
+              "1..9 11..80 82..104 106..151 153..157 159..161 163..327 329..344 "
+              "346..711 714 716..723 725..733 735..744 746..752"),
 )
 
 
@@ -71,6 +93,12 @@ def _rules():
 
 
 def _matches(lot, rule):
+    if lot.source == "Mainichi Auction":
+        if lot.sale_url != rule["url"] or not re.fullmatch(r"[0-9]{4}", str(lot.lot_number)):
+            return False
+        catalog, number = rule["catalog"], int(lot.lot_number)
+        return (lot.source_lot_id == f"{catalog}-{number}"
+                and lot.lot_url == f"{_MAINICHI}/details/{catalog}/{number}")
     if lot.source in ("Doyle", "Easy Live Auction"):
         return lot.sale_url.rstrip("/") == rule["catalog"]
     if lot.source == "Drouot":
@@ -85,7 +113,7 @@ def _matches(lot, rule):
 def _session(lot, *, timed):
     event = lot.event_at
     if (lot.is_all_day or not event or event.utcoffset() is None
-            or getattr(lot, "source", "") not in ("Invaluable", "Drouot", "Easy Live Auction", "Doyle")):
+            or getattr(lot, "source", "") not in ("Invaluable", "Drouot", "Easy Live Auction", "Doyle", "Mainichi Auction")):
         return None
     for rule, start, positions in _rules().get((lot.source, lot.auction_house), ()):
         if bool(rule.get("timed")) != timed:

@@ -8,6 +8,47 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("January sessions use the opening lot, inserted positions and Heritage pace in Pacific time", () => {
+  const zone = "America/Los_Angeles";
+  const poster = "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196";
+  for (const [source, url, day, hour, first, number, position, pace, clock] of [
+    ["Heritage", poster, 16, 18, "8001", "8001", 0, 94, "10:00 AM"],
+    ["Heritage", poster, 16, 18, "8001", "8154", 153, 94, "11:38 AM"],
+    ["Drouot", "https://drouot.com/en/v/190095", 9, 13, "1", "16-a", 16, 60, "5:16 AM"],
+    ["Drouot", "https://drouot.com/en/v/190160", 17, 13, "301", "319", 18, 60, "5:18 AM"],
+    ["Drouot", "https://drouot.com/en/v/190162", 24, 13, "491", "520", 29, 60, "5:29 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_9I2U2P1GZY", 17, 17, "1", "149", 153, 60, "11:33 AM"],
+  ]) {
+    const start = new Date(Date.UTC(2027, 0, day, hour)).toISOString();
+    const card = {source, artist: "Example", event_at: start, lot_number: number, arrival_estimate: {
+      kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: first,
+      preceding_lots: position, lots_per_hour: pace, source_url: url, basis: "Session order",
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    if (source === "Heritage") {
+      card.arrival_estimate.source_url = poster.replace("42196", "42197");
+      assert.equal(CalendarArtists.lotArrivalDetails(card), null);
+    }
+  }
+});
+
+test("Pacific timed closes retain seconds and ignore inventory number offsets", () => {
+  const zone = "America/Los_Angeles";
+  for (const [source, number, url, event, at, kind, expected] of [
+    ["Pristine Auction", "13302709", "https://www.pristineauction.com/a13302709-2-liberties",
+      "2027-01-01T03:00Z", "2027-01-01T03:00Z", "scheduled_close", "7:00 PM"],
+    ["EBTH", "ITMGV78021", "https://www.ebth.com/items/14701338-leroy-neiman",
+      "2027-01-01T01:04Z", "2027-01-01T01:04:40Z", "published_closing", "5:04:40 PM"],
+    ["Bruun Rasmussen", "2652/4334", "https://bruun-rasmussen.dk/m/lots/C4F411164B1B",
+      "2026-12-27T15:51:20Z", "2026-12-27T15:51:20Z", "published_closing", "7:51:20 AM"],
+  ]) {
+    const card = {source, lot_number: number, lot_url: url, event_at: event,
+      arrival_schedule: {kind, at, lot_number: number, source_url: url}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+  }
+});
+
 test("January 12 catalog clocks start at lot 100 and show each house's pace window", () => {
   const zone = "America/Los_Angeles";
   for (const [start, url, number, expected] of [
@@ -1078,4 +1119,26 @@ test("unknown dates and invalid timetable ranges never invent a house time", () 
     assert.equal(CalendarArtists.estimateLotArrival({...lot, arrival_schedule: {...lot.arrival_schedule, ...changes}}), null);
   }
   assert.equal(CalendarArtists.estimateLotArrival({...lot, lot_number: "3466A"}), Date.parse("2026-11-06T13:30:00Z"));
+});
+
+test("Mainichi sessions use the printed order and house pace in Pacific time", () => {
+  const zone = "America/Los_Angeles";
+  for (const [catalog, start, number, position, expected] of [
+    ["5145", "2027-01-14T04:00Z", "0001", 0, "8:00 PM"],
+    ["5145", "2027-01-14T04:00Z", "0369", 363, "10:25 PM–11:38 PM"],
+    ["872", "2027-01-15T01:00Z", "0001", 0, "5:00 PM"],
+    ["872", "2027-01-15T01:00Z", "0025", 23, "5:09 PM–5:14 PM"],
+  ]) {
+    const url = "https://www.my-auction.co.jp/en/schedule/work_init/" + catalog;
+    const card = {source: "Mainichi Auction", auction_house: "Mainichi Auction", sale_url: url,
+      event_at: start, lot_number: number, arrival_estimate: {
+        kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: "0001",
+        preceding_lots: position, lots_per_hour: 125, min_lots_per_hour: 100, max_lots_per_hour: 150,
+        source_url: url, basis: "Full catalog order",
+      }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: url + "0"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-15T01:30Z"}), null);
+  }
 });

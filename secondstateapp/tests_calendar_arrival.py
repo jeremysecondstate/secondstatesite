@@ -22,6 +22,66 @@ def source_lot(**changes):
     return SimpleNamespace(**values)
 
 
+class WinterCatalogClockTests(SimpleTestCase):
+    def test_heritage_poster_session_uses_live_pace(self):
+        lot = source_lot(source="Heritage", auction_house="Heritage Auctions",
+                         sale_url="https://movieposters.ha.com/c/search.zx?saleNo=42196",
+                         event_at=datetime(2027, 1, 16, 18, tzinfo=timezone.utc))
+        for lot.lot_number, position in (("8001", 0), ("8015", 14), ("8183", 182)):
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
+                             ("8001", position, 94))
+        lot.lot_number = "8184"
+        self.assertIsNone(sale_arrival_estimate(lot))
+        lot.lot_number = "8001"
+        lot.event_at = lot.event_at.replace(hour=17, minute=50)
+        self.assertIsNone(sale_arrival_estimate(lot))
+
+    def test_meeting_art_restarts_and_inserts(self):
+        for catalog, day, number, first, position in (
+            ("190095", 9, "1", "1", 0), ("190095", 9, "16-a", "1", 16),
+            ("190160", 17, "301", "301", 0), ("190160", 17, "393", "301", 94),
+            ("190162", 24, "491", "491", 0), ("190162", 24, "520", "491", 29),
+        ):
+            lot = source_lot(auction_house="Meeting Art", source_lot_id="36566794",
+                             lot_url="https://drouot.com/en/l/36566794", lot_number=number,
+                             sale_url=f"https://drouot.com/en/v/{catalog}",
+                             event_at=datetime(2027, 1, day, 13, tzinfo=timezone.utc))
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), (first, position))
+            lot.event_at = lot.event_at.replace(day=18)
+            self.assertIsNone(sale_arrival_estimate(lot))
+
+    def test_main_auction_galleries_five_inserts(self):
+        lot = source_lot(source="Invaluable", auction_house="Main Auction Galleries", lot_number="149",
+                         source_lot_id="208317925", sale_url="https://www.invaluable.com/catalog/9I2U2P1GZY",
+                         lot_url="https://www.invaluable.com/auction-lot/andy-warhol-149-c-af92df2194",
+                         event_at=datetime(2027, 1, 17, 17, tzinfo=timezone.utc), image_url="")
+        self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], 153)
+
+    def test_timed_inventory_ids_never_add_minutes(self):
+        for house, sale, item, number, url, at, expected, kind in (
+            ("Pristine Auction", "https://www.pristineauction.com/auction/type/daily", "13722618",
+             "13722618", "https://www.pristineauction.com/a13722618-magic-johnson",
+             "2026-12-26T03:00:00Z", "03:00:00", "scheduled_close"),
+            ("Pristine Auction", "https://www.pristineauction.com/auction/type/fine-art", "13302709",
+             "13302709", "https://www.pristineauction.com/a13302709-2-liberties",
+             "2027-01-01T03:00:00Z", "03:00:00", "scheduled_close"),
+            ("EBTH", "https://www.ebth.com/sales/87928-killer-mod", "14701338",
+             "ITMGV78021", "https://www.ebth.com/items/14701338-leroy-neiman",
+             "2027-01-01T01:04:00Z", "01:04:40", "published_closing"),
+            ("Bruun Rasmussen", "https://bruun-rasmussen.dk/m/auctions/1008754", "C4F411164B1B",
+             "2652/4334", "https://bruun-rasmussen.dk/m/lots/C4F411164B1B",
+             "2026-12-27T15:51:20Z", "15:51:20", "published_closing"),
+        ):
+            lot = source_lot(source=house, auction_house=house, source_lot_id=item, lot_number=number,
+                             sale_url=sale, lot_url=url, event_at=datetime.fromisoformat(at))
+            clock = published_lot_arrival(lot)
+            self.assertEqual((clock["kind"], clock["at"][11:19]), (kind, expected))
+            lot.event_at = lot.event_at.replace(day=2)
+            self.assertIsNone(published_lot_arrival(lot))
+
+
 def heritage_lot(**changes):
     return source_lot(**(dict(
         source_lot_id="35700126", auction_house="Heritage Auctions",
@@ -1175,3 +1235,36 @@ class CalendarArrivalPayloadTests(TestCase):
         unrelated = watch_lot(source_lot_id="other-arrival")
         unrelated.refresh_from_db()
         self.assertNotIn("arrival_schedule", _lot_json(unrelated, CALENDAR_ZONE))
+
+
+class MainichiArrivalTests(SimpleTestCase):
+    def mainichi(self, catalog, number):
+        opening = {"5145": "2027-01-14T04:00Z", "872": "2027-01-15T01:00Z"}[catalog]
+        return source_lot(
+            source="Mainichi Auction", auction_house="Mainichi Auction",
+            event_at=datetime.fromisoformat(opening), lot_number=number,
+            sale_url=f"https://www.my-auction.co.jp/en/schedule/work_init/{catalog}",
+            source_lot_id=f"{catalog}-{int(number)}",
+            lot_url=f"https://www.my-auction.co.jp/en/schedule/details/{catalog}/{int(number)}",
+        )
+
+    def test_session_restarts_and_skips_gaps_in_the_printed_order(self):
+        for catalog, number, position in (
+            ("5145", "0001", 0), ("5145", "0369", 363), ("5145", "0454", 448),
+            ("872", "0001", 0), ("872", "0025", 23), ("872", "0752", 737),
+        ):
+            row = self.mainichi(catalog, number)
+            estimate = sale_arrival_estimate(row)
+            self.assertEqual(estimate["session_start_at"], row.event_at.isoformat())
+            self.assertEqual((estimate["first_lot"], estimate["lot_number"]), ("0001", number))
+            self.assertEqual(estimate["preceding_lots"], position)
+            self.assertEqual((estimate["min_lots_per_hour"], estimate["max_lots_per_hour"]), (100, 150))
+            self.assertEqual(estimate["source_url"], row.sale_url)
+
+    def test_missing_or_conflicting_lot_identity_never_inherits_a_position(self):
+        self.assertEqual(sale_arrival_estimate(self.mainichi("5145", "0065")), {"kind": "unavailable"})
+        other = self.mainichi("872", "0025")
+        for field in ("sale_url", "lot_url", "source_lot_id", "event_at"):
+            row = self.mainichi("5145", "0025")
+            setattr(row, field, getattr(other, field))
+            self.assertIsNone(sale_arrival_estimate(row))
