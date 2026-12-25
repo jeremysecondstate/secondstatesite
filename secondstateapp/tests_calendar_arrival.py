@@ -70,6 +70,9 @@ class WinterCatalogClockTests(SimpleTestCase):
             ("EBTH", "https://www.ebth.com/sales/87928-killer-mod", "14701338",
              "ITMGV78021", "https://www.ebth.com/items/14701338-leroy-neiman",
              "2027-01-01T01:04:00Z", "01:04:40", "published_closing"),
+            ("EBTH", "https://www.ebth.com/sales/90003-playtime-flashback", "14704413",
+             "ITMGV76981", "https://www.ebth.com/items/14704413-isaac-stern-signed-carnegie-hall-print-1999",
+             "2027-01-01T00:31:40Z", "00:31:40", "published_closing"),
             ("Bruun Rasmussen", "https://bruun-rasmussen.dk/m/auctions/1008754", "C4F411164B1B",
              "2652/4334", "https://bruun-rasmussen.dk/m/lots/C4F411164B1B",
              "2026-12-27T15:51:20Z", "15:51:20", "published_closing"),
@@ -301,6 +304,20 @@ class RunningOrderTests(SimpleTestCase):
         self.assertIsNone(sale_arrival_estimate(self.willow("538", sale_url="https://www.invaluable.com/catalog/JXAESS2ZIW")))
         self.assertIsNone(sale_arrival_estimate(self.willow("538", event_at=datetime(2027, 1, 12, 16, tzinfo=timezone.utc))))
         self.assertIsNone(sale_arrival_estimate(self.willow("538", lot_url="https://example.org/")))
+
+    def test_rhoswens_counts_all_three_added_blocks_in_the_house_catalog(self):
+        lot = source_lot(auction_house="Rhoswens", sale_url="https://drouot.com/en/v/189179",
+                         event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
+        lot.lot_url = f"https://drouot.com/en/l/{lot.source_lot_id}"
+        for number, position in (("100", 0), ("301", 192), ("460", 275), ("536", 314), ("550", 328)):
+            lot.lot_number = number
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("100", position))
+            self.assertTrue(estimate["source_url"].endswith("the-winter-fine-art-rugs-auction-26016"))
+        lot.lot_number = "533"
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.event_at = lot.event_at.replace(day=18)
+        self.assertIsNone(sale_arrival_estimate(lot))
 
     def test_drouot_current_slot_does_not_assign_time_to_old_listing(self):
         lot = source_lot(auction_house="Rhoswens", lot_number="162", source_lot_id="36529429",

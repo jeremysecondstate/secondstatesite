@@ -222,7 +222,9 @@ _EBTH_DAYS = {
     ) for sale in sales
 }
 # The December 31 evening sales close after midnight UTC.
-_EBTH_JAN_1 = {87928, 89793, 90770}
+# Playtime Flashback uses individual item clocks, including seconds.
+# https://www.ebth.com/sales/90003-playtime-flashback
+_EBTH_JAN_1 = {87928, 89793, 90003, 90770}
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.

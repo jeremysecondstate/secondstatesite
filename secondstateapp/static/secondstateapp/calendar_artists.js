@@ -38,6 +38,10 @@
     const match = /^(\d+)(?:[a-z]+|-[a-z0-9]+)?$/i.exec(printed);
     const trusted = /^https:\/\/(?:www\.auctionzip\.com|www\.liveauctioneers\.com|drouot\.com|fineart\.ha\.com|fernandoduran\.com)\//;
     const directCatalog = (lot.source === "Doyle" && sourceUrl === "https://doyle.com/auction/search/?au=9281")
+      || (lot.source === "Drouot" && lot.auction_house === "Rhoswens"
+        && sourceUrl === "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016"
+        && start === Date.UTC(2027, 0, 17, 18) && time === start && first === "100"
+        && pace === 60 && position < 329 && Number(printed) >= 100 && Number(printed) <= 550)
       || (lot.source === "Heritage" && sourceUrl === "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196"
         && start === Date.UTC(2027, 0, 16, 18) && first === "8001" && pace === 94 && position <= 182
         && Number(printed) === 8001 + position)

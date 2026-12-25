@@ -33,6 +33,23 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
   }
 });
 
+test("Rhoswens uses the house catalog order only for its January 17 session", () => {
+  const zone = "America/Los_Angeles";
+  const start = "2027-01-17T18:00:00Z";
+  const source = "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016";
+  for (const [number, position, clock] of [
+    ["100", 0, "10:00 AM"], ["301", 192, "1:12 PM"], ["536", 314, "3:14 PM"], ["550", 328, "3:28 PM"],
+  ]) {
+    const card = {source: "Drouot", auction_house: "Rhoswens", artist: "Example", lot_number: number,
+      event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
+        first_lot: "100", preceding_lots: position, lots_per_hour: 60, source_url: source, basis: "Session order"}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, auction_house: "Other"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-18T18:00:00Z"}), null);
+  }
+});
+
 test("Pacific timed closes retain seconds and ignore inventory number offsets", () => {
   const zone = "America/Los_Angeles";
   for (const [source, number, url, event, at, kind, expected] of [
@@ -40,6 +57,8 @@ test("Pacific timed closes retain seconds and ignore inventory number offsets", 
       "2027-01-01T03:00Z", "2027-01-01T03:00Z", "scheduled_close", "7:00 PM"],
     ["EBTH", "ITMGV78021", "https://www.ebth.com/items/14701338-leroy-neiman",
       "2027-01-01T01:04Z", "2027-01-01T01:04:40Z", "published_closing", "5:04:40 PM"],
+    ["EBTH", "ITMGV76981", "https://www.ebth.com/items/14704413-isaac-stern-signed-carnegie-hall-print-1999",
+      "2027-01-01T00:31:40Z", "2027-01-01T00:31:40Z", "published_closing", "4:31:40 PM"],
     ["Bruun Rasmussen", "2652/4334", "https://bruun-rasmussen.dk/m/lots/C4F411164B1B",
       "2026-12-27T15:51:20Z", "2026-12-27T15:51:20Z", "published_closing", "7:51:20 AM"],
   ]) {
