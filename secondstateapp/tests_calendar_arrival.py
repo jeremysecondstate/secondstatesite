@@ -83,8 +83,25 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_meeting_art_restarts_each_session_and_counts_both_inserts(self):
+        for catalog, day, positions in (
+            ("190096", 10, {"101": 0, "175": 74}),
+            ("190098", 16, {"201": 0, "266": 65}),
+            ("190161", 23, {"401": 0, "418A": 18, "441A": 42, "467": 68, "485": 86}),
+        ):
+            for number, index in positions.items():
+                row = source_lot(auction_house="Meeting Art", sale_url=f"https://drouot.com/en/v/{catalog}",
+                                 source_lot_id="36567438", lot_url="https://drouot.com/en/l/36567438",
+                                 lot_number=number, event_at=datetime(2027, 1, day, 13, tzinfo=timezone.utc))
+                estimate = sale_arrival_estimate(row)
+                self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), (next(iter(positions)), index))
+                row.event_at = row.event_at.replace(day=17)
+                self.assertIsNone(sale_arrival_estimate(row))
+
     def test_auctionzip_insertions_and_withdrawal_change_the_preceding_count(self):
         for house, catalog, start, positions in (
+            ("Artemis Fine Arts", "6999ZHUEGE", "2026-12-28T16:00Z",
+             {"1": 0, "38A": 40, "290": 358, "414": 489}),
             ("Danielle Elizabeth Antique & Estate Auctioneers", "OZTT5NCO4G", "2026-12-27T00:00Z",
              {"1": 0, "47A": 49, "142": 163, "308A": 348, "323A": 367, "361": 408}),
             ("Amelia Auctions & Appraisals", "WJ0HWMYN4H", "2026-12-30T15:00Z",
@@ -116,6 +133,8 @@ class RunningOrderTests(SimpleTestCase):
             ("Artesia", "190457", "36629289", "240", "2027-01-05T15:00Z"),
             ("Sophie Renard", "190399", "36628844", "167", "2027-01-05T20:23:30Z"),
             ("Pastor Maison de Ventes", "190460", "36630996", "410", "2027-01-10T20:55Z"),
+            ("Haynault Maison de Ventes aux Enchères", "190422", "36622448", "1222", "2027-01-24T18:47:30Z"),
+            ("Haynault Maison de Ventes aux Enchères", "190422", "36622451", "1225", "2027-01-24T18:49Z"),
         ):
             row = source_lot(auction_house=house, sale_url=f"https://drouot.com/en/v/{catalog}",
                              source_lot_id=item, lot_url=f"https://drouot.com/en/l/{item}",

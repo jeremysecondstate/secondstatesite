@@ -115,6 +115,12 @@ _ARTPRICE_CREDIT_BOOKMARKS = {
 # These short credits identify an artist only in the context of this edition.
 # Keep them out of the roster and the general name index.
 _LISTING_ARTPRICE_BOOKMARKS = {
+    # Rhoswens 536, Minerve 29–31 and Akiba 440. See calendar_credit_evidence.
+    ("Drouot", "36316611", "After Chagall"): "Marc Chagall",
+    ("Drouot", "36629990", "SPACE INVADER"): "Invader",
+    ("Drouot", "36629991", "SPACE INVADER"): "Invader",
+    ("Drouot", "36629992", "SPACE INVADER"): "Invader",
+    ("Invaluable", "208269066", "After Bansky, P.O.W. Printmaking"): "Banksy",
     # Yellow Peacock 80, after Piranesi. See calendar_credit_evidence.
     ("Drouot", "36566601", "PIRANESE, D'après - XXe SIECLE"): "Giovanni Battista Piranesi",
     # Hannam's 950 and Rossini 12. Listing evidence is in calendar_credit_evidence.

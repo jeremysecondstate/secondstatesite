@@ -47,6 +47,11 @@ class CalendarDayCatalogLinkTests(TestCase):
         CalendarTrackedArtist.objects.create(name="Paul Gauguin", identity="gauguin paul")
         expected = {}
         for identity, credit, badge, artist_id in (
+            ("36316611", "After Chagall", "After", "5240"),
+            ("36629990", "SPACE INVADER", "", "225783"),
+            ("36629991", "SPACE INVADER", "", "225783"),
+            ("36629992", "SPACE INVADER", "", "225783"),
+            ("208269066", "After Bansky, P.O.W. Printmaking", "After", "282428"),
             ("36566601", "PIRANESE, D'après - XXe SIECLE", "After", "22998"),
             ("208303326", "After Pablo Picasso by Jacques Villon", "After", ""),
             ("36570598", "Kandinsky and others", "", ""),
@@ -65,12 +70,17 @@ class CalendarDayCatalogLinkTests(TestCase):
             ("klee", "After Paul Klee", "After", "15447"),
             ("flanders", "Leonard Foujita", "", "10153"),
         ):
-            lot = watch_lot(source="Invaluable" if identity in {"flanders", "208303326"} else "Drouot",
+            lot = watch_lot(source="Invaluable" if identity in {"flanders", "208303326", "208269066"} else "Drouot",
                             source_lot_id=identity, artist=credit, artist_watchlist_name="", random_lot=True)
             expected[lot.pk] = credit, badge, artist_id
         others = [
             watch_lot(source=source, source_lot_id=identity, artist=credit, artist_watchlist_name="Wassily Kandinsky")
             for source, identity, credit in (
+                ("Invaluable", "36629990", "SPACE INVADER"),
+                ("Drouot", "different-print", "After Chagall"),
+                ("Drouot", "another-poster", "SPACE INVADER"),
+                ("Invaluable", "another-print", "After Bansky, P.O.W. Printmaking"),
+                ("Drouot", "208269066", "After Bansky, P.O.W. Printmaking"),
                 ("Invaluable", "36566601", "PIRANESE, D'après - XXe SIECLE"),
                 ("Drouot", "208303326", "After Pablo Picasso by Jacques Villon"),
                 ("Drouot", "other-print", "PIRANESE, D'après - XXe SIECLE"),

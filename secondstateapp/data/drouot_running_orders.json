@@ -312,6 +312,15 @@
     "order": "1..97 99..208"
   },
   {
+    "catalog": "190096",
+    "house": "Meeting Art",
+    "start": "2027-01-10T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190096",
+    "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
+    "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11462&PageSize=120",
+    "order": "101..200"
+  },
+  {
     "catalog": "190203",
     "house": "COLLECTive Hudson",
     "start": "2027-01-10T15:00:00+00:00",
@@ -457,6 +466,15 @@
     "order": "1..80"
   },
   {
+    "catalog": "190098",
+    "house": "Meeting Art",
+    "start": "2027-01-16T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190098",
+    "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
+    "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11463&PageSize=120",
+    "order": "201..300"
+  },
+  {
     "catalog": "189927",
     "house": "Quai des Enchères",
     "start": "2027-01-17T16:00:00+00:00",
@@ -531,11 +549,28 @@
     "order": "690..914 920..1107"
   },
   {
+    "catalog": "190161",
+    "house": "Meeting Art",
+    "start": "2027-01-23T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190161",
+    "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
+    "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11465&PageSize=120",
+    "order": "401..418 418A 419..441 441A 442..490"
+  },
+  {
     "catalog": "190153",
     "house": "Metayer-Mermoz Maison de Ventes aux Enchères Nevers",
     "start": "2027-01-24T15:30:00+00:00",
     "url": "https://drouot.com/en/v/190153",
     "order": "540..716"
+  },
+  {
+    "catalog": "190422",
+    "house": "Haynault Maison de Ventes aux Enchères",
+    "closing_day_utc": "2027-01-24",
+    "url": "https://drouot.com/en/v/190422",
+    "schedule_url": "https://haynault.be/fr/vente-publique/195",
+    "timed": true
   },
   {
     "catalog": "189653",

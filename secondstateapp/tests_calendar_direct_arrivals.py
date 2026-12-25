@@ -27,15 +27,29 @@ class DirectArrivalTests(TestCase):
             row.event_at += timedelta(days=1)
             self.assertIsNone(direct_schedule(row))
 
+    def test_bruun_session_uses_each_imported_hammer_clock(self):
+        for number, item, clock in (("2702/28", "A74AE1C76807", "18:09"),
+                                    ("2702/306", "743E51FBCED6", "19:41:40")):
+            row = lot("Bruun Rasmussen", "2027-01-11T" + clock, number,
+                      "https://bruun-rasmussen.dk/m/auctions/1008918", f"https://bruun-rasmussen.dk/m/lots/{item}")
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+            row.sale_url = "https://bruun-rasmussen.dk/m/auctions/1008920"
+            self.assertIsNone(direct_schedule(row))
+
     def test_december_31_fuji_clocks_exclude_unverified_item_numbers(self):
-        for number, clock in (("1233034", "19:31"), ("1233042", "19:39"), ("1233063", "20:00"), ("1233067", "20:04")):
+        for number, clock in (
+            ("1232929", "18:00"), ("1232942", "18:13"), ("1232949", "18:14"),
+            ("1232951", "18:15"), ("1232963", "18:26"), ("1232990", "18:52"),
+            ("1233012", "19:09"), ("1233034", "19:31"), ("1233043", "19:40"),
+            ("1233067", "20:04"), ("1233081", "20:18"),
+        ):
             row = lot("Fuji Arts", "2026-12-31T" + clock, number, "https://www.fujiarts.com/japanese-print-auctions",
                       f"https://www.fujiarts.com/prints/{number}-print")
             self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
             row.event_at += timedelta(minutes=1)
             self.assertIsNone(direct_schedule(row))
-        gap = lot("Fuji Arts", "2026-12-31T19:40", "1233043", "https://www.fujiarts.com/japanese-print-auctions",
-                  "https://www.fujiarts.com/prints/1233043-print")
+        gap = lot("Fuji Arts", "2026-12-31T18:14", "1232943", "https://www.fujiarts.com/japanese-print-auctions",
+                  "https://www.fujiarts.com/prints/1232943-print")
         self.assertIsNone(direct_schedule(gap))
 
     def test_clean_sweep_close_matches_item_and_session(self):

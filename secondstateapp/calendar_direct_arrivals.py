@@ -220,10 +220,25 @@ _EBTH_DAYS = {
     ) for sale in sales
 }
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
-# January online sales give a separate CET deadline on each item page.
+# Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
+# The numbers are item IDs. Gaps in those IDs do not add waiting time.
+# https://www.fujiarts.com/clearance-japanese-prints/2999/sadafusa/1232929-drastic-price-reduction-moved-to-clearance-act-fast
+# https://www.fujiarts.com/edo-era-japanese-prints/kuniyoshi/1233081-oribe-yahei-kanamaru
+_FUJI_DEC_31 = (
+    # First and last verified item, first close (UTC hour and minute).
+    (1232929, 1232942, 18, 0),
+    (1232949, 1232949, 18, 14),
+    (1232951, 1232961, 18, 15),
+    (1232963, 1232988, 18, 26),
+    (1232990, 1233006, 18, 52),
+    (1233012, 1233081, 19, 9),
+)
+
+# January online sales give a separate hammer-time-datetime on each item.
 _BRUUN_JANUARY = {
     "https://bruun-rasmussen.dk/m/auctions/1008843": 4,
     "https://bruun-rasmussen.dk/m/auctions/1008845": 5,
+    "https://bruun-rasmussen.dk/m/auctions/1008918": 11,
     "https://bruun-rasmussen.dk/m/auctions/1008920": 12,
 }
 # https://pristineauction.zendesk.com/hc/en-us/articles/22411572304919-Auction-Types
@@ -312,13 +327,13 @@ def _timed_kind(lot, event, link):
                 return "published_closing"
             if 1232858 <= item <= 1232909 and event == datetime(2026, 12, 30, 19, 54, tzinfo=UTC) + timedelta(minutes=item - 1232858):
                 return "published_closing"
-        # Match the original December 31 item clocks, skipping the unverified gap.
-        # https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233034-matsuyama-castle-in-summer-1987
-        if re.fullmatch(r"12330[0-9]{2}", printed) and f"/{printed}-" in link.path:
+        if re.fullmatch(r"123(?:29|30)[0-9]{2}", printed) and f"/{printed}-" in link.path:
             item = int(printed)
-            if ((1233034 <= item <= 1233042 or 1233063 <= item <= 1233067)
-                    and event == datetime(2026, 12, 31, 19, 31, tzinfo=UTC) + timedelta(minutes=item - 1233034)):
-                return "published_closing"
+            for first, last, hour, minute in _FUJI_DEC_31:
+                if first <= item <= last:
+                    start = datetime(2026, 12, 31, hour, minute, tzinfo=UTC)
+                    if event == start + timedelta(minutes=item - first):
+                        return "published_closing"
     elif source == "Bruun Rasmussen":
         day = _BRUUN_JANUARY.get(sale)
         if (day and link.path.startswith("/m/lots/")

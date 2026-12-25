@@ -102,6 +102,18 @@ SHORT_CREDITS = (
 # These credits qualify through a named contributor. Keep the full credit on
 # the card so group members and qualifications are never replaced by one name.
 _QUALIFIED_CREDITS = (
+    # Rhoswens 536, print after Chagall. The first photograph shows the name
+    # Chagall Marc in white at lower left. This identifies the referenced artist only.
+    # https://www.bidsquare.com/online-auctions/rhoswens/chagall---framed-print-10219692
+    # https://s1.img.bidsquare.com/item/xl/4068/40686232.jpeg?t=1Xy56k
+    ("Drouot", "After Chagall", "Marc Chagall", ("36316611",)),
+    # Minerve 29–31, three posters for Invader's 2022–23 MIMA Rubikcubist exhibition.
+    # https://www.mimamuseum.eu/invader-rubikcubist/
+    ("Drouot", "SPACE INVADER", "Invader", ("36629990", "36629991", "36629992")),
+    # Akiba 440, Pulp Fiction 117/150. The house identifies the composition as
+    # after Banksy and transcribes the inscription as Bansky. Keep both facts.
+    # https://www.invaluable.com/auction-lot/after-banksy-british-b-1974-pulp-fiction-print-on-paper-440-c-65b9e63219
+    ("Invaluable", "After Bansky, P.O.W. Printmaking", "Banksy", ("208269066",)),
     # Yellow Peacock 80, a 20th-century print after Piranesi's Imaginary Prisons.
     # https://drouot.com/en/l/36566601-piranese-after-20th-century-plate-from-imaginary-prisons
     # https://www.metmuseum.org/art/collection/search/362795
