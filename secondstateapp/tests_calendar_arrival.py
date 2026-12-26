@@ -52,12 +52,49 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.event_at = lot.event_at.replace(day=18)
             self.assertIsNone(sale_arrival_estimate(lot))
 
+    def test_helios_catalog_skips_141_and_starts_at_one(self):
+        lot = source_lot(source="Invaluable", auction_house="Helios Auctions",
+                         sale_url="https://www.invaluable.com/catalog/AZNLESYMV7",
+                         event_at=datetime(2027, 1, 17, 16, tzinfo=timezone.utc))
+        for number, position in (("1", 0), ("56", 55), ("57", 56), ("142", 140), ("201", 199)):
+            lot.lot_number = number
+            lot.lot_url = f"https://www.invaluable.com/auction-lot/example-{number}-c-123456789a"
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+        lot.lot_number = "141"
+        lot.lot_url = "https://www.invaluable.com/auction-lot/example-141-c-123456789a"
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.event_at = lot.event_at.replace(hour=17)
+        self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_main_auction_galleries_five_inserts(self):
         lot = source_lot(source="Invaluable", auction_house="Main Auction Galleries", lot_number="149",
                          source_lot_id="208317925", sale_url="https://www.invaluable.com/catalog/9I2U2P1GZY",
                          lot_url="https://www.invaluable.com/auction-lot/andy-warhol-149-c-af92df2194",
                          event_at=datetime(2027, 1, 17, 17, tzinfo=timezone.utc), image_url="")
         self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], 153)
+
+    def test_ebth_new_year_item_clocks_respect_utc_date_and_refreshed_times(self):
+        for sale, item, number, slot, seconds in (
+            ("91049-wanderlust-finds", "14707277", "ITMGV41721", "00:30", 40),
+            ("91049-wanderlust-finds", "14707279", "ITMGV41723", "00:38", 0),
+            ("91049-wanderlust-finds", "14707278", "ITMGV41722", "00:51", 40),
+            ("90983-estate-classics", "14704884", "ITMA000OT2", "01:00", 20),
+            ("90983-estate-classics", "14692757", "ITMGV79457", "01:20", 20),
+        ):
+            lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=number,
+                             sale_url=f"https://www.ebth.com/sales/{sale}", lot_url=f"https://www.ebth.com/items/{item}-print",
+                             event_at=datetime.fromisoformat(f"2027-01-02T{slot}:00Z"))
+            clock = published_lot_arrival(lot)
+            self.assertEqual(clock["kind"], "published_closing")
+            self.assertEqual(clock["at"], lot.event_at.replace(second=seconds).isoformat())
+            lot.event_at = lot.event_at.replace(second=51)
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+            lot.event_at = lot.event_at.replace(day=1)
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.event_at = lot.event_at.replace(day=2)
+            lot.source_lot_id = "other"
+            self.assertIsNone(published_lot_arrival(lot))
 
     def test_ebth_final_item_clock_only_replaces_the_matching_original(self):
         for sale, item, number, original, closed in (
@@ -76,6 +113,25 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.lot_number = number
             lot.event_at = lot.event_at.replace(second=57)
             self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+
+    def test_pristine_daily_pop_culture_and_showcase_soft_closes(self):
+        for sale, item, day in (
+            ("daily", "13701083", "2026-12-27"),
+            ("pop-culture", "13721403", "2027-01-02"),
+            ("pop-culture", "10541542", "2027-01-02"),
+            ("showcase", "13721144", "2027-01-02"),
+        ):
+            lot = source_lot(source="Pristine Auction", auction_house="Pristine Auction", source_lot_id=item,
+                             lot_number=item, sale_url=f"https://www.pristineauction.com/auction/type/{sale}",
+                             lot_url=f"https://www.pristineauction.com/a{item}-print",
+                             event_at=datetime.fromisoformat(f"{day}T03:00:00Z"))
+            clock = published_lot_arrival(lot)
+            self.assertEqual((clock["kind"], clock["at"]), ("scheduled_close", lot.event_at.isoformat()))
+            lot.event_at = lot.event_at.replace(hour=4)
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.event_at = lot.event_at.replace(hour=3)
+            lot.source_lot_id = "123"
+            self.assertIsNone(published_lot_arrival(lot))
 
     def test_timed_inventory_ids_never_add_minutes(self):
         for house, sale, item, number, url, at, expected, kind in (
@@ -184,15 +240,18 @@ class RunningOrderTests(SimpleTestCase):
             ("Artemis Fine Arts", "6999ZHUEGE", "2026-12-28T16:00Z",
              {"1": 0, "38A": 40, "290": 358, "414": 489}),
             ("Danielle Elizabeth Antique & Estate Auctioneers", "OZTT5NCO4G", "2026-12-27T00:00Z",
-             {"1": 0, "47A": 49, "142": 163, "308A": 348, "323A": 367, "361": 408}),
+             {"1": 0, "47A": 49, "142": 158, "308A": 343, "323A": 362, "361": 403, "364": 406,
+              "380A": 423, "383A": 424, "384A": 426, "418": 466}),
             ("Amelia Auctions & Appraisals", "WJ0HWMYN4H", "2026-12-30T15:00Z",
              {"1": 0, "598": 595, "600": 596, "642": 638}),
+            ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
+             {"101": 0, "118B": 19, "342": 243, "344": 244, "417": 317, "430": 330}),
         ):
             for number, position in positions.items():
                 row = self.willow(number, auction_house=house, event_at=datetime.fromisoformat(start),
                                   sale_url=f"https://www.invaluable.com/catalog/{catalog}")
                 estimate = sale_arrival_estimate(row)
-                self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+                self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), (next(iter(positions)), position))
                 row.event_at = row.event_at.replace(hour=1)
                 self.assertIsNone(sale_arrival_estimate(row))
 

@@ -17,6 +17,10 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
     ["Drouot", "https://drouot.com/en/v/190095", 9, 13, "1", "16-a", 16, 60, "5:16 AM"],
     ["Drouot", "https://drouot.com/en/v/190160", 17, 13, "301", "319", 18, 60, "5:18 AM"],
     ["Drouot", "https://drouot.com/en/v/190162", 24, 13, "491", "520", 29, 60, "5:29 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_AZNLESYMV7", 17, 16, "1", "1", 0, 60, "8:00 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_AZNLESYMV7", 17, 16, "1", "56", 55, 60, "8:55 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_AZNLESYMV7", 17, 16, "1", "57", 56, 60, "8:56 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_AZNLESYMV7", 17, 16, "1", "201", 199, 60, "11:19 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_9I2U2P1GZY", 17, 17, "1", "149", 153, 60, "11:33 AM"],
   ]) {
     const start = new Date(Date.UTC(2027, 0, day, hour)).toISOString();
@@ -51,6 +55,26 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
   }
 });
 
+test("January 1 EBTH cards and artist summaries use the Pacific item close", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [
+    ["14707277", "ITMGV41721", "00:30", "40", "4:30:40 PM"],
+    ["14707279", "ITMGV41723", "00:38", "00", "4:38 PM"],
+    ["14707278", "ITMGV41722", "00:51", "40", "4:51:40 PM"],
+    ["14704884", "ITMA000OT2", "01:00", "20", "5:00:20 PM"],
+    ["14692757", "ITMGV79457", "01:20", "20", "5:20:20 PM"],
+  ].map(([item, number, slot, seconds, expected]) => {
+    const url = `https://www.ebth.com/items/${item}-print`;
+    const card = {source: "EBTH", artist: item, lot_url: url, lot_number: number, event_at: `2027-01-02T${slot}:00Z`,
+      arrival_schedule: {kind: "published_closing", lot_number: number, source_url: url, at: `2027-01-02T${slot}:${seconds}Z`}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
+    return card;
+  });
+  const artists = CalendarArtists.summarize([...cards].reverse());
+  assert.deepEqual(names(CalendarArtists.sorted(artists, "arrival_asc")), cards.map(card => card.artist));
+});
+
 test("EBTH final closes replace the scheduled item clock only in the verified sales", () => {
   const zone = "America/Los_Angeles";
   const url = "https://www.ebth.com/items/14698523-after-corinne-hartley";
@@ -68,6 +92,12 @@ test("EBTH final closes replace the scheduled item clock only in the verified sa
 test("Pacific timed closes retain seconds and ignore inventory number offsets", () => {
   const zone = "America/Los_Angeles";
   for (const [source, number, url, event, at, kind, expected] of [
+    ["Pristine Auction", "13701083", "https://www.pristineauction.com/a13701083-vintage-muhammad-ali",
+      "2026-12-27T03:00Z", "2026-12-27T03:00Z", "scheduled_close", "7:00 PM"],
+    ["Pristine Auction", "13721403", "https://www.pristineauction.com/a13721403-ralph-macchio",
+      "2027-01-02T03:00Z", "2027-01-02T03:00Z", "scheduled_close", "7:00 PM"],
+    ["Pristine Auction", "13721144", "https://www.pristineauction.com/a13721144-tom-weiskopf",
+      "2027-01-02T03:00Z", "2027-01-02T03:00Z", "scheduled_close", "7:00 PM"],
     ["Pristine Auction", "13302709", "https://www.pristineauction.com/a13302709-2-liberties",
       "2027-01-01T03:00Z", "2027-01-01T03:00Z", "scheduled_close", "7:00 PM"],
     ["EBTH", "ITMGV78021", "https://www.ebth.com/items/14701338-leroy-neiman",
@@ -80,6 +110,7 @@ test("Pacific timed closes retain seconds and ignore inventory number offsets", 
     const card = {source, lot_number: number, lot_url: url, event_at: event,
       arrival_schedule: {kind, at, lot_number: number, source_url: url}};
     assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
   }
 });
 
@@ -102,13 +133,19 @@ test("January 12 catalog clocks start at lot 100 and show each house's pace wind
 
 test("AuctionZip catalog revisions count inserted lots and skip removed numbers", () => {
   const zone = "America/Los_Angeles";
-  for (const [catalog, event, lot, position, clock] of [
+  for (const [catalog, event, lot, position, clock, first = "1"] of [
     ["OZTT5NCO4G", "2026-12-27T00:00Z", "1", 0, "4:00 PM"],
-    ["OZTT5NCO4G", "2026-12-27T00:00Z", "323A", 367, "10:07 PM"],
+    ["OZTT5NCO4G", "2026-12-27T00:00Z", "142", 158, "6:38 PM"],
+    ["OZTT5NCO4G", "2026-12-27T00:00Z", "323A", 362, "10:02 PM"],
+    ["OZTT5NCO4G", "2026-12-27T00:00Z", "380A", 423, "11:03 PM"],
+    ["OZTT5NCO4G", "2026-12-27T00:00Z", "384A", 426, "11:06 PM"],
     ["WJ0HWMYN4H", "2026-12-30T15:00Z", "642", 638, "5:38 PM"],
+    ["0QK12PIF5X", "2027-01-10T17:00Z", "101", 0, "9:00 AM", "101"],
+    ["0QK12PIF5X", "2027-01-10T17:00Z", "344", 244, "1:04 PM", "101"],
+    ["0QK12PIF5X", "2027-01-10T17:00Z", "417", 317, "2:17 PM", "101"],
   ]) {
     const card = {artist: lot, source: "Invaluable", event_at: event, lot_number: lot, arrival_estimate: {
-      kind: "catalog_estimate", session_start_at: event, lot_number: lot, first_lot: "1",
+      kind: "catalog_estimate", session_start_at: event, lot_number: lot, first_lot: first,
       preceding_lots: position, lots_per_hour: 60, basis: "Full catalog order",
       source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalog,
     }};

@@ -221,10 +221,11 @@ _EBTH_DAYS = {
         (31, (90132, 90298)),
     ) for sale in sales
 }
-# The December 31 evening sales close after midnight UTC.
-# Playtime Flashback uses individual item clocks, including seconds.
+# The December 31 and January 1 evening sales close after midnight UTC.
 # https://www.ebth.com/sales/90003-playtime-flashback
-_EBTH_JAN_1 = {87928, 89793, 90003, 90770}
+# https://www.ebth.com/sales/91049-wanderlust-finds
+# https://www.ebth.com/sales/90983-estate-classics
+_EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 91049: 2, 90983: 2}
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.
@@ -289,6 +290,8 @@ _EBTH_SECONDS = {
     "14701336": (1798769100, 40), "14706877": (1798764480, 20), "14706864": (1798765200, 20),
     "14706853": (1798765740, 20), "14706892": (1798766460, 20), "14706898": (1798766520, 20),
     "14706882": (1798767060, 40), "14706885": (1798768320, 40), "14707285": (1798770600, 40),
+    "14707277": (1798849800, 40), "14707278": (1798851060, 40),
+    "14704884": (1798851600, 20), "14692757": (1798852800, 20),
 }
 
 # Final saleEndsAt values on https://www.ebth.com/items/<id> after bidding.
@@ -391,7 +394,7 @@ def _timed_kind(lot, event, link):
             return "published_closing"
     elif source == "EBTH":
         match = re.fullmatch(r"https://www\.ebth\.com/sales/([0-9]{5})-[a-z0-9-]+", sale)
-        if (match and int(match[1]) in _EBTH_JAN_1 and event.date() == datetime(2027, 1, 1).date()
+        if (match and (event.year, event.month) == (2027, 1) and _EBTH_JANUARY.get(int(match[1])) == event.day
                 and link.path.startswith(f"/items/{getattr(lot, 'source_lot_id', '')}-")):
             return "published_closing"
         if (match and link.path.startswith("/items/") and (event.year, event.month) == (2026, 12)
@@ -422,10 +425,14 @@ def _timed_kind(lot, event, link):
             return "scheduled_close"
     elif source == "Pristine Auction":
         match = re.fullmatch(r"https://www\.pristineauction\.com/auction/type/([a-z-]+)", sale)
-        # Friday Daily and Thursday Fine Art close at 8 PM MST on the prior local day.
+        # These auctions start their soft close at 8 PM MST on the prior local day.
+        # https://www.pristineauction.com/auction/type/showcase
         if (match and (match[1], event) in {
                 ("daily", datetime(2026, 12, 26, 3, tzinfo=UTC)),
+                ("daily", datetime(2026, 12, 27, 3, tzinfo=UTC)),
                 ("fine-art", datetime(2027, 1, 1, 3, tzinfo=UTC)),
+                ("pop-culture", datetime(2027, 1, 2, 3, tzinfo=UTC)),
+                ("showcase", datetime(2027, 1, 2, 3, tzinfo=UTC)),
         } and str(lot.lot_number).isdigit() and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
                 and link.path.startswith(f"/a{lot.lot_number}-")):
             return "scheduled_close"

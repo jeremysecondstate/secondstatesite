@@ -20,7 +20,7 @@
     "house": "Danielle Elizabeth Antique & Estate Auctioneers",
     "start": "2026-12-27T00:00:00Z",
     "photo_prefix": "/housePhotos/danielleelizabeth/55/824555/H20262",
-    "order": "1..43 43A 43B 44..47 47A 48..64 64A 64B 65..73 73A 73B 73C 74..77 77A 78 78A 78B 78C 78D 78E 78F 79 79A 80..90 90A 90B 91..104 104A 105..106 106A 107..108 108A 109..113 113A 114..155 155A 155B 156..157 157A 158 158A 159..165 165A 166..188 188A 188B 189..190 190A 190B 191..203 203A 204..210 210A 211..215 215A 216..224 224A 225..235 235A 235B 236..255 255A 256..276 276A 277 277A 278..308 308A 309..310 310A 311 311A 311B 312..323 323A 324..327 327A 328..330 330A 330B 331..380 380A 381..383 383A 384 384A 385 385A 386..388 388A 388B 388C 389..407 407A 408..412 412A 413..418",
+    "order": "1..43 43A 43B 44..47 47A 48..64 64A 64B 65..73 73A 73B 73C 74..77 77A 78 78A 78B 78C 78D 78E 78F 79 79A 80..90 90A 90B 91..104 104A 105..106 106A 107..108 108A 109..113 113A 114..132 137 139..155 155A 155B 156..157 157A 158 158A 159..165 165A 166..188 188A 188B 189..190 190A 190B 191..203 203A 204..210 210A 211..215 215A 216..224 224A 225..235 235A 235B 236..255 255A 256..276 276A 277 277A 278..308 308A 309..310 310A 311 311A 311B 312..323 323A 324..327 327A 328..330 330A 330B 331..380 380A 383A 384 384A 385 385A 386..388 388A 388B 388C 389..407 407A 408..412 412A 413..418",
     "url": "https://www.auctionzip.com/auction-catalog/lot_OZTT5NCO4G"
   },
   {
@@ -326,7 +326,7 @@
     "house": "Rivich Auction",
     "start": "2027-01-10T17:00:00Z",
     "photo_prefix": "/housePhotos/rivich/86/824586/H21753",
-    "order": "101..118 118A 118B 119..430",
+    "order": "101..118 118A 118B 119..342 344..430",
     "url": "https://www.auctionzip.com/auction-catalog/lot_0QK12PIF5X"
   },
   {
@@ -498,6 +498,14 @@
     "photo_prefix": "/housePhotos/craftedauctions/60/824260/H23157",
     "order": "1..451",
     "url": "https://www.auctionzip.com/auction-catalog/lot_SHYO49KM8R"
+  },
+  {
+    "catalog": "AZNLESYMV7",
+    "house": "Helios Auctions",
+    "start": "2027-01-17T16:00:00Z",
+    "photo_prefix": "/housePhotos/helios/45/824745/H20049",
+    "order": "1..140 142..201",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_AZNLESYMV7"
   },
   {
     "catalog": "WHYUVB8UZE",

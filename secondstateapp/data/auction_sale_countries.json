@@ -71,6 +71,16 @@
   ],
   "sales": [
     {
+      "auction_house": "Helios Auctions",
+      "source": "Invaluable",
+      "date": "2027-01-17",
+      "country_code": "US",
+      "sale_urls": ["https://www.invaluable.com/catalog/AZNLESYMV7"],
+      "evidence_url": "https://www.auctionzip.com/auction-catalog/lot_AZNLESYMV7",
+      "evidence": "Helios Auctions lists sale 93, January Art & Antiques, in New York, NY, US on January 17 at 11 AM EST.",
+      "verified_at": "2026-12-26"
+    },
+    {
       "auction_house": "Four Seasons Auction Gallery",
       "source": "Invaluable",
       "date": "2027-01-10",

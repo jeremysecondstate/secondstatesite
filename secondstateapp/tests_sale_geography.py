@@ -26,6 +26,7 @@ class SaleGeographyTests(SimpleTestCase):
             ("Clean Sweep Auctions", "Clean Sweep Auctions", 7, sweep),
             ("Clean Sweep Auctions", "Clean Sweep Auctions", 8, sweep),
             ("Four Seasons Auction Gallery", "Invaluable", 10, "https://www.invaluable.com/catalog/QWXGLQAM6A"),
+            ("Helios Auctions", "Invaluable", 17, "https://www.invaluable.com/catalog/AZNLESYMV7"),
         ):
             fields = dict(auction_house=house, source=source, sale_url=url,
                           event_at=datetime(2027, 1, day, 5, 45, tzinfo=timezone.utc))
