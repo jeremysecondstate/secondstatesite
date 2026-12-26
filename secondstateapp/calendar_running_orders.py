@@ -174,6 +174,11 @@ def scheduled_catalog_close(lot):
         index = positions.get(number.upper())
         if index is None:
             return {"kind": "unavailable"}
+        # Timed+ publishes when sequential closes begin. An individual lot
+        # may be extended and the house gives no fixed interval.
+        if rule.get("closing_start_only"):
+            return {"kind": "closing_start", "at": start.isoformat(),
+                    "lot_number": number, "source_url": rule["url"]}
         # A timed catalog can be re-sequenced when entries are withdrawn.
         # Only a verified full sequence supplies a time in place of an older
         # listing. Never add an offset to the saved lot clock.

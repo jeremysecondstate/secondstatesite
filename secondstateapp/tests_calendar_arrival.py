@@ -96,6 +96,50 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.source_lot_id = "other"
             self.assertIsNone(published_lot_arrival(lot))
 
+    def test_fuji_early_purchases_only_hide_the_verified_original_clock(self):
+        for number, path, clock in (
+            ("1232228", "meiji-era-japanese-prints/kiyochika/1232228-the-kanei-to-shoho-era", "27T18:27"),
+            ("1232709", "shin-hanga-modern-japanese-prints/yamaguchi-ryoshu/1232709-ono-no-komachi", "29T20:42"),
+            ("1232981", "edo-era-japanese-prints/yoshitora/1232981-picture-of-people-of-the-five-nations-drinking-and-eating-1861", "31T18:44"),
+        ):
+            lot = source_lot(source="Fuji Arts", auction_house="Fuji Arts", source_lot_id=number, lot_number=number,
+                             sale_url="https://www.fujiarts.com/japanese-print-auctions",
+                             lot_url=f"https://www.fujiarts.com/{path}",
+                             event_at=datetime.fromisoformat(f"2026-12-{clock}Z"))
+            self.assertEqual(published_lot_arrival(lot), {"kind": "unavailable", "closed_early": True})
+            lot.event_at = lot.event_at.replace(second=30)
+            self.assertFalse((published_lot_arrival(lot) or {}).get("closed_early"))
+            lot.event_at = lot.event_at.replace(second=0)
+            lot.source_lot_id = "other"
+            self.assertFalse((published_lot_arrival(lot) or {}).get("closed_early"))
+            lot.source_lot_id = number
+            lot.lot_url += "-relisted"
+            self.assertFalse((published_lot_arrival(lot) or {}).get("closed_early"))
+
+    def test_january_closings_match_the_source_item_and_utc_day(self):
+        for source, sale, item, number, clock in (
+            ("EBTH", "www.ebth.com/sales/90969-aqua-splash", "14703645", "ITMGV76588", "00:37:20"),
+            ("EBTH", "www.ebth.com/sales/90969-aqua-splash", "14694007", "ITMGV79099", "00:38:00"),
+            ("EBTH", "www.ebth.com/sales/90969-aqua-splash", "14693802", "ITMGV79002", "00:50:20"),
+            ("Bukowskis", "www.bukowskis.com/en/lots", "1764296", "1764296", "19:34:00"),
+            ("Bukowskis", "www.bukowskis.com/en/lots", "1764272", "1764272", "19:42:00"),
+            ("Bukowskis", "www.bukowskis.com/en/lots", "1765254", "1765254", "20:00:00"),
+            ("Bukowskis", "www.bukowskis.com/en/lots", "1762796", "1762796", "20:30:00"),
+        ):
+            base = "www.ebth.com/items" if source == "EBTH" else sale
+            lot = source_lot(source=source, auction_house=source, source_lot_id=item, lot_number=number,
+                             sale_url=f"https://{sale}", lot_url=f"https://{base}/{item}-print",
+                             event_at=datetime.fromisoformat(f"2027-01-02T{clock}Z"))
+            self.assertEqual(published_lot_arrival(lot), {
+                "kind": "published_closing", "at": lot.event_at.isoformat(),
+                "lot_number": number, "source_url": lot.lot_url,
+            })
+            lot.event_at = lot.event_at.replace(day=3)
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.event_at = lot.event_at.replace(day=2)
+            lot.source_lot_id = "other"
+            self.assertIsNone(published_lot_arrival(lot))
+
     def test_ebth_final_item_clock_only_replaces_the_matching_original(self):
         for sale, item, number, original, closed in (
             ("89788-the-modern-mix", "14699953", "ITMGV46219", "00:40:40", "00:43:10"),
@@ -248,6 +292,10 @@ class RunningOrderTests(SimpleTestCase):
              {"1": 0, "146": 145, "148": 146, "162": 159, "215": 210, "268": 263, "311": 306}),
             ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
              {"101": 0, "118B": 19, "342": 243, "344": 244, "417": 317, "430": 330}),
+            ("Austin Auction Gallery", "EIZ3ITD5K9", "2027-01-15T16:00Z",
+             {"1001": 0, "1143": 142, "1154": 153, "1367": 366, "1508": 507}),
+            ("Austin Auction Gallery", "LO0Z7E3QQ5", "2027-01-16T16:00Z",
+             {"2001": 0, "2205": 204, "2510": 509}),
         ):
             for number, position in positions.items():
                 row = self.willow(number, auction_house=house, event_at=datetime.fromisoformat(start),
@@ -384,13 +432,35 @@ class RunningOrderTests(SimpleTestCase):
         self.assertIsNone(sale_arrival_estimate(self.willow("538", event_at=datetime(2027, 1, 12, 16, tzinfo=timezone.utc))))
         self.assertIsNone(sale_arrival_estimate(self.willow("538", lot_url="https://example.org/")))
 
+    def test_collective_hudson_reports_first_close_without_an_individual_deadline(self):
+        listed = datetime(2027, 1, 10, 15, tzinfo=timezone.utc)
+        for number in (1, 32, 256, 459, 460):
+            item = str(36584347 + number)
+            lot = source_lot(auction_house="COLLECTive Hudson", event_at=listed, lot_number=str(number),
+                             sale_url="https://drouot.com/en/v/190203", source_lot_id=item,
+                             lot_url=f"https://drouot.com/en/l/{item}")
+            schedule = published_lot_arrival(lot)
+            self.assertEqual(schedule, {
+                "kind": "closing_start", "at": "2027-01-10T16:00:00+00:00", "lot_number": str(number),
+                "source_url": "https://timed.collectivehudson.com/#new-year-sale",
+            })
+            self.assertIsNone(sale_arrival_estimate(lot))
+            self.assertEqual(lot.event_at, listed)
+            lot.event_at = listed.replace(hour=16)
+            self.assertEqual(published_lot_arrival(lot), schedule)
+        lot.event_at = listed.replace(day=11)
+        self.assertIsNone(published_lot_arrival(lot))
+        lot.event_at = listed
+        lot.sale_url = "https://drouot.com/en/v/190204"
+        self.assertIsNone(published_lot_arrival(lot))
+
     def test_rhoswens_counts_the_extended_rug_block_before_the_prints(self):
         lot = source_lot(auction_house="Rhoswens", sale_url="https://drouot.com/en/v/189179",
                          event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
         lot.lot_url = f"https://drouot.com/en/l/{lot.source_lot_id}"
         for number, position in (
             ("100", 0), ("301", 192), ("460", 275), ("473", 288), ("474", 289),
-            ("487", 302), ("500", 303), ("536", 328), ("550", 342),
+            ("487", 302), ("488", 303), ("494", 309), ("500", 310), ("536", 335), ("550", 349),
         ):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)

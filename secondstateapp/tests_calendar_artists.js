@@ -40,13 +40,30 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
   }
 });
 
+test("COLLECTive Hudson shows when lots begin closing on January 10 without a lot offset", () => {
+  const zone = "America/Los_Angeles";
+  const source = "https://timed.collectivehudson.com/#new-year-sale";
+  for (const number of ["1", "32", "256", "459", "460"]) {
+    const card = {source: "Drouot", auction_house: "COLLECTive Hudson", artist: "Example",
+      sale_url: "https://drouot.com/en/v/190203", lot_number: number, event_at: "2027-01-10T15:00:00Z",
+      arrival_schedule: {kind: "closing_start", at: "2027-01-10T16:00:00Z", lot_number: number, source_url: source}};
+    const artist = CalendarArtists.summarize([card])[0];
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), "8:00 AM");
+    assert.equal(CalendarArtists.formatArrival(artist, zone), "8:00 AM");
+    assert.equal(CalendarArtists.arrivalLabel(artist.arrivalKind), "Lots begin closing");
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: "https://drouot.com/en/v/190204"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-11T15:00:00Z"}), null);
+  }
+});
+
 test("Rhoswens uses the house catalog order only for its January 17 session", () => {
   const zone = "America/Los_Angeles";
   const start = "2027-01-17T18:00:00Z";
   const source = "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016";
   for (const [number, position, clock] of [
     ["100", 0, "10:00 AM"], ["301", 192, "1:12 PM"], ["487", 302, "3:02 PM"],
-    ["500", 303, "3:03 PM"], ["536", 328, "3:28 PM"], ["550", 342, "3:42 PM"],
+    ["488", 303, "3:03 PM"], ["494", 309, "3:09 PM"], ["500", 310, "3:10 PM"],
+    ["536", 335, "3:35 PM"], ["550", 349, "3:49 PM"],
   ]) {
     const card = {source: "Drouot", auction_house: "Rhoswens", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
@@ -55,6 +72,8 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
     assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
     assert.equal(CalendarArtists.lotArrivalDetails({...card, auction_house: "Other"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-18T18:00:00Z"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card,
+      arrival_estimate: {...card.arrival_estimate, preceding_lots: 350}}), null);
   }
 });
 
@@ -92,9 +111,27 @@ test("EBTH final closes replace the scheduled item clock only in the verified sa
   assert.equal(CalendarArtists.lotArrivalDetails({...card, arrival_schedule: {...card.arrival_schedule, final_close: false}}), null);
 });
 
+test("Fuji Arts early purchases have no future lot or artist ETA", () => {
+  for (const [number, clock] of [["1232228", "27T18:27"], ["1232709", "29T20:42"], ["1232981", "31T18:44"]]) {
+    const card = {source: "Fuji Arts", artist: "Example", lot_number: number, event_at: "2026-12-" + clock + "Z",
+      arrival_schedule: {kind: "unavailable", closed_early: true}};
+    assert.equal(CalendarArtists.lotArrivalDetails(card), null);
+    assert.equal(CalendarArtists.formatLotArrival(card, "America/Los_Angeles"), "Unavailable");
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], "America/Los_Angeles"), "Unavailable");
+  }
+});
+
 test("Pacific timed closes retain seconds and ignore inventory number offsets", () => {
   const zone = "America/Los_Angeles";
   for (const [source, number, url, event, at, kind, expected] of [
+    ["EBTH", "ITMGV76588", "https://www.ebth.com/items/14703645-after-caroline-gold",
+      "2027-01-02T00:37:20Z", "2027-01-02T00:37:20Z", "published_closing", "4:37:20 PM"],
+    ["EBTH", "ITMGV79002", "https://www.ebth.com/items/14693802-wayland-moore",
+      "2027-01-02T00:50:20Z", "2027-01-02T00:50:20Z", "published_closing", "4:50:20 PM"],
+    ["Bukowskis", "1764296", "https://www.bukowskis.com/en/lots/1764296-jim-davis-the-doctor-s-office",
+      "2027-01-02T19:34Z", "2027-01-02T19:34Z", "published_closing", "11:34 AM"],
+    ["Bukowskis", "1762796", "https://www.bukowskis.com/en/lots/1762796-beverloo-corneille",
+      "2027-01-02T20:30Z", "2027-01-02T20:30Z", "published_closing", "12:30 PM"],
     ["Pristine Auction", "13701083", "https://www.pristineauction.com/a13701083-vintage-muhammad-ali",
       "2026-12-27T03:00Z", "2026-12-27T03:00Z", "scheduled_close", "7:00 PM"],
     ["Pristine Auction", "13721403", "https://www.pristineauction.com/a13721403-ralph-macchio",
@@ -146,6 +183,11 @@ test("AuctionZip catalog revisions count inserted lots and skip removed numbers"
     ["0QK12PIF5X", "2027-01-10T17:00Z", "101", 0, "9:00 AM", "101"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "344", 244, "1:04 PM", "101"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "417", 317, "2:17 PM", "101"],
+    ["EIZ3ITD5K9", "2027-01-15T16:00Z", "1001", 0, "8:00 AM", "1001"],
+    ["EIZ3ITD5K9", "2027-01-15T16:00Z", "1143", 142, "10:22 AM", "1001"],
+    ["EIZ3ITD5K9", "2027-01-15T16:00Z", "1367", 366, "2:06 PM", "1001"],
+    ["LO0Z7E3QQ5", "2027-01-16T16:00Z", "2001", 0, "8:00 AM", "2001"],
+    ["LO0Z7E3QQ5", "2027-01-16T16:00Z", "2205", 204, "11:24 AM", "2001"],
   ]) {
     const card = {artist: lot, source: "Invaluable", event_at: event, lot_number: lot, arrival_estimate: {
       kind: "catalog_estimate", session_start_at: event, lot_number: lot, first_lot: first,
@@ -231,6 +273,8 @@ test("direct and resumed sales use the verified session opening in Pacific time"
 
 test("published calls and individual item clocks keep their exact offsets", () => {
   for (const [source, house, number, event, at, kind, url, label] of [
+    ["Drouot", "Auktionshalle Cuxhaven", "3009", "2026-12-29T11:10Z", "2026-12-29T14:33Z", "house_call",
+      "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html", "6:33 AM"],
     ["Drouot", "Setdart.com", "424", "2027-01-13T11:30Z", "2027-01-13T17:22Z", "house_call",
       "https://www.setdart.com/subasta/catalogo/objetos-singulares-para-coleccionistas-miercoles-13-de-enero/cm=2568/", "9:22 AM"],
     ["EBTH", "EBTH", "ITMGK59788", "2026-12-26T00:56Z", "2026-12-26T00:56:20Z", "published_closing",

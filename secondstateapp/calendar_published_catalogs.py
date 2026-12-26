@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 import re
 
 from .calendar_linked_sales import _drouot_catalog, _invaluable_catalog, published_invaluable_link
+from .calendar_running_orders import scheduled_catalog_close
 from .calendar_sessions_2026 import drouot_url_matches
 
 
@@ -77,6 +78,14 @@ def published_catalog(lot):
     """Resolve a source observation only within its published sale and session."""
     if lot.is_all_day or "?" in lot.sale_url or "#" in lot.sale_url:
         return None
+    # The house lists the first close for this timed sale. Use the same
+    # verified start on the month grid and cards, retaining Drouot’s links.
+    if lot.source == "Drouot" and lot.auction_house == "COLLECTive Hudson":
+        schedule = scheduled_catalog_close(lot)
+        if schedule and schedule["kind"] == "closing_start":
+            return {"identity": f"drouot-catalog:{_drouot_catalog(lot)}",
+                    "catalog_url": lot.sale_url, "starts_at": datetime.fromisoformat(schedule["at"])}
+
     # Roland's December catalog identifies these two lots even without photo paths.
     # https://www.invaluable.com/catalog/ABC4DWZRQP?page=1
     if (lot.source == "Invaluable" and lot.auction_house == "Roland Auctions NY"

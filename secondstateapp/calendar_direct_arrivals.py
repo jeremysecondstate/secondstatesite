@@ -78,7 +78,7 @@ def direct_estimate(lot):
 _CUXHAVEN = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
 _CUXHAVEN_CALLS = {
     # https://www.auktionshalle-cuxhaven.com/buecher--block-145-search_closed-n-search_category-115-browse.html
-    3009: (29, 1110), 3028: (29, 1440), 3031: (29, 1442),
+    3009: (29, 1433), 3028: (29, 1440), 3031: (29, 1442),
     15557: (30, 1235), 15570: (30, 1303), 15571: (30, 1304),
 }
 for _number, _clock in enumerate((
@@ -91,7 +91,7 @@ for _number, _clock in enumerate((
     1529, 1529, 1529, 1530, 1530, 1531, 1535, 1535, 1536,
 ), start=5001):
     _CUXHAVEN_CALLS[_number] = (30 if _number <= 5013 else 29, _clock)
-_DROUOT_189387_TIMES = {5022: 1122, 5024: 1123, 5027: 1000, 5028: 1000, 5032: 1133}
+_DROUOT_189387_TIMES = {3009: 1110, 5022: 1122, 5024: 1123, 5027: 1000, 5028: 1000, 5032: 1133}
 
 
 def _cuxhaven_call(lot, printed):
@@ -225,7 +225,8 @@ _EBTH_DAYS = {
 # https://www.ebth.com/sales/90003-playtime-flashback
 # https://www.ebth.com/sales/91049-wanderlust-finds
 # https://www.ebth.com/sales/90983-estate-classics
-_EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 91049: 2, 90983: 2}
+# https://www.ebth.com/sales/90969-aqua-splash
+_EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 90969: 2, 90983: 2, 91049: 2}
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.
@@ -240,6 +241,43 @@ _FUJI_DEC_31 = (
     (1232990, 1233006, 18, 52),
     (1233012, 1233081, 19, 9),
 )
+
+# These Fuji Arts pages say “Item Closed” and confirm a purchase before
+# the scheduled end. No final transaction timestamp is published.
+_FUJI_CLOSED_EARLY = {
+    "1232228": (
+        datetime(2026, 12, 27, 18, 27, tzinfo=UTC),
+        "https://www.fujiarts.com/meiji-era-japanese-prints/kiyochika/1232228-the-kanei-to-shoho-era",
+    ),
+    "1232538": (
+        datetime(2026, 12, 28, 20, 18, tzinfo=UTC),
+        "https://www.fujiarts.com/edo-era-japanese-prints/hirosada/1232538-ogura-no-shikishi-act-4-1852",
+    ),
+    "1232578": (
+        datetime(2026, 12, 29, 18, 34, tzinfo=UTC),
+        "https://www.fujiarts.com/meiji-era-japanese-prints/ikuhide/1232578-prints-of-monsters-for-magic-lanterns",
+    ),
+    "1232709": (
+        datetime(2026, 12, 29, 20, 42, tzinfo=UTC),
+        "https://www.fujiarts.com/shin-hanga-modern-japanese-prints/yamaguchi-ryoshu/1232709-ono-no-komachi",
+    ),
+    "1232710": (
+        datetime(2026, 12, 29, 20, 43, tzinfo=UTC),
+        "https://www.fujiarts.com/shin-hanga-modern-japanese-prints/yamaguchi-ryoshu/1232710-ghost-of-taira-no-tomomori",
+    ),
+    "1232840": (
+        datetime(2026, 12, 30, 19, 52, tzinfo=UTC),
+        "https://www.fujiarts.com/contemporary-japanese-prints/ikko-tanaka/1232840-rope-forest",
+    ),
+    "1232898": (
+        datetime(2026, 12, 30, 20, 34, tzinfo=UTC),
+        "https://www.fujiarts.com/edo-era-japanese-prints/kunisada/1232898-matsumoto-koshiro-as-banzuiin-chobei-and-onoe-kikugoro-as-shirai-gonpachi",
+    ),
+    "1232981": (
+        datetime(2026, 12, 31, 18, 44, tzinfo=UTC),
+        "https://www.fujiarts.com/edo-era-japanese-prints/yoshitora/1232981-picture-of-people-of-the-five-nations-drinking-and-eating-1861",
+    ),
+}
 
 # January online sales give a separate hammer-time-datetime on each item.
 _BRUUN_JANUARY = {
@@ -328,6 +366,15 @@ def _timed_kind(lot, event, link):
     if source == "Bukowskis":
         if lot.auction_house == "Bukowskis" and sale == "https://www.bukowskis.com/en/lots":
             if datetime(2026, 12, 23, tzinfo=UTC) <= event < datetime(2026, 12, 29, tzinfo=UTC):
+                return "published_closing"
+            # January 2 item pages show individual CET closing times. The
+            # seven-digit identifiers are not positions in a live session.
+            # https://www.bukowskis.com/en/lots/1764296-jim-davis-the-doctor-s-office
+            # https://www.bukowskis.com/en/lots/1762796-beverloo-corneille-utan-titel-signerad-daterad-och-numrerad-corneille-90-xl-l-fargserigrafi
+            if (event.date().isoformat() == "2027-01-02"
+                    and str(lot.lot_number) in {"1764296", "1764272", "1765254", "1762796"}
+                    and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
+                    and link.path.startswith(f"/en/lots/{lot.lot_number}-")):
                 return "published_closing"
             if (event.date().isoformat() in {"2026-12-30", "2026-12-31", "2027-01-01"}
                     and re.fullmatch(r"[0-9]{7}", str(lot.lot_number))
@@ -474,6 +521,11 @@ def direct_schedule(lot):
     if link.scheme != "https" or link.netloc != sale.netloc or not link.path.strip("/"):
         return None
     event = event.astimezone(UTC)
+    if (lot.source == "Fuji Arts" and lot.auction_house == "Fuji Arts"
+            and lot.sale_url == "https://www.fujiarts.com/japanese-print-auctions"
+            and str(getattr(lot, "source_lot_id", "")) == printed
+            and _FUJI_CLOSED_EARLY.get(printed) == (event, lot.lot_url)):
+        return {"kind": "unavailable", "closed_early": True}
     if kind := _timed_kind(lot, event, link):
         # The Linz print catalog lists staggered closes. Some observations
         # recorded the sale opening instead of the time on the item page.

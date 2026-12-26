@@ -408,6 +408,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     visual_credits = designs or (official or caza or {}).get("artprice_links", ())
     timed_catalog = verified_timed_catalog(lot)
     arrival_schedule = published_lot_arrival(lot)
+    closed_early = bool(arrival_schedule and arrival_schedule.get("closed_early"))
     arrival_estimate = None if arrival_schedule else sale_arrival_estimate(lot)
     # A provider can import each lot's estimate as its event timestamp.
     # Show the verified auction start consistently while preserving event_at.
@@ -466,7 +467,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "estimate": _estimate_label(lot),
         "bid": _bid_label(lot),
         "sold": _sold_label(lot),
-        "time": _time_label(display_time, zone, published_closing=(
+        "time": "Closed early" if closed_early else _time_label(display_time, zone, published_closing=(
             arrival_schedule is not None and arrival_schedule["kind"] == "published_closing"
         )),
         "event_at": lot.event_at.isoformat() if lot.event_at and not lot.is_all_day else None,
@@ -515,7 +516,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "research_queue_update_url": action_url("research_queue_selection"),
         "email_tray_selected": lot.pk in selected_lot_ids,
         "email_tray_update_url": action_url("auction_email_lot_selection"),
-        "ended": not lot.active,
+        "ended": closed_early or not lot.active,
     }
 
 

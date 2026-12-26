@@ -41,7 +41,7 @@
       || (lot.source === "Drouot" && lot.auction_house === "Rhoswens"
         && sourceUrl === "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016"
         && start === Date.UTC(2027, 0, 17, 18) && time === start && first === "100"
-        && pace === 60 && position < 343 && Number(printed) >= 100 && Number(printed) <= 550)
+        && pace === 60 && position < 350 && Number(printed) >= 100 && Number(printed) <= 550)
       || (lot.source === "Heritage" && sourceUrl === "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196"
         && start === Date.UTC(2027, 0, 16, 18) && first === "8001" && pace === 94 && position <= 182
         && Number(printed) === 8001 + position)
@@ -77,7 +77,13 @@
     const at = knownInstant(schedule.at);
     const {kind, source_url: sourceUrl} = schedule;
     if (!printed || schedule.lot_number !== printed || at === null || time === null) return null;
-    if (kind === "house_call") {
+    if (kind === "closing_start") {
+      if (lot.source !== "Drouot" || lot.auction_house !== "COLLECTive Hudson"
+        || !/^https:\/\/(?:www\.)?drouot\.com\/[a-z]{2}\/v\/190203(?:-[^/]+)?\/?$/.test(lot.sale_url)
+        || sourceUrl !== "https://timed.collectivehudson.com/#new-year-sale"
+        || at !== Date.UTC(2027, 0, 10, 16) || (time !== Date.UTC(2027, 0, 10, 15) && time !== at)
+        || !/^[1-9]\d{0,2}$/.test(printed) || Number(printed) > 460) return null;
+    } else if (kind === "house_call") {
       const cuxhaven = lot.auction_house === "Auktionshalle Cuxhaven" && ["Drouot", "Auktionshalle Cuxhaven"].includes(lot.source)
         && sourceUrl === "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html";
       const setdart = lot.auction_house === "Setdart.com" && ["Drouot", "Setdart.com"].includes(lot.source)
@@ -301,6 +307,7 @@
   const estimateLotArrival = (lot) => lotArrivalDetails(lot)?.time ?? null;
 
   const arrivalLabel = (kind) => kind === "published_closing" ? "Lot closes"
+    : kind === "closing_start" ? "Lots begin closing"
     : kind === "scheduled_close" ? "Scheduled close"
     : kind === "extended_bidding" ? "Extended bidding starts"
     : kind === "house_call" ? "House call time"

@@ -477,6 +477,14 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_F9HEA92DBX"
   },
   {
+    "catalog": "EIZ3ITD5K9",
+    "house": "Austin Auction Gallery",
+    "start": "2027-01-15T16:00:00Z",
+    "photo_prefix": "/housePhotos/Austin/21/824721/H1259",
+    "order": "1001..1508",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_EIZ3ITD5K9"
+  },
+  {
     "catalog": "IRSYT09TQI",
     "house": "DuMouchelles",
     "start": "2027-01-15T16:00:00Z",
@@ -491,6 +499,14 @@
     "photo_prefix": "/housePhotos/crescentcityauctiongallery/31/824231/H4524",
     "order": "326..635",
     "url": "https://www.auctionzip.com/auction-catalog/lot_TRDJJVE6NN"
+  },
+  {
+    "catalog": "LO0Z7E3QQ5",
+    "house": "Austin Auction Gallery",
+    "start": "2027-01-16T16:00:00Z",
+    "photo_prefix": "/housePhotos/Austin/23/824723/H1259",
+    "order": "2001..2510",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_LO0Z7E3QQ5"
   },
   {
     "catalog": "SHYO49KM8R",

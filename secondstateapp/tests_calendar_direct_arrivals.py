@@ -116,13 +116,13 @@ class DirectArrivalTests(TestCase):
     def test_cuxhaven_uses_the_house_call_for_each_day_and_source(self):
         house = "Auktionshalle Cuxhaven"
         sale = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
-        for number, expected in (("5027", "15:10"), ("5028", "11:32")):
-            row = lot("Drouot", "2026-12-29T10:00", number, "https://drouot.com/en/v/189387", house=house)
+        for number, listed, expected in (("3009", "11:10", "14:33"), ("5027", "10:00", "15:10"), ("5028", "10:00", "11:32")):
+            row = lot("Drouot", f"2026-12-29T{listed}", number, "https://drouot.com/en/v/189387", house=house)
             self.assertEqual(direct_schedule(row), {
                 "kind": "house_call", "at": f"2026-12-29T{expected}:00+00:00",
                 "lot_number": number, "source_url": sale,
             })
-            self.assertEqual(row.event_at.hour, 10)
+            self.assertEqual(row.event_at.strftime("%H:%M"), listed)
             row.sale_url = "https://drouot.com/en/v/189388"
             self.assertIsNone(direct_schedule(row))
         row = lot(house, "2026-12-30T11:59", "5007", sale)

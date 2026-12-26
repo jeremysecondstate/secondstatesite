@@ -204,6 +204,48 @@ class CalendarDayCatalogLinkTests(TestCase):
         print_lot.refresh_from_db()
         self.assertEqual((print_lot.artist, print_lot.artist_watchlist_name), ("Murakami", ""))
 
+    def test_fuji_early_close_preserves_original_day_and_source_clock(self):
+        event = datetime.fromisoformat("2026-12-27T18:27Z")
+        lot = watch_lot(
+            source="Fuji Arts", auction_house="Fuji Arts", source_lot_id="1232228", lot_number="1232228",
+            artist="Kiyochika (1847 - 1915)", artist_watchlist_name="", event_at=event,
+            sale_url="https://www.fujiarts.com/japanese-print-auctions",
+            lot_url="https://www.fujiarts.com/meiji-era-japanese-prints/kiyochika/1232228-the-kanei-to-shoho-era",
+        )
+        card, = self.random_cards("2026-12-27")
+        self.assertEqual(card["id"], lot.pk)
+        self.assertTrue(card["ended"])
+        self.assertEqual(card["time"], "Closed early")
+        self.assertEqual(card["arrival_schedule"], {"kind": "unavailable", "closed_early": True})
+        self.assertEqual(card["event_at"], event.isoformat())
+        lot.refresh_from_db()
+        self.assertTrue(lot.active)
+        self.assertEqual(lot.event_at, event)
+
+    def test_hudson_first_close_matches_grid_and_cards_without_moving_lots(self):
+        day = "2027-01-10"
+        event = datetime.fromisoformat("2027-01-10T15:00Z")
+        sale = "https://drouot.com/en/v/190203"
+        for number, artist in (("54", "Henri de Toulouse-Lautrec (after)"), ("55", "Henri Rousseau")):
+            item = str(36584347 + int(number))
+            watch_lot(source="Drouot", source_lot_id=item, lot_number=number,
+                      lot_url=f"https://drouot.com/en/l/{item}", sale_url=sale,
+                      auction_house="COLLECTive Hudson", sale_title="", event_at=event,
+                      artist=artist, artist_watchlist_name="")
+        response = self.client.get(reverse("auction_calendar"), {"day": day})
+        sales = response.context["calendar_sales_data"][day]
+        self.assertEqual([(s["time_label"], s["lot_count"], s["sale_url"]) for s in sales],
+                         [("8:00 AM", 1, sale)])
+        self.assertEqual(response.context["oliver_calendar_sales_data"][day], [])
+        main = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        random = self.random_cards(day)
+        self.assertEqual([[row["lot_number"] for row in rows] for rows in (main, random)], [["54"], ["55"]])
+        for row in main + random:
+            self.assertEqual(row["arrival_schedule"]["kind"], "closing_start")
+            self.assertEqual(row["time"], "8:00 AM")
+            self.assertEqual(row["event_at"], event.isoformat())
+            self.assertEqual(row["calendar_day"], day)
+
     def test_wright_links_preserved_across_roster_and_random_lots(self):
         day = "2026-12-16"
         expected = {}
