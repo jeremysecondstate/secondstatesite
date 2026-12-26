@@ -38,7 +38,8 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
   const start = "2027-01-17T18:00:00Z";
   const source = "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016";
   for (const [number, position, clock] of [
-    ["100", 0, "10:00 AM"], ["301", 192, "1:12 PM"], ["536", 314, "3:14 PM"], ["550", 328, "3:28 PM"],
+    ["100", 0, "10:00 AM"], ["301", 192, "1:12 PM"], ["487", 302, "3:02 PM"],
+    ["500", 303, "3:03 PM"], ["536", 328, "3:28 PM"], ["550", 342, "3:42 PM"],
   ]) {
     const card = {source: "Drouot", auction_house: "Rhoswens", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
@@ -48,6 +49,20 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
     assert.equal(CalendarArtists.lotArrivalDetails({...card, auction_house: "Other"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-18T18:00:00Z"}), null);
   }
+});
+
+test("EBTH final closes replace the scheduled item clock only in the verified sales", () => {
+  const zone = "America/Los_Angeles";
+  const url = "https://www.ebth.com/items/14698523-after-corinne-hartley";
+  const card = {source: "EBTH", lot_number: "ITMGV78814", lot_url: url, event_at: "2026-12-26T02:12:00Z",
+    sale_url: "https://www.ebth.com/sales/90128-stately-living", artist: "Corinne Hartley",
+    arrival_schedule: {kind: "published_closing", at: "2026-12-26T02:15:01Z", lot_number: "ITMGV78814",
+      source_url: url, final_close: true}};
+  assert.equal(CalendarArtists.formatLotArrival(card, zone), "6:15:01 PM");
+  assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), "6:15:01 PM");
+  assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: "https://www.ebth.com/sales/90003-playtime-flashback"}), null);
+  assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2026-12-27T02:12:00Z"}), null);
+  assert.equal(CalendarArtists.lotArrivalDetails({...card, arrival_schedule: {...card.arrival_schedule, final_close: false}}), null);
 });
 
 test("Pacific timed closes retain seconds and ignore inventory number offsets", () => {

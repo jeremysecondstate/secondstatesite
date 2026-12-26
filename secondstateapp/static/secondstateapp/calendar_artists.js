@@ -41,7 +41,7 @@
       || (lot.source === "Drouot" && lot.auction_house === "Rhoswens"
         && sourceUrl === "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016"
         && start === Date.UTC(2027, 0, 17, 18) && time === start && first === "100"
-        && pace === 60 && position < 329 && Number(printed) >= 100 && Number(printed) <= 550)
+        && pace === 60 && position < 343 && Number(printed) >= 100 && Number(printed) <= 550)
       || (lot.source === "Heritage" && sourceUrl === "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196"
         && start === Date.UTC(2027, 0, 16, 18) && first === "8001" && pace === 94 && position <= 182
         && Number(printed) === 8001 + position)
@@ -95,6 +95,11 @@
         if (!Number.isInteger(number) || number < 15 || number > 133 || number === 121
           || sourceUrl.replace(/\/$/, "") !== "https://www.dorotheum.com/en/l/" + (10453753 + 3 * number)
           || at !== time + Math.floor(number / 3) * 60000) return null;
+      } else if (lot.source === "EBTH" && schedule.final_close === true) {
+        // A verified final item clock can supersede the original 20-second grid.
+        if (kind !== "published_closing" || !/^https:\/\/www\.ebth\.com\/items\/\d+-/.test(sourceUrl)
+          || !/^https:\/\/www\.ebth\.com\/sales\/(?:89788-the-modern-mix|90062-eclectic-atelier|90128-stately-living)$/.test(lot.sale_url)
+          || time < Date.UTC(2026, 11, 26) || at <= time || at >= Date.UTC(2026, 11, 26, 3)) return null;
       } else if (lot.source === "EBTH" && kind === "published_closing" && time % 60000 === 0
         && /^https:\/\/www\.ebth\.com\/items\/\d+-/.test(sourceUrl)) {
         if (![0, 20000, 40000].includes(at - time)) return null;

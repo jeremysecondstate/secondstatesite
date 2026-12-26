@@ -291,6 +291,27 @@ _EBTH_SECONDS = {
     "14706882": (1798767060, 40), "14706885": (1798768320, 40), "14707285": (1798770600, 40),
 }
 
+# Final saleEndsAt values on https://www.ebth.com/items/<id> after bidding.
+# Match the sale, item code and original UTC clock. A refreshed close wins.
+_EBTH_DEC_26_UTC = {
+    "14699953": ("89788-the-modern-mix", "ITMGV46219", "00:40:40", "00:43:10"),
+    "14685508": ("89788-the-modern-mix", "ITMGV40989", "00:42:40", "00:47:04"),
+    "14694381": ("89788-the-modern-mix", "ITMGV79064", "00:50:40", "00:51:28"),
+    "14698618": ("90062-eclectic-atelier", "ITMGV78754", "01:11:40", "01:18:15"),
+    "14700501": ("90062-eclectic-atelier", "ITMGV76567", "01:16:00", "01:16:12"),
+    "14700679": ("90128-stately-living", "ITMGV76670", "01:20:20", "01:23:22"),
+    "14700926": ("90128-stately-living", "ITMGV76618", "01:28:20", "01:29:53"),
+    "14700794": ("90128-stately-living", "ITMGV76635", "01:34:40", "01:42:28"),
+    "14700512": ("90128-stately-living", "ITMGV41426", "01:37:20", "01:39:36"),
+    "14698210": ("90128-stately-living", "ITMGV36445", "01:43:00", "01:44:11"),
+    "14698537": ("90128-stately-living", "ITMGV78779", "01:54:40", "01:56:10"),
+    "14700935": ("90128-stately-living", "ITMGV76679", "01:55:20", "02:01:09"),
+    "14700925": ("90128-stately-living", "ITMGV76631", "02:11:20", "02:34:26"),
+    "14698523": ("90128-stately-living", "ITMGV78814", "02:12:00", "02:15:01"),
+    "14677652": ("90128-stately-living", "ITMGV86054", "02:14:40", "02:14:59"),
+    "14703978": ("90128-stately-living", "ITMGV76808", "02:19:20", "02:23:22"),
+}
+
 # ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
 _ARTBID_DAYS = {
     5174: "2026-12-23", 5171: "2026-12-25", 5173: "2026-12-26", 5175: "2026-12-27",
@@ -458,6 +479,13 @@ def direct_schedule(lot):
                 event += timedelta(minutes=number // 3)
         if lot.source == "EBTH":
             item = str(getattr(lot, "source_lot_id", ""))
+            final = _EBTH_DEC_26_UTC.get(item)
+            if final and link.path.startswith(f"/items/{item}-"):
+                catalog, code, original, closed = final
+                if (printed == code and lot.sale_url == f"https://www.ebth.com/sales/{catalog}"
+                        and event.isoformat() == f"2026-12-26T{original}+00:00"):
+                    return {"kind": kind, "at": f"2026-12-26T{closed}+00:00", "final_close": True,
+                            "lot_number": printed, "source_url": lot.lot_url}
             slot = _EBTH_SECONDS.get(item)
             if slot and event.timestamp() == slot[0] and link.path.startswith(f"/items/{item}-"):
                 event += timedelta(seconds=slot[1])

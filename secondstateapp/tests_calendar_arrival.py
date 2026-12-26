@@ -59,6 +59,24 @@ class WinterCatalogClockTests(SimpleTestCase):
                          event_at=datetime(2027, 1, 17, 17, tzinfo=timezone.utc), image_url="")
         self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], 153)
 
+    def test_ebth_final_item_clock_only_replaces_the_matching_original(self):
+        for sale, item, number, original, closed in (
+            ("89788-the-modern-mix", "14699953", "ITMGV46219", "00:40:40", "00:43:10"),
+            ("90062-eclectic-atelier", "14700501", "ITMGV76567", "01:16:00", "01:16:12"),
+            ("90128-stately-living", "14700925", "ITMGV76631", "02:11:20", "02:34:26"),
+        ):
+            lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=number,
+                             sale_url=f"https://www.ebth.com/sales/{sale}", lot_url=f"https://www.ebth.com/items/{item}-print",
+                             event_at=datetime.fromisoformat(f"2026-12-26T{original}Z"))
+            clock = published_lot_arrival(lot)
+            self.assertTrue(clock["final_close"])
+            self.assertEqual(clock["at"], f"2026-12-26T{closed}+00:00")
+            lot.lot_number = "other"
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+            lot.lot_number = number
+            lot.event_at = lot.event_at.replace(second=57)
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+
     def test_timed_inventory_ids_never_add_minutes(self):
         for house, sale, item, number, url, at, expected, kind in (
             ("Pristine Auction", "https://www.pristineauction.com/auction/type/daily", "13722618",
@@ -305,11 +323,14 @@ class RunningOrderTests(SimpleTestCase):
         self.assertIsNone(sale_arrival_estimate(self.willow("538", event_at=datetime(2027, 1, 12, 16, tzinfo=timezone.utc))))
         self.assertIsNone(sale_arrival_estimate(self.willow("538", lot_url="https://example.org/")))
 
-    def test_rhoswens_counts_all_three_added_blocks_in_the_house_catalog(self):
+    def test_rhoswens_counts_the_extended_rug_block_before_the_prints(self):
         lot = source_lot(auction_house="Rhoswens", sale_url="https://drouot.com/en/v/189179",
                          event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
         lot.lot_url = f"https://drouot.com/en/l/{lot.source_lot_id}"
-        for number, position in (("100", 0), ("301", 192), ("460", 275), ("536", 314), ("550", 328)):
+        for number, position in (
+            ("100", 0), ("301", 192), ("460", 275), ("473", 288), ("474", 289),
+            ("487", 302), ("500", 303), ("536", 328), ("550", 342),
+        ):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("100", position))
