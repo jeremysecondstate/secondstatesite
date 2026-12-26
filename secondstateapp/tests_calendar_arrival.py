@@ -235,7 +235,7 @@ class RunningOrderTests(SimpleTestCase):
                 row.event_at = row.event_at.replace(day=17)
                 self.assertIsNone(sale_arrival_estimate(row))
 
-    def test_auctionzip_insertions_and_withdrawal_change_the_preceding_count(self):
+    def test_catalog_insertions_and_withdrawals_change_the_preceding_count(self):
         for house, catalog, start, positions in (
             ("Artemis Fine Arts", "6999ZHUEGE", "2026-12-28T16:00Z",
              {"1": 0, "38A": 40, "290": 358, "414": 489}),
@@ -244,6 +244,8 @@ class RunningOrderTests(SimpleTestCase):
               "380A": 423, "383A": 424, "384A": 426, "418": 466}),
             ("Amelia Auctions & Appraisals", "WJ0HWMYN4H", "2026-12-30T15:00Z",
              {"1": 0, "598": 595, "600": 596, "642": 638}),
+            ("Charleston Estate Services Auctions & Appraisals", "ZZC8YBLO7J", "2027-01-03T17:00Z",
+             {"1": 0, "146": 145, "148": 146, "162": 159, "215": 210, "268": 263, "311": 306}),
             ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
              {"101": 0, "118B": 19, "342": 243, "344": 244, "417": 317, "430": 330}),
         ):
