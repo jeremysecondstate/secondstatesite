@@ -272,6 +272,18 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_saint_val_counts_three_insertions_and_skips_lot_88(self):
+        lot = source_lot(auction_house="Saint Val enchères", sale_url="https://drouot.com/en/v/189459",
+                         source_lot_id="36628674", lot_url="https://drouot.com/en/l/36628674",
+                         event_at=datetime(2027, 1, 1, 13, 10, tzinfo=timezone.utc))
+        for number, position in (("1", 0), ("89", 87), ("190-2", 189), ("195-2", 195),
+                                 ("250-2", 251), ("265", 266), ("313", 314), ("342", 343)):
+            lot.lot_number = number
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+        lot.event_at = lot.event_at.replace(day=2)
+        self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_meeting_art_restarts_each_session_and_counts_both_inserts(self):
         for catalog, day, positions in (
             ("190096", 10, {"101": 0, "175": 74}),

@@ -47,6 +47,22 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
   }
 });
 
+test("Saint Val counts inserted lots from the 5:10 AM Pacific opening", () => {
+  const zone = "America/Los_Angeles";
+  const start = "2027-01-01T13:10:00Z";
+  for (const [number, position, label] of [
+    ["1", 0, "5:10 AM"], ["190-2", 189, "8:19 AM"], ["265", 266, "9:36 AM"], ["313", 314, "10:24 AM"],
+  ]) {
+    const card = {source: "Drouot", artist: "Example", event_at: start, lot_number: number, arrival_estimate: {
+      kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: "1",
+      preceding_lots: position, lots_per_hour: 60, source_url: "https://drouot.com/en/v/189459", basis: "Catalog order",
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-02T13:10:00Z"}), null);
+  }
+});
+
 test("COLLECTive Hudson shows when lots begin closing on January 10 without a lot offset", () => {
   const zone = "America/Los_Angeles";
   const source = "https://timed.collectivehudson.com/#new-year-sale";
