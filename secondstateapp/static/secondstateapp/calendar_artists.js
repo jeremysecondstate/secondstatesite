@@ -73,6 +73,12 @@
     return result;
   };
 
+  const ebthFinalDays = new Map([
+    ["89788-the-modern-mix", 26], ["90062-eclectic-atelier", 26], ["90128-stately-living", 26],
+    ["89789-modern-estate", 27], ["89853-earthy-elegance", 27], ["89935-curated-world-masterpieces", 27],
+    ["89999-hobby-vault", 27], ["90129-timeless-charm", 27],
+  ]);
+
   const scheduledArrival = (lot, printed, time, schedule) => {
     const at = knownInstant(schedule.at);
     const {kind, source_url: sourceUrl} = schedule;
@@ -103,9 +109,10 @@
           || at !== time + Math.floor(number / 3) * 60000) return null;
       } else if (lot.source === "EBTH" && schedule.final_close === true) {
         // A verified final item clock can supersede the original 20-second grid.
+        const sale = /^https:\/\/www\.ebth\.com\/sales\/([a-z0-9-]+)$/.exec(lot.sale_url);
+        const day = sale && ebthFinalDays.get(sale[1]);
         if (kind !== "published_closing" || !/^https:\/\/www\.ebth\.com\/items\/\d+-/.test(sourceUrl)
-          || !/^https:\/\/www\.ebth\.com\/sales\/(?:89788-the-modern-mix|90062-eclectic-atelier|90128-stately-living)$/.test(lot.sale_url)
-          || time < Date.UTC(2026, 11, 26) || at <= time || at >= Date.UTC(2026, 11, 26, 3)) return null;
+          || !day || time < Date.UTC(2026, 11, day) || at <= time || at >= Date.UTC(2026, 11, day, 3)) return null;
       } else if (lot.source === "EBTH" && kind === "published_closing" && time % 60000 === 0
         && /^https:\/\/www\.ebth\.com\/items\/\d+-/.test(sourceUrl)) {
         if (![0, 20000, 40000].includes(at - time)) return null;

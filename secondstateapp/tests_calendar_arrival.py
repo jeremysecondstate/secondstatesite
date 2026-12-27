@@ -141,19 +141,27 @@ class WinterCatalogClockTests(SimpleTestCase):
             self.assertIsNone(published_lot_arrival(lot))
 
     def test_ebth_final_item_clock_only_replaces_the_matching_original(self):
-        for sale, item, number, original, closed in (
-            ("89788-the-modern-mix", "14699953", "ITMGV46219", "00:40:40", "00:43:10"),
-            ("90062-eclectic-atelier", "14700501", "ITMGV76567", "01:16:00", "01:16:12"),
-            ("90128-stately-living", "14700925", "ITMGV76631", "02:11:20", "02:34:26"),
+        for day, sale, item, number, original, closed in (
+            (26, "89788-the-modern-mix", "14699953", "ITMGV46219", "00:40:40", "00:43:10"),
+            (26, "90062-eclectic-atelier", "14700501", "ITMGV76567", "01:16:00", "01:16:12"),
+            (26, "90128-stately-living", "14700925", "ITMGV76631", "02:11:20", "02:34:26"),
+            (27, "89789-modern-estate", "14697219", "ITMGV41068", "01:05:00", "01:07:59"),
+            (27, "89853-earthy-elegance", "14701042", "ITMGV39428", "00:41:00", "01:05:03"),
+            (27, "89935-curated-world-masterpieces", "14703979", "ITMGV41682", "00:34:00", "00:34:32"),
+            (27, "89999-hobby-vault", "14691163", "ITMGT27005", "01:08:40", "01:27:28"),
+            (27, "90129-timeless-charm", "14699571", "ITMGV78689", "02:22:20", "02:26:30"),
         ):
             lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=number,
                              sale_url=f"https://www.ebth.com/sales/{sale}", lot_url=f"https://www.ebth.com/items/{item}-print",
-                             event_at=datetime.fromisoformat(f"2026-12-26T{original}Z"))
+                             event_at=datetime.fromisoformat(f"2026-12-{day}T{original}Z"))
             clock = published_lot_arrival(lot)
             self.assertTrue(clock["final_close"])
-            self.assertEqual(clock["at"], f"2026-12-26T{closed}+00:00")
+            self.assertEqual(clock["at"], f"2026-12-{day}T{closed}+00:00")
             lot.lot_number = "other"
-            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+            # This listing already had a verified 20-second slot before bidding extended.
+            scheduled = lot.event_at.replace(second=20) if item == "14703979" else lot.event_at
+            self.assertEqual(published_lot_arrival(lot)["at"], scheduled.isoformat())
+            self.assertNotIn("final_close", published_lot_arrival(lot))
             lot.lot_number = number
             lot.event_at = lot.event_at.replace(second=57)
             self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
@@ -296,6 +304,8 @@ class RunningOrderTests(SimpleTestCase):
              {"1001": 0, "1143": 142, "1154": 153, "1367": 366, "1508": 507}),
             ("Austin Auction Gallery", "LO0Z7E3QQ5", "2027-01-16T16:00Z",
              {"2001": 0, "2205": 204, "2510": 509}),
+            ("Austin Auction Gallery", "J4OQJ99DYM", "2027-01-17T16:00Z",
+             {"3001": 0, "3079": 78, "3081": 80, "3516": 515, "3517": 516, "3525": 524}),
         ):
             for number, position in positions.items():
                 row = self.willow(number, auction_house=house, event_at=datetime.fromisoformat(start),
@@ -304,6 +314,19 @@ class RunningOrderTests(SimpleTestCase):
                 self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), (next(iter(positions)), position))
                 row.event_at = row.event_at.replace(hour=1)
                 self.assertIsNone(sale_arrival_estimate(row))
+
+    def test_metz_starts_at_one_and_skips_missing_numbers(self):
+        lot = source_lot(auction_house="Martin et Associés (HDV Metz)", sale_url="https://drouot.com/en/v/190474",
+                         source_lot_id="36635234", lot_url="https://drouot.com/en/l/36635234",
+                         event_at=datetime(2027, 1, 24, 13, tzinfo=timezone.utc))
+        for number, position in (("1", 0), ("2", 1), ("7", 6), ("56", 54), ("200", 179), ("376", 320)):
+            lot.lot_number = number
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+        lot.lot_number = "55"
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.event_at = lot.event_at.replace(day=25)
+        self.assertIsNone(sale_arrival_estimate(lot))
 
     def test_lots_road_pictures_begin_the_fourth_day(self):
         for number, position in (("1047", 0), ("1231", 184), ("1267", 220)):
@@ -322,6 +345,10 @@ class RunningOrderTests(SimpleTestCase):
             ("Minerve Enchères", "190451", "36630181", "220", "2027-01-04T20:50Z"),
             ("Artesia", "190457", "36629289", "240", "2027-01-05T15:00Z"),
             ("Sophie Renard", "190399", "36628844", "167", "2027-01-05T20:23:30Z"),
+            ("Lazuli Encheres", "190471", "36633988", "1", "2027-01-06T13:00Z"),
+            ("Lazuli Encheres", "190471", "36634435", "446", "2027-01-06T16:44Z"),
+            ("Lazuli Encheres", "190471", "36634436", "447", "2027-01-06T16:44:30Z"),
+            ("Lazuli Encheres", "190471", "36634437", "448", "2027-01-06T16:45Z"),
             ("Pastor Maison de Ventes", "190460", "36630996", "410", "2027-01-10T20:55Z"),
             ("Haynault Maison de Ventes aux Enchères", "190422", "36622448", "1222", "2027-01-24T18:47:30Z"),
             ("Haynault Maison de Ventes aux Enchères", "190422", "36622451", "1225", "2027-01-24T18:49Z"),

@@ -212,6 +212,13 @@
     "timed": true
   },
   {
+    "catalog": "190471",
+    "house": "Lazuli Encheres",
+    "start": "2027-01-06T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190471-standard-sale",
+    "timed": true
+  },
+  {
     "catalog": "190144",
     "house": "Hannam's Auctioneers",
     "start": "2027-01-06T09:30:00+00:00",
@@ -587,6 +594,14 @@
     "schedule_url": "https://www.meetingart.it/aste/calendario-aste/asta/681.html",
     "order_url": "https://www.arsvalue.com/it/aste/8422/asta-1007-opere-dell-arte-moderna-e-contemporanea?AuctionSessionID=11466&PageSize=120",
     "order": "491..567 567A 568 568A 569..580"
+  },
+  {
+    "catalog": "190474",
+    "house": "Martin et Associés (HDV Metz)",
+    "start": "2027-01-24T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190474",
+    "order_url": "https://www.hoteldesventesdemetz.fr/assets/enchere_file/7bed59c9de7d87c2-1798278766.pdf",
+    "order": "1..54 56..66 73..185 187 200..205 210..234 240..241 246..249 255..270 273 276 280..282 287..308 310..337 339..345 350..376"
   },
   {
     "catalog": "190153",

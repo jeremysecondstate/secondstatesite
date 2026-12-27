@@ -17,6 +17,13 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
     ["Drouot", "https://drouot.com/en/v/190095", 9, 13, "1", "16-a", 16, 60, "5:16 AM"],
     ["Drouot", "https://drouot.com/en/v/190160", 17, 13, "301", "319", 18, 60, "5:18 AM"],
     ["Drouot", "https://drouot.com/en/v/190162", 24, 13, "491", "520", 29, 60, "5:29 AM"],
+    ["Drouot", "https://drouot.com/en/v/190474", 24, 13, "1", "1", 0, 60, "5:00 AM"],
+    ["Drouot", "https://drouot.com/en/v/190474", 24, 13, "1", "7", 6, 60, "5:06 AM"],
+    ["Drouot", "https://drouot.com/en/v/190474", 24, 13, "1", "200", 179, 60, "7:59 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_LO0Z7E3QQ5", 16, 16, "2001", "2205", 204, 60, "11:24 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_J4OQJ99DYM", 17, 16, "3001", "3001", 0, 60, "8:00 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_J4OQJ99DYM", 17, 16, "3001", "3079", 78, 60, "9:18 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_J4OQJ99DYM", 17, 16, "3001", "3517", 516, 60, "4:36 PM"],
     ["Invaluable", "https://www.invaluable.com/catalog/ZZC8YBLO7J", 3, 17, "1", "1", 0, 60, "9:00 AM"],
     ["Invaluable", "https://www.invaluable.com/catalog/ZZC8YBLO7J", 3, 17, "1", "162", 159, 60, "11:39 AM"],
     ["Invaluable", "https://www.invaluable.com/catalog/ZZC8YBLO7J", 3, 17, "1", "268", 263, 60, "1:23 PM"],
@@ -109,6 +116,29 @@ test("EBTH final closes replace the scheduled item clock only in the verified sa
   assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: "https://www.ebth.com/sales/90003-playtime-flashback"}), null);
   assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2026-12-27T02:12:00Z"}), null);
   assert.equal(CalendarArtists.lotArrivalDetails({...card, arrival_schedule: {...card.arrival_schedule, final_close: false}}), null);
+});
+
+test("December 26 Pacific EBTH final clocks stay with their sale and sort by actual close", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [
+    ["89789-modern-estate", "14697219", "ITMGV41068", "01:05:00", "01:07:59", "5:07:59 PM"],
+    ["89853-earthy-elegance", "14701042", "ITMGV39428", "00:41:00", "01:05:03", "5:05:03 PM"],
+    ["89935-curated-world-masterpieces", "14703979", "ITMGV41682", "00:34:00", "00:34:32", "4:34:32 PM"],
+    ["89999-hobby-vault", "14691163", "ITMGT27005", "01:08:40", "01:27:28", "5:27:28 PM"],
+    ["90129-timeless-charm", "14699571", "ITMGV78689", "02:22:20", "02:26:30", "6:26:30 PM"],
+  ].map(([sale, id, number, original, closed, label]) => {
+    const url = "https://www.ebth.com/items/" + id + "-print";
+    const card = {source: "EBTH", lot_number: number, lot_url: url, artist: number,
+      sale_url: "https://www.ebth.com/sales/" + sale, event_at: "2026-12-27T" + original + "Z",
+      arrival_schedule: {kind: "published_closing", lot_number: number, source_url: url,
+        at: "2026-12-27T" + closed + "Z", final_close: true}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: "https://www.ebth.com/sales/90128-stately-living"}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")),
+    [2, 1, 0, 3, 4].map(i => cards[i].artist));
 });
 
 test("Fuji Arts early purchases have no future lot or artist ETA", () => {
@@ -297,6 +327,8 @@ test("timed sales preserve item clocks and exact seconds regardless of lot numbe
     ["Fuji Arts", "1233034", "2026-12-31T19:31Z", "www.fujiarts.com/prints/1233034-print", "11:31 AM"],
     ["Fuji Arts", "1233081", "2026-12-31T20:18Z", "www.fujiarts.com/prints/1233081-print", "12:18 PM"],
     ["Drouot", "205", "2027-01-03T20:42:30Z", "drouot.com/en/l/36609406", "12:42:30 PM"],
+    ["Drouot", "1", "2027-01-06T13:00Z", "drouot.com/en/l/36633988", "5:00 AM"],
+    ["Drouot", "447", "2027-01-06T16:44:30Z", "drouot.com/en/l/36634436", "8:44:30 AM"],
     ["Bruun Rasmussen", "2702/306", "2027-01-11T19:41:40Z", "bruun-rasmussen.dk/m/lots/743E51FBCED6", "11:41:40 AM"],
     ["Bruun Rasmussen", "2702/550", "2027-01-12T18:16:40Z", "bruun-rasmussen.dk/m/lots/274DC095BAB9", "10:16:40 AM"],
     ["Drouot", "1222", "2027-01-24T18:47:30Z", "drouot.com/en/l/36622448", "10:47:30 AM"],

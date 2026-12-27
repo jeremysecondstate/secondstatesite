@@ -352,6 +352,33 @@ _EBTH_DEC_26_UTC = {
     "14677652": ("90128-stately-living", "ITMGV86054", "02:14:40", "02:14:59"),
     "14703978": ("90128-stately-living", "ITMGV76808", "02:19:20", "02:23:22"),
 }
+_EBTH_DEC_27_UTC = {
+    "14198506": ("89789-modern-estate", "ITMGQ61201", "00:44:00", "00:46:42"),
+    "14698611": ("89789-modern-estate", "ITMGV40669", "00:48:20", "00:57:46"),
+    "14700361": ("89789-modern-estate", "ITMGV76628", "00:55:40", "01:05:28"),
+    "14697219": ("89789-modern-estate", "ITMGV41068", "01:05:00", "01:07:59"),
+    "14703583": ("89789-modern-estate", "ITMGV76613", "01:05:40", "01:10:15"),
+    "14703576": ("89789-modern-estate", "ITMGV76636", "01:06:20", "01:17:07"),
+    "14701047": ("89853-earthy-elegance", "ITMGV39424", "00:40:20", "00:46:24"),
+    "14701042": ("89853-earthy-elegance", "ITMGV39428", "00:41:00", "01:05:03"),
+    "14672864": ("89853-earthy-elegance", "ITMGV86302", "00:41:20", "00:44:25"),
+    "14699581": ("89853-earthy-elegance", "ITMGV76533", "00:45:40", "00:49:51"),
+    "14699584": ("89853-earthy-elegance", "ITMGV76548", "00:47:00", "00:50:30"),
+    "14699582": ("89853-earthy-elegance", "ITMGV76545", "00:49:20", "00:52:03"),
+    "14699577": ("89853-earthy-elegance", "ITMGV78700", "00:50:20", "00:54:21"),
+    "14703577": ("89853-earthy-elegance", "ITMGV76625", "00:51:00", "00:53:54"),
+    "14701039": ("89853-earthy-elegance", "ITMGV39429", "00:53:20", "01:07:38"),
+    "14701074": ("89935-curated-world-masterpieces", "ITMGV78117", "00:33:00", "00:34:04"),
+    "14703979": ("89935-curated-world-masterpieces", "ITMGV41682", "00:34:00", "00:34:32"),
+    "14701048": ("89935-curated-world-masterpieces", "ITMGV78143", "00:45:40", "01:00:08"),
+    "14703975": ("89935-curated-world-masterpieces", "ITMGV41679", "00:53:00", "00:53:51"),
+    "14699976": ("89999-hobby-vault", "ITMGV46215", "00:53:00", "00:57:16"),
+    "14691163": ("89999-hobby-vault", "ITMGT27005", "01:08:40", "01:27:28"),
+    "14700496": ("90129-timeless-charm", "ITMGV76562", "01:24:20", "01:26:04"),
+    "14701205": ("90129-timeless-charm", "ITMGV78187", "02:20:40", "02:23:16"),
+    "14699571": ("90129-timeless-charm", "ITMGV78689", "02:22:20", "02:26:30"),
+}
+_EBTH_FINAL_BY_DAY = {"2026-12-26": _EBTH_DEC_26_UTC, "2026-12-27": _EBTH_DEC_27_UTC}
 
 # ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
 _ARTBID_DAYS = {
@@ -538,12 +565,13 @@ def direct_schedule(lot):
                 event += timedelta(minutes=number // 3)
         if lot.source == "EBTH":
             item = str(getattr(lot, "source_lot_id", ""))
-            final = _EBTH_DEC_26_UTC.get(item)
+            utc_day = event.date().isoformat()
+            final = _EBTH_FINAL_BY_DAY.get(utc_day, {}).get(item)
             if final and link.path.startswith(f"/items/{item}-"):
                 catalog, code, original, closed = final
                 if (printed == code and lot.sale_url == f"https://www.ebth.com/sales/{catalog}"
-                        and event.isoformat() == f"2026-12-26T{original}+00:00"):
-                    return {"kind": kind, "at": f"2026-12-26T{closed}+00:00", "final_close": True,
+                        and event.isoformat() == f"{utc_day}T{original}+00:00"):
+                    return {"kind": kind, "at": f"{utc_day}T{closed}+00:00", "final_close": True,
                             "lot_number": printed, "source_url": lot.lot_url}
             slot = _EBTH_SECONDS.get(item)
             if slot and event.timestamp() == slot[0] and link.path.startswith(f"/items/{item}-"):
