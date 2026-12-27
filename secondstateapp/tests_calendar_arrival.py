@@ -333,6 +333,26 @@ class RunningOrderTests(SimpleTestCase):
                 row.event_at = row.event_at.replace(hour=1)
                 self.assertIsNone(sale_arrival_estimate(row))
 
+    def test_schwab_january_house_order_and_separate_paces(self):
+        lot = source_lot(auction_house="Auktionshaus Schwab", sale_url="https://drouot.com/en/v/189809",
+                         source_lot_id="36501757", lot_url="https://drouot.com/en/l/36501757",
+                         event_at=datetime(2027, 1, 5, 8, tzinfo=timezone.utc))
+        for number, position in (("100188", 0), ("257304", 368), ("430494", 743), ("450198", 814),
+                                 ("456486", 899), ("460092", 904), ("460306", 907), ("540110", 1088),
+                                 ("530000", 1089), ("750422", 1877)):
+            lot.lot_number = number
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
+                             ("100188", position, 60))
+        lot.event_at = lot.event_at.replace(day=9)
+        self.assertIsNone(sale_arrival_estimate(lot))
+        lot.auction_house = "Auktionshaus Schwab 2"
+        lot.sale_url = "https://drouot.com/en/v/190191"
+        lot.lot_number = "460414"
+        estimate = sale_arrival_estimate(lot)
+        self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
+                         ("100014", 696, 120))
+
     def test_metz_starts_at_one_and_skips_missing_numbers(self):
         lot = source_lot(auction_house="Martin et Associés (HDV Metz)", sale_url="https://drouot.com/en/v/190474",
                          source_lot_id="36635234", lot_url="https://drouot.com/en/l/36635234",
