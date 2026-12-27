@@ -221,12 +221,13 @@ _EBTH_DAYS = {
         (31, (90132, 90298)),
     ) for sale in sales
 }
-# The December 31 and January 1 evening sales close after midnight UTC.
+# The December 31 through January 2 evening sales close after midnight UTC.
 # https://www.ebth.com/sales/90003-playtime-flashback
 # https://www.ebth.com/sales/91049-wanderlust-finds
 # https://www.ebth.com/sales/90983-estate-classics
 # https://www.ebth.com/sales/90969-aqua-splash
-_EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 90969: 2, 90983: 2, 91049: 2}
+# https://www.ebth.com/sales/91386-curated-modern
+_EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 90969: 2, 90983: 2, 91049: 2, 91386: 3}
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.
@@ -312,6 +313,8 @@ _GOLDIN_EXTENDED = {
 # omitted from the imported minute. Match the original UTC minute too,
 # so extensions and refreshed timestamps always win.
 _EBTH_SECONDS = {
+    # https://www.ebth.com/items/14707357-after-picasso-offset-lithograph-bouquet-of-peace
+    "14707357": (1798939080, 40),
     "14693968": (1798684860, 40),
     "14704009": (1798591800, 20), "14698814": (1798246560, 20), "14700659": (1798246560, 40),
     "14701341": (1798332540, 40), "14698683": (1798159560, 40), "14703979": (1798331640, 20),
@@ -504,6 +507,8 @@ def _timed_kind(lot, event, link):
         if (match and (match[1], event) in {
                 ("daily", datetime(2026, 12, 26, 3, tzinfo=UTC)),
                 ("daily", datetime(2026, 12, 27, 3, tzinfo=UTC)),
+                # https://www.pristineauction.com/a13302875-George-Rodrigue-Signed-Blue-Dog-975x12-Lithograph-PSA
+                ("classic", datetime(2026, 12, 31, 3, tzinfo=UTC)),
                 ("fine-art", datetime(2027, 1, 1, 3, tzinfo=UTC)),
                 ("pop-culture", datetime(2027, 1, 2, 3, tzinfo=UTC)),
                 ("showcase", datetime(2027, 1, 2, 3, tzinfo=UTC)),

@@ -166,9 +166,10 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.event_at = lot.event_at.replace(second=57)
             self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
 
-    def test_pristine_daily_pop_culture_and_showcase_soft_closes(self):
+    def test_pristine_soft_closes_use_the_scheduled_sale_and_item(self):
         for sale, item, day in (
             ("daily", "13701083", "2026-12-27"),
+            ("classic", "13302875", "2026-12-31"),
             ("pop-culture", "13721403", "2027-01-02"),
             ("pop-culture", "10541542", "2027-01-02"),
             ("showcase", "13721144", "2027-01-02"),
@@ -193,6 +194,9 @@ class WinterCatalogClockTests(SimpleTestCase):
             ("Pristine Auction", "https://www.pristineauction.com/auction/type/fine-art", "13302709",
              "13302709", "https://www.pristineauction.com/a13302709-2-liberties",
              "2027-01-01T03:00:00Z", "03:00:00", "scheduled_close"),
+            ("EBTH", "https://www.ebth.com/sales/91386-curated-modern", "14707357",
+             "ITMGV76761", "https://www.ebth.com/items/14707357-after-picasso-offset-lithograph-bouquet-of-peace",
+             "2027-01-03T01:18:00Z", "01:18:40", "published_closing"),
             ("EBTH", "https://www.ebth.com/sales/87928-killer-mod", "14701338",
              "ITMGV78021", "https://www.ebth.com/items/14701338-leroy-neiman",
              "2027-01-01T01:04:00Z", "01:04:40", "published_closing"),
@@ -308,6 +312,8 @@ class RunningOrderTests(SimpleTestCase):
               "380A": 423, "383A": 424, "384A": 426, "418": 466}),
             ("Amelia Auctions & Appraisals", "WJ0HWMYN4H", "2026-12-30T15:00Z",
              {"1": 0, "598": 595, "600": 596, "642": 638}),
+            ("EJ'S Auction & Appraisal", "G4Q4QODLPZ", "2027-01-02T17:00Z",
+             {"1000": 0, "1183": 183, "1185": 185, "1201A": 202, "1201B": 203, "1202": 204, "1369": 371}),
             ("Charleston Estate Services Auctions & Appraisals", "ZZC8YBLO7J", "2027-01-03T17:00Z",
              {"1": 0, "146": 145, "148": 146, "162": 159, "215": 210, "268": 263, "311": 306}),
             ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
