@@ -93,9 +93,9 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
   const start = "2027-01-17T18:00:00Z";
   const source = "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016";
   for (const [number, position, clock] of [
-    ["100", 0, "10:00 AM"], ["301", 192, "1:12 PM"], ["487", 302, "3:02 PM"],
-    ["488", 303, "3:03 PM"], ["494", 309, "3:09 PM"], ["500", 310, "3:10 PM"],
-    ["536", 335, "3:35 PM"], ["550", 349, "3:49 PM"],
+    ["100", 0, "10:00 AM"], ["154", 54, "10:54 AM"], ["162", 62, "11:02 AM"],
+    ["301", 200, "1:20 PM"], ["487", 310, "3:10 PM"], ["488", 311, "3:11 PM"],
+    ["494", 317, "3:17 PM"], ["500", 318, "3:18 PM"], ["536", 343, "3:43 PM"], ["550", 357, "3:57 PM"],
   ]) {
     const card = {source: "Drouot", auction_house: "Rhoswens", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
@@ -105,7 +105,7 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
     assert.equal(CalendarArtists.lotArrivalDetails({...card, auction_house: "Other"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-18T18:00:00Z"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card,
-      arrival_estimate: {...card.arrival_estimate, preceding_lots: 350}}), null);
+      arrival_estimate: {...card.arrival_estimate, preceding_lots: 358}}), null);
   }
 });
 
@@ -328,6 +328,23 @@ test("direct and resumed sales use the verified session opening in Pacific time"
   assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize([...cards].reverse()), "arrival_asc")),
     cards.map(card => card.artist));
   assert.equal(CalendarArtists.lotArrivalDetails({...cards[3], source: "Other"}), null);
+});
+
+test("Cuxhaven sorts December 30 calls without adding the printed number", () => {
+  const zone = "America/Los_Angeles";
+  const house = "Auktionshalle Cuxhaven";
+  const url = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html";
+  const cards = [["15501", "11:34", "3:34 AM"], ["15511", "11:38", "3:38 AM"]].map(([number, time, label]) => {
+    const at = `2026-12-30T${time}:00Z`;
+    const card = {source: house, auction_house: house, artist: number, lot_number: number, event_at: at,
+      arrival_schedule: {kind: "house_call", lot_number: number, source_url: url, at}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: at.replace("-30T", "-29T")}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize([...cards].reverse()), "arrival_asc")),
+    cards.map(card => card.artist));
 });
 
 test("published calls and individual item clocks keep their exact offsets", () => {

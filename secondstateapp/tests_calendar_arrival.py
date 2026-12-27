@@ -524,8 +524,8 @@ class RunningOrderTests(SimpleTestCase):
                          event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
         lot.lot_url = f"https://drouot.com/en/l/{lot.source_lot_id}"
         for number, position in (
-            ("100", 0), ("301", 192), ("460", 275), ("473", 288), ("474", 289),
-            ("487", 302), ("488", 303), ("494", 309), ("500", 310), ("536", 335), ("550", 349),
+            ("100", 0), ("154", 54), ("170", 69), ("301", 200), ("460", 283), ("473", 296),
+            ("474", 297), ("487", 310), ("488", 311), ("494", 317), ("500", 318), ("536", 343), ("550", 357),
         ):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
@@ -540,9 +540,28 @@ class RunningOrderTests(SimpleTestCase):
         lot = source_lot(auction_house="Rhoswens", lot_number="162", source_lot_id="36529429",
                          sale_url="https://drouot.com/en/v/189179", lot_url="https://drouot.com/en/l/36529429",
                          event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
-        self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], 54)
-        lot.source_lot_id, lot.lot_url = "36316385", "https://drouot.com/en/l/36316385"
-        self.assertEqual(sale_arrival_estimate(lot)["kind"], "unavailable")
+        for number, current, old, position in (
+            ("161", "36636141", "36316384", 61), ("162", "36529429", "36316385", 62),
+        ):
+            lot.lot_number = number
+            lot.source_lot_id, lot.lot_url = current, f"https://drouot.com/en/l/{current}"
+            self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], position)
+            lot.source_lot_id, lot.lot_url = old, f"https://drouot.com/en/l/{old}"
+            self.assertEqual(sale_arrival_estimate(lot)["kind"], "unavailable")
+
+    def test_cuxhaven_overseas_calls_use_the_individual_timetable(self):
+        house = "Auktionshalle Cuxhaven"
+        sale = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
+        for number, minute in (("15501", 34), ("15511", 38)):
+            start = datetime(2026, 12, 30, 11, minute, tzinfo=timezone.utc)
+            lot = source_lot(source=house, auction_house=house, lot_number=number, sale_url=sale, event_at=start)
+            self.assertEqual(published_lot_arrival(lot), {
+                "kind": "house_call", "at": start.isoformat(), "lot_number": number, "source_url": sale,
+            })
+            lot.event_at = start.replace(day=29)
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.event_at, lot.sale_url = start, sale.replace("block-145", "block-146")
+            self.assertIsNone(published_lot_arrival(lot))
 
     def test_rossini_withdrawn_timed_listing_does_not_supply_a_close(self):
         lot = source_lot(auction_house="Rossini", lot_number="340", source_lot_id="36600116",

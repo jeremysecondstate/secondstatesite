@@ -79,7 +79,8 @@ _CUXHAVEN = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--sea
 _CUXHAVEN_CALLS = {
     # https://www.auktionshalle-cuxhaven.com/buecher--block-145-search_closed-n-search_category-115-browse.html
     3009: (29, 1433), 3028: (29, 1440), 3031: (29, 1442),
-    15557: (30, 1235), 15570: (30, 1303), 15571: (30, 1304),
+    # https://www.auktionshalle-cuxhaven.com/uebersee-asiatike-afrika-suedamerika-etc--block-145-search_closed-n-search_category-140-browse.html
+    15501: (30, 1134), 15511: (30, 1138), 15557: (30, 1235), 15570: (30, 1303), 15571: (30, 1304),
 }
 for _number, _clock in enumerate((
     1157, 1157, 1158, 1158, 1158, 1159, 1159, 1200, 1200, 1200,
