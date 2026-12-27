@@ -88,6 +88,20 @@ test("COLLECTive Hudson shows when lots begin closing on January 10 without a lo
   }
 });
 
+test("Sala Retiro skips lot 170 in both the card and artist summary", () => {
+  const zone = "America/Los_Angeles";
+  const start = "2026-12-29T17:00:00Z";
+  for (const [number, position, clock] of [["1", 0, "9:00 AM"], ["181", 179, "11:59 AM"], ["188", 186, "12:06 PM"]]) {
+    const card = {source: "Drouot", auction_house: "Sala Retiro Subastas", artist: "Example", lot_number: number,
+      event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
+        first_lot: "1", preceding_lots: position, lots_per_hour: 60, source_url: "https://drouot.com/en/v/189873",
+        basis: "Sale order"}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2026-12-30T17:00:00Z"}), null);
+  }
+});
+
 test("Rhoswens uses the house catalog order only for its January 17 session", () => {
   const zone = "America/Los_Angeles";
   const start = "2027-01-17T18:00:00Z";

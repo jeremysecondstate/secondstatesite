@@ -23,6 +23,19 @@ def source_lot(**changes):
 
 
 class WinterCatalogClockTests(SimpleTestCase):
+    def test_sala_retiro_skips_170_in_the_december_29_catalog(self):
+        lot = source_lot(auction_house="Sala Retiro Subastas", sale_url="https://drouot.com/en/v/189873",
+                         source_lot_id="36514008", lot_url="https://drouot.com/en/l/36514008",
+                         event_at=datetime(2026, 12, 29, 17, tzinfo=timezone.utc))
+        for number, position in (("1", 0), ("169", 168), ("171", 169), ("181", 179), ("230", 228)):
+            lot.lot_number = number
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+        lot.lot_number = "170"
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.event_at = lot.event_at.replace(day=30)
+        self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_heritage_poster_session_uses_live_pace(self):
         lot = source_lot(source="Heritage", auction_house="Heritage Auctions",
                          sale_url="https://movieposters.ha.com/c/search.zx?saleNo=42196",
