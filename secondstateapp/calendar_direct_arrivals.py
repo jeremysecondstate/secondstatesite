@@ -247,6 +247,15 @@ _FUJI_DEC_31 = (
     (1233012, 1233081, 19, 9),
 )
 
+# Fuji Arts lists Auction End in EST for each Hiroshige clearance print.
+# https://www.fujiarts.com/clearance-japanese-prints/2999/hiroshige/1233104-drastic-price-reduction-moved-to-clearance-act-fast
+_FUJI_HIROSHIGE_CLOSES = {
+    "1233104": datetime(2027, 1, 1, 18, 5, tzinfo=UTC),
+    "1233109": datetime(2027, 1, 1, 18, 10, tzinfo=UTC),
+    "1233188": datetime(2027, 1, 2, 18, 12, tzinfo=UTC),
+    "1233193": datetime(2027, 1, 2, 18, 17, tzinfo=UTC),
+}
+
 # These Fuji Arts pages say “Item Closed” and confirm a purchase before
 # the scheduled end. No final transaction timestamp is published.
 _FUJI_CLOSED_EARLY = {
@@ -402,15 +411,19 @@ _EBTH_FINAL_BY_DAY = {
 # https://www.bukowskis.com/en/lots/1764637-maya-eizin-oijer-i-begynnelsen-kattunge-med-slutna-ogon-ii
 # https://www.bukowskis.com/en/lots/1739130-marc-chagall-daphnis-et-chloe
 # https://www.bukowskis.com/en/lots/1764947-tony-landberg-playboy-rosella-armani-missoni
+# https://www.bukowskis.com/en/lots/1760059-bengt-orup-composition-high-pressure-laminate-signed-in-the-print-1950s
+# https://www.bukowskis.com/en/lots/1765479-james-rosenquist-miles
+# https://www.bukowskis.com/en/lots/1739108-paul-klee-after-l-hiver
 _BUKOWSKIS_CLOSES = {
     "2027-01-02": {
         "1764296", "1764272", "1765254", "1762796", "1764637", "1760046",
-        "1756797", "1755037", "1746424", "1746563", "1661287", "1553343",
+        "1756797", "1755037", "1746424", "1746563", "1661287", "1553343", "1760059",
     },
     "2027-01-03": {
         "1756202", "1739130", "1739167", "1763580", "1765261",
         "1762811", "1765196", "1765257", "1764297", "1764947",
     },
+    "2027-01-04": {"1765479", "1739108", "1764733", "1765178", "1763419"},
 }
 
 # ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
@@ -478,8 +491,12 @@ def _timed_kind(lot, event, link):
             return None
         if datetime(2026, 12, 23, 18, tzinfo=UTC) <= event <= datetime(2026, 12, 30, 19, 17, tzinfo=UTC):
             return "published_closing"
-        # The later December 30 blocks use two different sequences of item IDs.
         printed = str(lot.lot_number)
+        if (lot.auction_house == "Fuji Arts" and _FUJI_HIROSHIGE_CLOSES.get(printed) == event
+                and str(getattr(lot, "source_lot_id", "")) == printed
+                and link.path.startswith(f"/clearance-japanese-prints/2999/hiroshige/{printed}-")):
+            return "published_closing"
+        # The later December 30 blocks use two different sequences of item IDs.
         if re.fullmatch(r"1232[89][0-9]{2}", printed) and f"/{printed}-" in link.path:
             item = int(printed)
             if 1232806 <= item <= 1232841 and event == datetime(2026, 12, 30, 19, 18, tzinfo=UTC) + timedelta(minutes=item - 1232806):

@@ -134,6 +134,26 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.source_lot_id = "other"
             self.assertIsNone(published_lot_arrival(lot))
 
+    def test_fuji_hiroshige_closes_match_the_item_and_exact_auction_end(self):
+        for item, clock in (("1233104", "01T18:05"), ("1233109", "01T18:10"),
+                            ("1233188", "02T18:12"), ("1233193", "02T18:17")):
+            lot = source_lot(source="Fuji Arts", auction_house="Fuji Arts", source_lot_id=item, lot_number=item,
+                             sale_url="https://www.fujiarts.com/japanese-print-auctions",
+                             lot_url=f"https://www.fujiarts.com/clearance-japanese-prints/2999/hiroshige/{item}-print",
+                             event_at=datetime.fromisoformat(f"2027-01-{clock}Z"))
+            self.assertEqual(published_lot_arrival(lot), {
+                "kind": "published_closing", "at": lot.event_at.isoformat(),
+                "lot_number": item, "source_url": lot.lot_url,
+            })
+            lot.event_at = lot.event_at.replace(second=30)
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.event_at = lot.event_at.replace(second=0)
+            lot.source_lot_id = "other"
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.source_lot_id = item
+            lot.lot_url = lot.lot_url.replace(item, "1233110")
+            self.assertIsNone(published_lot_arrival(lot))
+
     def test_fuji_early_purchases_only_hide_the_verified_original_clock(self):
         for number, path, clock in (
             ("1232228", "meiji-era-japanese-prints/kiyochika/1232228-the-kanei-to-shoho-era", "27T18:27"),
@@ -165,6 +185,7 @@ class WinterCatalogClockTests(SimpleTestCase):
             ("Bukowskis", "www.bukowskis.com/en/lots", "1762796", "1762796", "20:30:00"),
             ("Bukowskis", "www.bukowskis.com/en/lots", "1764637", "1764637", "16:00:00"),
             ("Bukowskis", "www.bukowskis.com/en/lots", "1553343", "1553343", "19:02:00"),
+            ("Bukowskis", "www.bukowskis.com/en/lots", "1760059", "1760059", "17:04:00"),
         ):
             base = "www.ebth.com/items" if source == "EBTH" else sale
             lot = source_lot(source=source, auction_house=source, source_lot_id=item, lot_number=number,
@@ -180,11 +201,16 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.source_lot_id = "other"
             self.assertIsNone(published_lot_arrival(lot))
 
-    def test_bukowskis_january_3_and_artbid_books_use_individual_clocks(self):
+    def test_bukowskis_january_3_and_4_and_artbid_books_use_individual_clocks(self):
         for source, item, number, clock in (
             ("Bukowskis", "1756202", "1756202", "03T16:56:00"),
             ("Bukowskis", "1739130", "1739130", "03T17:20:00"),
             ("Bukowskis", "1764947", "1764947", "03T20:48:00"),
+            ("Bukowskis", "1765479", "1765479", "04T14:24:00"),
+            ("Bukowskis", "1739108", "1739108", "04T15:16:00"),
+            ("Bukowskis", "1764733", "1764733", "04T16:52:00"),
+            ("Bukowskis", "1765178", "1765178", "04T16:58:00"),
+            ("Bukowskis", "1763419", "1763419", "04T18:04:00"),
             ("ArtBid", "271525", "1", "04T23:00:00"),
             ("ArtBid", "271526", "8", "04T23:03:30"),
             ("ArtBid", "271578", "9", "04T23:04:00"),
