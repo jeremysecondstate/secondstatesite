@@ -8,6 +8,27 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("Cuxhaven 7003 and January Premier use their individual Pacific clocks on cards and summaries", () => {
+  const zone = "America/Los_Angeles";
+  const house = "Auktionshalle Cuxhaven";
+  const sale = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html";
+  const cards = [
+    [house, "7003", sale, "2026-12-29T10:52:00Z", "house_call", "2026-12-29T10:52:00Z", "2:52 AM"],
+    ["EBTH", "ITMGV41720", "https://www.ebth.com/items/14707276-print", "2027-01-04T01:25:00Z",
+      "published_closing", "2027-01-04T01:25:40Z", "5:25:40 PM"],
+    ["EBTH", "ITMGV41724", "https://www.ebth.com/items/14707283-print", "2027-01-04T01:33:00Z",
+      "published_closing", "2027-01-04T01:33:00Z", "5:33 PM"],
+  ].map(([source, lot_number, source_url, event_at, kind, at, expected]) => {
+    const card = {source, auction_house: source, artist: lot_number, lot_number, lot_url: source_url,
+      event_at, arrival_schedule: {kind, at, lot_number, source_url}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
+    return card;
+  });
+  const groups = CalendarArtists.summarize([...cards].reverse());
+  assert.deepEqual(names(CalendarArtists.sorted(groups, "arrival_asc")), cards.map(c => c.artist));
+});
+
 test("January sessions use the opening lot, inserted positions and Heritage pace in Pacific time", () => {
   const zone = "America/Los_Angeles";
   const poster = "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196";

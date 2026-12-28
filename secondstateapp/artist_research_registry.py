@@ -297,6 +297,11 @@ def _lookup(name, bookmarks_signature, generated_signature):
         # A surname must identify one artist across both sources, even when
         # one candidate was curated and the other was discovered later.
         artprice = {**matches["generated_artprice"], **matches["artprice"]}
+        # Caudron 142 credits an 1822 lithograph to Villeneuve. The surname
+        # alone cannot identify the modern photographer Justin de Villeneuve.
+        # https://www.interencheres.com/en-US/art-decoration/epiphanies-estampes-et-dessins-697238/lot-90553007.html
+        if key == "villeneuve":
+            artprice = {}
     else:
         artprice = matches["artprice"] or matches["generated_artprice"]
     invaluable = matches["invaluable"]

@@ -79,6 +79,8 @@ _CUXHAVEN = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--sea
 _CUXHAVEN_CALLS = {
     # https://www.auktionshalle-cuxhaven.com/buecher--block-145-search_closed-n-search_category-115-browse.html
     3009: (29, 1433), 3028: (29, 1440), 3031: (29, 1442),
+    # https://www.auktionshalle-cuxhaven.com/historika-militaria/foto-eines-marine-offiziers-in-uniform-mit-grosser-ordensspange-kaierreich-ordenspange-anbei--id-108472-item.html
+    7003: (29, 1052),  # 11:52 CET, already an individual call time
     # https://www.auktionshalle-cuxhaven.com/uebersee-asiatike-afrika-suedamerika-etc--block-145-search_closed-n-search_category-140-browse.html
     15501: (30, 1134), 15511: (30, 1138), 15557: (30, 1235), 15570: (30, 1303), 15571: (30, 1304),
 }
@@ -228,7 +230,8 @@ _EBTH_DAYS = {
 # https://www.ebth.com/sales/90983-estate-classics
 # https://www.ebth.com/sales/90969-aqua-splash
 # https://www.ebth.com/sales/91386-curated-modern
-_EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 90969: 2, 90983: 2, 91049: 2, 91386: 3}
+# https://www.ebth.com/sales/90753-january-premier-sale
+_EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 90969: 2, 90983: 2, 91049: 2, 91386: 3, 90753: 4}
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.
@@ -314,6 +317,8 @@ _GOLDIN_EXTENDED = {
 # omitted from the imported minute. Match the original UTC minute too,
 # so extensions and refreshed timestamps always win.
 _EBTH_SECONDS = {
+    # https://www.ebth.com/items/14707276-alexander-calder-double-page-color-lithograph-for-derriere-le-miroir-1973
+    "14707276": (1799025900, 40),
     # https://www.ebth.com/items/14707357-after-picasso-offset-lithograph-bouquet-of-peace
     "14707357": (1798939080, 40),
     "14693968": (1798684860, 40),

@@ -12,6 +12,11 @@ from .tests_calendar import watch_lot
 
 
 class ArtistResearchRegistryTests(SimpleTestCase):
+    def test_villeneuve_requires_more_than_a_surname_for_print_history(self):
+        for curated in (True, False):
+            self.assertEqual(artist_research_urls("VILLENEUVE", bookmarks_only=curated)[0], "")
+            self.assertIn("/artist/85630/", artist_research_urls("Justin de Villeneuve", bookmarks_only=curated)[0])
+
     def test_print_credit_fallback_requires_a_complete_credit_and_unique_bookmark(self):
         for credit in ("Bansky (crédit du catalogue)", "JOSEP VALLÈS I ROVIRA, with reproductions after DALÍ",
                        "Alexandre Calder and Max Papart", "After Utagawa Hiroshige II (reprint)",

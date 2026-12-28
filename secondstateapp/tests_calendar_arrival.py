@@ -23,6 +23,31 @@ def source_lot(**changes):
 
 
 class WinterCatalogClockTests(SimpleTestCase):
+    def test_january_premier_uses_item_closes_on_the_correct_utc_day(self):
+        sale = "https://www.ebth.com/sales/90753-january-premier-sale"
+        for item, number, minute, second in (("14707276", "ITMGV41720", 25, 40), ("14707283", "ITMGV41724", 33, 0)):
+            event = datetime(2027, 1, 4, 1, minute, tzinfo=timezone.utc)
+            lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=number,
+                             sale_url=sale, lot_url=f"https://www.ebth.com/items/{item}-print", event_at=event)
+            schedule = published_lot_arrival(lot)
+            self.assertEqual(schedule["kind"], "published_closing")
+            self.assertEqual(schedule["at"], event.replace(second=second).isoformat())
+            lot.event_at = event.replace(minute=45)
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+            lot.event_at = event.replace(day=3)
+            self.assertIsNone(published_lot_arrival(lot))
+
+    def test_cuxhaven_militaria_uses_the_published_call_without_a_number_offset(self):
+        sale = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
+        house = "Auktionshalle Cuxhaven"
+        lot = source_lot(source=house, auction_house=house, source_lot_id="108472", lot_number="7003",
+                         sale_url=sale, event_at=datetime(2026, 12, 29, 10, 52, tzinfo=timezone.utc))
+        self.assertEqual(published_lot_arrival(lot), {
+            "kind": "house_call", "at": lot.event_at.isoformat(), "lot_number": "7003", "source_url": sale,
+        })
+        lot.sale_url = sale.replace("block-145", "block-146")
+        self.assertIsNone(published_lot_arrival(lot))
+
     def test_sala_retiro_skips_170_in_the_december_29_catalog(self):
         lot = source_lot(auction_house="Sala Retiro Subastas", sale_url="https://drouot.com/en/v/189873",
                          source_lot_id="36514008", lot_url="https://drouot.com/en/l/36514008",
