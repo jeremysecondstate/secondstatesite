@@ -416,6 +416,18 @@ _ARTBID_DAYS = {
     5182: "2027-01-03", 5184: "2027-01-04", 5185: "2027-01-04",
 }
 
+# Use date_end_lot on each finished item. The sale preview can still show
+# the original lot-finish after bidding extends on an individual item.
+# https://artbid.pt/en/auction/5175/modern-contemporary-art
+# Match the original minute and second so a later source refresh wins.
+_ARTBID_5175_FINAL = {
+    "270622": ("3", "23:01:00", "23:04:00"),
+    "270630": ("7", "23:03:00", "23:06:00"),
+    "270615": ("20", "23:09:30", "23:12:30"),
+    "270623": ("23", "23:11:00", "23:14:00"),
+    "270642": ("32", "23:15:30", "23:18:30"),
+}
+
 
 def _timed_kind(lot, event, link):
     source, sale = lot.source, lot.sale_url
@@ -580,6 +592,12 @@ def direct_schedule(lot):
             and _FUJI_CLOSED_EARLY.get(printed) == (event, lot.lot_url)):
         return {"kind": "unavailable", "closed_early": True}
     if kind := _timed_kind(lot, event, link):
+        if (lot.source == "ArtBid" and lot.sale_url == "https://artbid.pt/en/auction/5175/modern-contemporary-art"
+                and (final := _ARTBID_5175_FINAL.get(str(lot.source_lot_id)))):
+            number, original, closed = final
+            if printed == number and event == datetime.fromisoformat(f"2026-12-27T{original}Z"):
+                return {"kind": kind, "at": f"2026-12-27T{closed}+00:00", "final_close": True,
+                        "lot_number": printed, "source_url": lot.lot_url}
         # The Linz print catalog lists staggered closes. Some observations
         # recorded the sale opening instead of the time on the item page.
         if (lot.source == "Dorotheum" and lot.sale_url == "https://www.dorotheum.com/en/a/128185"

@@ -108,6 +108,10 @@
         if (!Number.isInteger(number) || number < 15 || number > 133 || number === 121
           || sourceUrl.replace(/\/$/, "") !== "https://www.dorotheum.com/en/l/" + (10453753 + 3 * number)
           || at !== time + Math.floor(number / 3) * 60000) return null;
+      } else if (lot.source === "ArtBid" && schedule.final_close === true) {
+        if (kind !== "published_closing" || lot.sale_url !== "https://artbid.pt/en/auction/5175/modern-contemporary-art"
+          || !/^https:\/\/artbid\.pt\/en\/lot\/\d+-/.test(sourceUrl)
+          || time < Date.UTC(2026, 11, 27, 23) || at >= Date.UTC(2026, 11, 28) || at - time !== 180000) return null;
       } else if (lot.source === "EBTH" && schedule.final_close === true) {
         // A verified final item clock can supersede the original 20-second grid.
         const sale = /^https:\/\/www\.ebth\.com\/sales\/([a-z0-9-]+)$/.exec(lot.sale_url);

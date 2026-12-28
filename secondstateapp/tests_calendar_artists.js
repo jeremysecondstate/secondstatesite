@@ -203,6 +203,22 @@ test("Fuji Arts early purchases have no future lot or artist ETA", () => {
   }
 });
 
+test("ArtBid uses the final close once and sorts it after the original slot", () => {
+  const zone = "America/Los_Angeles";
+  const url = "https://artbid.pt/en/lot/270615-paulo-ossiao-1952";
+  const card = {source: "ArtBid", artist: "Paulo Ossião", lot_number: "20", lot_url: url,
+    sale_url: "https://artbid.pt/en/auction/5175/modern-contemporary-art", event_at: "2026-12-27T23:09:30Z",
+    arrival_schedule: {kind: "published_closing", at: "2026-12-27T23:12:30Z", lot_number: "20",
+      source_url: url, final_close: true}};
+  assert.equal(CalendarArtists.formatLotArrival(card, zone), "3:12:30 PM");
+  assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), "3:12:30 PM");
+  assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: "https://artbid.pt/en/auction/5185/books"}), null);
+  assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2026-12-27T23:12:30Z"}), null);
+  const other = {artist: "Other", lot_number: "1", event_at: "2026-12-27T23:10:00Z", numbering_baseline: 1};
+  assert.deepEqual(CalendarArtists.sorted(CalendarArtists.summarize([card, other]), "arrival_asc")
+    .map(group => group.name), ["Other", "Paulo Ossião"]);
+});
+
 test("Pacific timed closes retain seconds and ignore inventory number offsets", () => {
   const zone = "America/Los_Angeles";
   for (const [source, number, url, event, at, kind, expected] of [
