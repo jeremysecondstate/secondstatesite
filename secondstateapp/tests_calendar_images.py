@@ -382,6 +382,31 @@ class CalendarSavedImageSyncTests(TestCase):
         self.assertEqual(AuctionWatchLot.objects.values().get(), after)
         self.assertEqual(self.image_files(), [saved])
 
+    def test_save_photos_fills_an_empty_photo_without_replaying_the_lot(self):
+        record = self.photo_record(24)
+        AuctionWatchLot.objects.filter(pk=record["id"]).update(image_url="")
+        before = AuctionWatchLot.objects.values().get()
+        record["image_url"] = ""
+        self.assertEqual(self.save_photos([record]).json(), {"ok": True, "images_saved": 1})
+        after = AuctionWatchLot.objects.values().get()
+        self.assertRegex(after["image_url"], r"^/media/calendar-lots/[0-9a-f]{64}\.jpg$")
+        self.assertEqual(after, dict(before, image_url=after["image_url"]))
+        self.assertEqual(self.save_photos([record]).status_code, 409)
+        self.assertEqual(AuctionWatchLot.objects.values().get(), after)
+
+    def test_empty_photo_must_be_explicit_and_cannot_replace_a_concurrent_photo(self):
+        first, second = self.photo_record(24), self.photo_record(25)
+        AuctionWatchLot.objects.filter(pk=first["id"]).update(image_url="")
+        first["image_url"] = ""
+        before = list(AuctionWatchLot.objects.values())
+        for bad in (None, False, " ", "/media/calendar-lots/" + "a" * 64 + ".jpg"):
+            self.assertEqual(self.save_photos([dict(first, image_url=bad)]).status_code, 400)
+        for key in ("image_url", "lot_url", "sale_url", "source_lot_id"):
+            self.assertEqual(self.save_photos([{k: v for k, v in first.items() if k != key}]).status_code, 400)
+        self.assertEqual(self.save_photos([first, dict(second, image_url="")]).status_code, 409)
+        self.assertEqual(list(AuctionWatchLot.objects.values()), before)
+        self.assertEqual(self.image_files(), [])
+
     def test_save_photos_rejects_unauthorized_or_malformed_batches_before_writing(self):
         first, second = self.photo_record(24), self.photo_record(25)
         before = list(AuctionWatchLot.objects.values())

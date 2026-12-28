@@ -3438,15 +3438,21 @@ def _save_calendar_photos(payload):
     if set(payload) != {"mode", "lots"} or not 1 <= len(records) <= 32:
         return JsonResponse({"ok": False, "error": "Supply 1–32 photos without other changes."}, status=400)
 
-    identity = ("source", "source_lot_id", "lot_number", "sale_url", "lot_url", "image_url")
+    listing = ("source", "source_lot_id", "lot_number", "sale_url", "lot_url")
+    # A blank image URL is an explicit precondition, never a wildcard.
+    # Recheck it under the same row lock as a previously known CDN URL.
+    identity = (*listing, "image_url")
     fields = {"id", "saved_image_base64", *identity}
     prepared = {}
     for index, row in enumerate(records):
         if (not isinstance(row, dict) or set(row) != fields
                 or type(row["id"]) is not int or not 0 < row["id"] < 2**63 or row["id"] in prepared
-                or not all(isinstance(row[key], str) and row[key] for key in identity)
-                or not row["image_url"].startswith("https://")
-                or _calendar_image_url(row["image_url"]) != row["image_url"]):
+                or not all(isinstance(row[key], str) and row[key].strip() for key in listing)
+                or not isinstance(row["image_url"], str)
+                or (row["image_url"] != "" and (
+                    not row["image_url"].startswith("https://")
+                    or _calendar_image_url(row["image_url"]) != row["image_url"]
+                ))):
             return JsonResponse({"ok": False, "error": f"Invalid photo identity at lots[{index}]."}, status=400)
         try:
             prepared[row["id"]] = (row, prepare_saved_calendar_image(row["saved_image_base64"]))
