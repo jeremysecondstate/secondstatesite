@@ -133,8 +133,9 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
   const source = "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016";
   for (const [number, position, clock] of [
     ["100", 0, "10:00 AM"], ["154", 54, "10:54 AM"], ["162", 62, "11:02 AM"],
-    ["301", 200, "1:20 PM"], ["487", 310, "3:10 PM"], ["488", 311, "3:11 PM"],
-    ["494", 317, "3:17 PM"], ["500", 318, "3:18 PM"], ["536", 343, "3:43 PM"], ["550", 357, "3:57 PM"],
+    ["284", 183, "1:03 PM"], ["286", 184, "1:04 PM"], ["301", 199, "1:19 PM"],
+    ["487", 309, "3:09 PM"], ["488", 310, "3:10 PM"], ["494", 316, "3:16 PM"],
+    ["500", 317, "3:17 PM"], ["536", 342, "3:42 PM"], ["550", 356, "3:56 PM"],
   ]) {
     const card = {source: "Drouot", auction_house: "Rhoswens", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
@@ -144,7 +145,7 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
     assert.equal(CalendarArtists.lotArrivalDetails({...card, auction_house: "Other"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-18T18:00:00Z"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card,
-      arrival_estimate: {...card.arrival_estimate, preceding_lots: 358}}), null);
+      arrival_estimate: {...card.arrival_estimate, preceding_lots: 357}}), null);
   }
 });
 

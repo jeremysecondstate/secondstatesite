@@ -652,15 +652,18 @@ class RunningOrderTests(SimpleTestCase):
                          event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
         lot.lot_url = f"https://drouot.com/en/l/{lot.source_lot_id}"
         for number, position in (
-            ("100", 0), ("154", 54), ("170", 69), ("301", 200), ("460", 283), ("473", 296),
-            ("474", 297), ("487", 310), ("488", 311), ("494", 317), ("500", 318), ("536", 343), ("550", 357),
+            ("100", 0), ("154", 54), ("170", 69), ("284", 183), ("286", 184), ("301", 199),
+            ("460", 282), ("473", 295), ("474", 296), ("487", 309), ("488", 310),
+            ("494", 316), ("500", 317), ("536", 342), ("550", 356),
         ):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("100", position))
             self.assertTrue(estimate["source_url"].endswith("the-winter-fine-art-rugs-auction-26016"))
-        lot.lot_number = "533"
-        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        for number in ("285", "533"):
+            lot.lot_number = number
+            self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.lot_number = "550"
         lot.event_at = lot.event_at.replace(day=18)
         self.assertIsNone(sale_arrival_estimate(lot))
 
