@@ -77,6 +77,7 @@
     ["89788-the-modern-mix", 26], ["90062-eclectic-atelier", 26], ["90128-stately-living", 26],
     ["89789-modern-estate", 27], ["89853-earthy-elegance", 27], ["89935-curated-world-masterpieces", 27],
     ["89999-hobby-vault", 27], ["90129-timeless-charm", 27],
+    ["90752-landmark-encore", 28],
   ]);
 
   const scheduledArrival = (lot, printed, time, schedule) => {

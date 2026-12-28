@@ -138,6 +138,8 @@ class WinterCatalogClockTests(SimpleTestCase):
             ("Bukowskis", "www.bukowskis.com/en/lots", "1764272", "1764272", "19:42:00"),
             ("Bukowskis", "www.bukowskis.com/en/lots", "1765254", "1765254", "20:00:00"),
             ("Bukowskis", "www.bukowskis.com/en/lots", "1762796", "1762796", "20:30:00"),
+            ("Bukowskis", "www.bukowskis.com/en/lots", "1764637", "1764637", "16:00:00"),
+            ("Bukowskis", "www.bukowskis.com/en/lots", "1553343", "1553343", "19:02:00"),
         ):
             base = "www.ebth.com/items" if source == "EBTH" else sale
             lot = source_lot(source=source, auction_house=source, source_lot_id=item, lot_number=number,
@@ -153,6 +155,31 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.source_lot_id = "other"
             self.assertIsNone(published_lot_arrival(lot))
 
+    def test_bukowskis_january_3_and_artbid_books_use_individual_clocks(self):
+        for source, item, number, clock in (
+            ("Bukowskis", "1756202", "1756202", "03T16:56:00"),
+            ("Bukowskis", "1739130", "1739130", "03T17:20:00"),
+            ("Bukowskis", "1764947", "1764947", "03T20:48:00"),
+            ("ArtBid", "271525", "1", "04T23:00:00"),
+            ("ArtBid", "271526", "8", "04T23:03:30"),
+            ("ArtBid", "271578", "9", "04T23:04:00"),
+        ):
+            bukowskis = source == "Bukowskis"
+            sale = "https://www.bukowskis.com/en/lots" if bukowskis else "https://artbid.pt/en/auction/5185/books"
+            base = sale if bukowskis else "https://artbid.pt/en/lot"
+            lot = source_lot(source=source, auction_house=source, source_lot_id=item, lot_number=number,
+                             sale_url=sale, lot_url=f"{base}/{item}-work",
+                             event_at=datetime.fromisoformat(f"2027-01-{clock}Z"))
+            self.assertEqual(published_lot_arrival(lot), {
+                "kind": "published_closing", "at": lot.event_at.isoformat(),
+                "lot_number": number, "source_url": lot.lot_url,
+            })
+            lot.event_at = lot.event_at.replace(day=2)
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.event_at = datetime.fromisoformat(f"2027-01-{clock}Z")
+            lot.source_lot_id = "other"
+            self.assertIsNone(published_lot_arrival(lot))
+
     def test_ebth_final_item_clock_only_replaces_the_matching_original(self):
         for day, sale, item, number, original, closed in (
             (26, "89788-the-modern-mix", "14699953", "ITMGV46219", "00:40:40", "00:43:10"),
@@ -163,6 +190,7 @@ class WinterCatalogClockTests(SimpleTestCase):
             (27, "89935-curated-world-masterpieces", "14703979", "ITMGV41682", "00:34:00", "00:34:32"),
             (27, "89999-hobby-vault", "14691163", "ITMGT27005", "01:08:40", "01:27:28"),
             (27, "90129-timeless-charm", "14699571", "ITMGV78689", "02:22:20", "02:26:30"),
+            (28, "90752-landmark-encore", "14688981", "ITMGV47543", "01:31:00", "01:31:12"),
         ):
             lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=number,
                              sale_url=f"https://www.ebth.com/sales/{sale}", lot_url=f"https://www.ebth.com/items/{item}-print",

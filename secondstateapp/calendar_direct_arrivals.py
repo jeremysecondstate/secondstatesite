@@ -382,13 +382,38 @@ _EBTH_DEC_27_UTC = {
     "14701205": ("90129-timeless-charm", "ITMGV78187", "02:20:40", "02:23:16"),
     "14699571": ("90129-timeless-charm", "ITMGV78689", "02:22:20", "02:26:30"),
 }
-_EBTH_FINAL_BY_DAY = {"2026-12-26": _EBTH_DEC_26_UTC, "2026-12-27": _EBTH_DEC_27_UTC}
+_EBTH_FINAL_BY_DAY = {
+    "2026-12-26": _EBTH_DEC_26_UTC,
+    "2026-12-27": _EBTH_DEC_27_UTC,
+    "2026-12-28": {
+        # https://www.ebth.com/items/14688981-zao-wou-ki-wood-engraving-from-oeuvre-poetique-by-saint-john-perse-1965
+        "14688981": ("90752-landmark-encore", "ITMGV47543", "01:31:00", "01:31:12"),
+    },
+}
+
+# Bukowskis publishes individual CET closes. The seven-digit item IDs are
+# not positions in a live session. Match the item page and closing day.
+# https://www.bukowskis.com/en/lots/1764296-jim-davis-the-doctor-s-office
+# https://www.bukowskis.com/en/lots/1764637-maya-eizin-oijer-i-begynnelsen-kattunge-med-slutna-ogon-ii
+# https://www.bukowskis.com/en/lots/1739130-marc-chagall-daphnis-et-chloe
+# https://www.bukowskis.com/en/lots/1764947-tony-landberg-playboy-rosella-armani-missoni
+_BUKOWSKIS_CLOSES = {
+    "2027-01-02": {
+        "1764296", "1764272", "1765254", "1762796", "1764637", "1760046",
+        "1756797", "1755037", "1746424", "1746563", "1661287", "1553343",
+    },
+    "2027-01-03": {
+        "1756202", "1739130", "1739167", "1763580", "1765261",
+        "1762811", "1765196", "1765257", "1764297", "1764947",
+    },
+}
 
 # ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
+# https://artbid.pt/en/auction/5185/books starts closing at 23:00 UTC on Jan 4.
 _ARTBID_DAYS = {
     5174: "2026-12-23", 5171: "2026-12-25", 5173: "2026-12-26", 5175: "2026-12-27",
     5176: "2026-12-28", 5177: "2026-12-29", 5178: "2026-12-29", 5180: "2027-01-01",
-    5182: "2027-01-03", 5184: "2027-01-04",
+    5182: "2027-01-03", 5184: "2027-01-04", 5185: "2027-01-04",
 }
 
 
@@ -398,12 +423,7 @@ def _timed_kind(lot, event, link):
         if lot.auction_house == "Bukowskis" and sale == "https://www.bukowskis.com/en/lots":
             if datetime(2026, 12, 23, tzinfo=UTC) <= event < datetime(2026, 12, 29, tzinfo=UTC):
                 return "published_closing"
-            # January 2 item pages show individual CET closing times. The
-            # seven-digit identifiers are not positions in a live session.
-            # https://www.bukowskis.com/en/lots/1764296-jim-davis-the-doctor-s-office
-            # https://www.bukowskis.com/en/lots/1762796-beverloo-corneille-utan-titel-signerad-daterad-och-numrerad-corneille-90-xl-l-fargserigrafi
-            if (event.date().isoformat() == "2027-01-02"
-                    and str(lot.lot_number) in {"1764296", "1764272", "1765254", "1762796"}
+            if (str(lot.lot_number) in _BUKOWSKIS_CLOSES.get(event.date().isoformat(), ())
                     and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
                     and link.path.startswith(f"/en/lots/{lot.lot_number}-")):
                 return "published_closing"

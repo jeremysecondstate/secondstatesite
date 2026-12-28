@@ -157,6 +157,19 @@ test("EBTH final closes replace the scheduled item clock only in the verified sa
   assert.equal(CalendarArtists.lotArrivalDetails({...card, arrival_schedule: {...card.arrival_schedule, final_close: false}}), null);
 });
 
+test("Landmark Encore uses Zao's extended close only for the correct sale and day", () => {
+  const zone = "America/Los_Angeles";
+  const url = "https://www.ebth.com/items/14688981-zao-wou-ki-wood-engraving-from-oeuvre-poetique-by-saint-john-perse-1965";
+  const card = {source: "EBTH", lot_number: "ITMGV47543", lot_url: url, event_at: "2026-12-28T01:31:00Z",
+    sale_url: "https://www.ebth.com/sales/90752-landmark-encore", artist: "Zao Wou-Ki",
+    arrival_schedule: {kind: "published_closing", at: "2026-12-28T01:31:12Z", lot_number: "ITMGV47543",
+      source_url: url, final_close: true}};
+  assert.equal(CalendarArtists.formatLotArrival(card, zone), "5:31:12 PM");
+  assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), "5:31:12 PM");
+  assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: "https://www.ebth.com/sales/90129-timeless-charm"}), null);
+  assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2026-12-27T01:31:00Z"}), null);
+});
+
 test("December 26 Pacific EBTH final clocks stay with their sale and sort by actual close", () => {
   const zone = "America/Los_Angeles";
   const cards = [
@@ -201,6 +214,16 @@ test("Pacific timed closes retain seconds and ignore inventory number offsets", 
       "2027-01-02T19:34Z", "2027-01-02T19:34Z", "published_closing", "11:34 AM"],
     ["Bukowskis", "1762796", "https://www.bukowskis.com/en/lots/1762796-beverloo-corneille",
       "2027-01-02T20:30Z", "2027-01-02T20:30Z", "published_closing", "12:30 PM"],
+    ["Bukowskis", "1764637", "https://www.bukowskis.com/en/lots/1764637-maya-eizin-oijer-i-begynnelsen-kattunge-med-slutna-ogon-ii",
+      "2027-01-02T16:00Z", "2027-01-02T16:00Z", "published_closing", "8:00 AM"],
+    ["Bukowskis", "1739130", "https://www.bukowskis.com/en/lots/1739130-marc-chagall-daphnis-et-chloe",
+      "2027-01-03T17:20Z", "2027-01-03T17:20Z", "published_closing", "9:20 AM"],
+    ["Bukowskis", "1764947", "https://www.bukowskis.com/en/lots/1764947-tony-landberg-playboy-rosella-armani-missoni",
+      "2027-01-03T20:48Z", "2027-01-03T20:48Z", "published_closing", "12:48 PM"],
+    ["ArtBid", "1", "https://artbid.pt/en/lot/271525-tres-seculos-no-mar-coleccao-completa-32-vols",
+      "2027-01-04T23:00Z", "2027-01-04T23:00Z", "published_closing", "3:00 PM"],
+    ["ArtBid", "8", "https://artbid.pt/en/lot/271526-mapas-historicos-brasileiros",
+      "2027-01-04T23:03:30Z", "2027-01-04T23:03:30Z", "published_closing", "3:03:30 PM"],
     ["Pristine Auction", "13701083", "https://www.pristineauction.com/a13701083-vintage-muhammad-ali",
       "2026-12-27T03:00Z", "2026-12-27T03:00Z", "scheduled_close", "7:00 PM"],
     ["Pristine Auction", "13302875", "https://www.pristineauction.com/a13302875-George-Rodrigue-Signed-Blue-Dog-975x12-Lithograph-PSA",
