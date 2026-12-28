@@ -35,6 +35,10 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
   for (const [source, url, day, hour, first, number, position, pace, clock] of [
     ["Heritage", poster, 16, 18, "8001", "8001", 0, 94, "10:00 AM"],
     ["Heritage", poster, 16, 18, "8001", "8154", 153, 94, "11:38 AM"],
+    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "1", 0, 60, "5:00 AM"],
+    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "175", 172, 60, "7:52 AM"],
+    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "255", 250, 60, "9:10 AM"],
+    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "298", 292, 60, "9:52 AM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "100188", 0, 60, "12:00 AM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "430494", 743, 60, "12:23 PM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "456486", 899, 60, "2:59 PM"],

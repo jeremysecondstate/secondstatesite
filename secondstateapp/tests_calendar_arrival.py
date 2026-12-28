@@ -366,6 +366,18 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_mytika_honfleur_counts_the_added_meigret_lot_175(self):
+        lot = source_lot(auction_house="Mytika", sale_url="https://drouot.com/en/v/188742",
+                         source_lot_id="36466880", lot_url="https://drouot.com/en/l/36466880",
+                         event_at=datetime(2027, 1, 1, 13, tzinfo=timezone.utc))
+        for number, position in (("1", 0), ("174", 171), ("175", 172), ("176", 173),
+                                 ("255", 250), ("258", 253), ("298", 292)):
+            lot.lot_number = number
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+        lot.event_at = lot.event_at.replace(day=2)
+        self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_saint_val_counts_three_insertions_and_skips_lot_88(self):
         lot = source_lot(auction_house="Saint Val enchères", sale_url="https://drouot.com/en/v/189459",
                          source_lot_id="36628674", lot_url="https://drouot.com/en/l/36628674",
