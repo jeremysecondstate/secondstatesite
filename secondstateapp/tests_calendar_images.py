@@ -16,9 +16,20 @@ from PIL import Image
 import requests
 
 from .calendar_images import MAX_SAVED_IMAGE_BYTES, prepare_saved_calendar_image
-from .calendar_views import _calendar_image_url, _lot_json, _photo_version
+from .calendar_views import _calendar_image_url, _calendar_lot_image, _lot_json, _photo_version
 from .models import AuctionEmailBatch, AuctionEmailBatchItem, AuctionWatchArtist, AuctionWatchLot
 from .tests_calendar import CALENDAR_ZONE, watch_lot
+
+
+BUKOWSKIS_LISTING = dict(
+    source="Bukowskis", source_lot_id="1739130", lot_number="1739130",
+    lot_url="https://www.bukowskis.com/en/lots/1739130-marc-chagall-daphnis-et-chloe",
+)
+BUKOWSKIS_IMAGE = (
+    "https://d3tj81smxskx4e.cloudfront.net/AdF3DL8n5zpS91XhJmJDDeW79IrwQuDw0i-3SOroEPM/"
+    "s:768:768/rt:fit/sm:1/scp:1/q:75/fn:1739130-14732876_fullscreen/"
+    "czM6Ly9hdWt0aW9u/LXByb2R1Y3Rpb24v/aXRlbV9pbWFnZXMv/MTczOTEzMC8xNDcz/Mjg3Nl9vcmlnaW5h/bC5qcGc"
+)
 
 
 def encoded_image(*, image_format="JPEG", size=(40, 60), color="gold", exif=None):
@@ -74,6 +85,26 @@ class SavedCalendarImageValidationTests(SimpleTestCase):
         ):
             with self.subTest(url=url):
                 self.assertEqual(_calendar_image_url(url), "")
+
+    def test_bukowskis_requires_exact_gallery_host_asset_and_listing(self):
+        photo = BUKOWSKIS_IMAGE
+        self.assertEqual(_calendar_image_url(photo, **BUKOWSKIS_LISTING), photo)
+        self.assertEqual(_calendar_image_url(photo), "")
+        for url in (
+            photo.replace("https:", "http:"), photo.replace(".net/", ".net.evil.test/"),
+            photo.replace("d3tj81smxskx4e", "unrelated"), photo + "?tracking=1", photo + "#fragment",
+            photo.replace("14732876", "14766550"), photo.replace("MTczOTEz", "MTc2NTE5"),
+            photo.replace("fullscreen", "other"), photo.replace("768:768", "350:768"),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(_calendar_image_url(url, **BUKOWSKIS_LISTING), "")
+        for change in (
+            {"source": "Other"}, {"source_lot_id": "1765196"}, {"lot_number": "1765196"},
+            {"lot_url": BUKOWSKIS_LISTING["lot_url"].replace("1739130", "1765196")},
+            {"lot_url": BUKOWSKIS_LISTING["lot_url"].replace(".com/", ".com.example/")},
+        ):
+            with self.subTest(change=change):
+                self.assertEqual(_calendar_image_url(photo, **{**BUKOWSKIS_LISTING, **change}), "")
 
     def test_doyle_and_phillips_images_use_only_recognized_hosts(self):
         for url in ("https://dist.phillips.com/auction-assets/NY030726/123.jpg",
@@ -364,6 +395,21 @@ class CalendarSavedImageSyncTests(TestCase):
     def save_photos(self, lots, **extra):
         return self.client.post(self.endpoint, {"mode": "save_photos", "lots": lots, **extra},
                                 content_type="application/json", HTTP_X_API_KEY="saved-image-test-key")
+
+    def test_bukowskis_photo_survives_bid_refresh_and_can_be_saved_locally(self):
+        listing = dict(**BUKOWSKIS_LISTING, sale_url="https://www.bukowskis.com/en/lots")
+        lot = dict(**listing, auction_house="Bukowskis", title="Daphnis et Chloe", end_at="2027-01-03T17:20:00Z")
+        for incoming in (BUKOWSKIS_IMAGE, "", BUKOWSKIS_IMAGE.replace("1739130", "1765196")):
+            with self.subTest(incoming=incoming):
+                self.assertEqual(self.sync([{**lot, "image_url": incoming}]).status_code, 200)
+                saved = AuctionWatchLot.objects.get()
+                self.assertEqual(_calendar_lot_image(saved), BUKOWSKIS_IMAGE)
+        self.assertEqual(self.save_photos([{
+            **listing, "id": saved.id, "image_url": BUKOWSKIS_IMAGE, "saved_image_base64": encoded_image(),
+        }]).status_code, 200)
+        self.assertEqual(self.sync([{**lot, "image_url": BUKOWSKIS_IMAGE}]).status_code, 200)
+        saved.refresh_from_db()
+        self.assertRegex(_calendar_lot_image(saved), r"^/media/calendar-lots/[0-9a-f]{64}\.jpg$")
 
     def test_save_photos_changes_only_the_photo_and_rejects_replacement(self):
         record = self.photo_record(24)

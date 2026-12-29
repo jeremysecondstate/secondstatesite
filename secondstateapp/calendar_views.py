@@ -90,6 +90,7 @@ from .calendar_published_catalogs import published_catalog
 from .calendar_sales import calendar_event_at, combined_catalog_starts, verified_sale, verified_timed_catalog
 from .calendar_images import (
     RetiredPhoto,
+    bukowskis_photo_matches,
     clipboard_png,
     is_saved_calendar_image_url,
     prepare_saved_calendar_image,
@@ -727,7 +728,10 @@ def _random_lot_manifest():
 
 
 def _calendar_lot_image(lot):
-    image = catalog_photo(lot, _calendar_image_url(lot.image_url))
+    image = catalog_photo(lot, _calendar_image_url(
+        lot.image_url, source=lot.source, source_lot_id=lot.source_lot_id,
+        lot_number=lot.lot_number, lot_url=lot.lot_url,
+    ))
     if image or lot.auction_house != "Kiefer" or not re.fullmatch(r"[0-9]{4}", lot.lot_number):
         return image
     # Kiefer's sale 146 photographs are matched to verified provider IDs.
@@ -3337,7 +3341,7 @@ def _url(value) -> str:
     return ""
 
 
-def _calendar_image_url(value) -> str:
+def _calendar_image_url(value, *, source="", source_lot_id="", lot_number="", lot_url="") -> str:
     """Allow saved artwork or HTTPS auction hosts and their CDNs."""
 
     if is_saved_calendar_image_url(value):
@@ -3347,6 +3351,8 @@ def _calendar_image_url(value) -> str:
     host = (parsed.hostname or "").casefold()
     if parsed.scheme != "https":
         return ""
+    if host == "d3tj81smxskx4e.cloudfront.net":
+        return candidate if bukowskis_photo_matches(candidate, source, source_lot_id, lot_number, lot_url) else ""
     if host == "image.invaluable.com" and parsed.path.strip("/").casefold() == "housephotos":
         return ""
     if any(pattern.fullmatch(candidate) for pattern in (CLARS_COVER, BIDVISE_LOT_PHOTO, TIROCHE_LOT_PHOTO)):
@@ -3475,7 +3481,10 @@ def _save_calendar_photos(payload):
                 or not isinstance(row["image_url"], str)
                 or (row["image_url"] != "" and (
                     not row["image_url"].startswith("https://")
-                    or _calendar_image_url(row["image_url"]) != row["image_url"]
+                    or _calendar_image_url(
+                        row["image_url"], source=row["source"], source_lot_id=row["source_lot_id"],
+                        lot_number=row["lot_number"], lot_url=row["lot_url"],
+                    ) != row["image_url"]
                 ))):
             return JsonResponse({"ok": False, "error": f"Invalid photo identity at lots[{index}]."}, status=400)
         try:
@@ -3581,7 +3590,10 @@ def sync_auction_calendar(request):
             sale_url = _url(record.get("sale_url"))
             lot_number = _text(record.get("lot_number"), 80)
             lot_url = _url(record.get("lot_url"))
-            image_url = _calendar_image_url(record.get("image_url"))
+            image_url = _calendar_image_url(
+                record.get("image_url"), source=source, source_lot_id=source_lot_id,
+                lot_number=lot_number, lot_url=lot_url,
+            )
             first_seen_at, _ = _source_datetime(record.get("first_seen_at"), zone)
             last_seen_at, _ = _source_datetime(record.get("last_seen_at"), zone)
             source_status = _text(record.get("status") or "unchanged", 24).lower()
@@ -3700,6 +3712,10 @@ def sync_auction_calendar(request):
                         ))
                         or (source == "Ald Fryslân" and BIDVISE_LOT_PHOTO.fullmatch(existing_lot.image_url))
                         or (source == "Tiroche Auction House" and TIROCHE_LOT_PHOTO.fullmatch(existing_lot.image_url))
+                        or (source == "Bukowskis" and bukowskis_photo_matches(
+                            existing_lot.image_url, source, source_lot_id,
+                            existing_lot.lot_number, existing_lot.lot_url,
+                        ))
                     )
                     and existing_lot.lot_url and existing_lot.lot_url == defaults["lot_url"]
                     and existing_lot.lot_number == defaults["lot_number"]
