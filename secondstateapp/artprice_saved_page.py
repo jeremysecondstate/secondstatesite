@@ -68,6 +68,19 @@ def _companion_image_path(page, src):
     return str(path)
 
 
+def visual_sales_without_photos(html: str) -> set[str]:
+    """Only an explicit Artprice placeholder rules out recovering a companion file."""
+    if "ai-result-card__no-pict" not in html:
+        return set()
+    placeholders, pictured = set(), set()
+    for provider_id, _, _, link in visual_sale_cards(BeautifulSoup(html, "html.parser")):
+        if link.select_one(".ai-result-card__image img[src]"):
+            pictured.add(provider_id)
+        elif link.select_one(".ai-result-card__no-pict"):
+            placeholders.add(provider_id)
+    return placeholders - pictured
+
+
 def _sale_image_sources(soup, visual):
     if visual:
         for provider_id, _, _, link in visual_sale_cards(soup):

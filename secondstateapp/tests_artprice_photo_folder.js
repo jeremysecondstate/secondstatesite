@@ -208,6 +208,26 @@ test("only direct referenced raster thumbnails from the matching folder are retu
   assert.deepEqual(b.lookups, [page.name, "Fuji print_files", ...listed]);
 });
 
+test("extensionless Visual Search WebPs work for connected uploads and saved sales", async () => {
+  const photo = "1ReTSQFcIoycMFALY8F46Q";
+  const other = "-1MJ50uhH1VZOuwJ1LdmkQ";
+  const invalid = "843vJ_cd1kYOiU2YOgbDRg";
+  const html = "<p>Fuji</p>";
+  const b = browser({[html]: [tile("11", prefix + photo, true), tile("22", prefix + other, true),
+    tile("33", prefix + invalid, true), tile("44", prefix + "token", true)]});
+  await b.api.connect();
+  for (const name of [photo, other, "token", "unlisted.jpg"]) b.photos.set(name, file(name, "RIFF....WEBP"));
+  b.photos.set(invalid, file(invalid, "<html></html>"));
+  const matched = await b.api.match(page, b.api.artworkPaths(page, html));
+  assert.deepEqual([...matched.keys()], [prefix + photo, prefix + other]);
+  assert.deepEqual(b.lookups, [page.name, "Fuji print_files", photo, other, invalid]);
+  b.lookups.length = 0;
+  const board = await b.api.matchSales([sale("22"), sale("33")]);
+  assert.deepEqual([...board.keys()], ["22"]);
+  assert.equal(board.get("22"), b.photos.get(other));
+  assert.deepEqual(b.lookups, [page.name, "Fuji print_files", other, invalid]);
+});
+
 test("unsafe paths and oversize batches are rejected before touching the directory", async () => {
   const b = browser();
   await b.api.connect();

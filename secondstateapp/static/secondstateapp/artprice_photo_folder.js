@@ -111,8 +111,10 @@
   const safeName = name => typeof name === "string" && name.length > 0 && name.length <= 255
     && !/^[. ]|[. ]$|[<>:"/\\|?*#\x00-\x1f\x7f]|%[0-9a-f]{2}/i.test(name)
     && !/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(name);
+  // Chrome also saves Visual Search thumbnails under 22-character URL-safe IDs.
+  // Only read referenced files, and check the raster signature before attaching.
   const photoName = name => safeName(name) && !/^img-non-dispo(\.|$)/i.test(name)
-    && (/^xl(\(\d+\))?$/i.test(name) || /\.(jpe?g|png|webp)$/i.test(name));
+    && (/^(?:xl|[A-Za-z0-9_-]{22})(?:\(\d+\))?$/i.test(name) || /\.(jpe?g|png|webp)$/i.test(name));
   const pageName = name => safeName(name) && /\.html?$/i.test(name);
   const raster = async file => {
     const head = String.fromCharCode(...new Uint8Array(await file.slice(0, 12).arrayBuffer()));

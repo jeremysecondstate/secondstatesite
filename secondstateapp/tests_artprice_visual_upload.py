@@ -97,6 +97,37 @@ class ArtpriceVisualUploadTests(TestCase):
             finally:
                 response.close()
 
+    def test_visual_photo_status_counts_only_uploaded_sold_cards_and_explicit_placeholders(self):
+        name = "1ReTSQFcIoycMFALY8F46Q"
+        placeholder = visual_card("101").replace(
+            '<img src="./fuji_files/xl" alt="Mt...">', '<div class="ai-result-card__no-pict"></div>',
+        )
+        page = visual_page(
+            placeholder, visual_card("102", "$ 200", image="./fuji_files/" + name), visual_card("103", "Not sold"),
+        )
+        self.upload(visual_page(visual_card("104", "$ 400")), "other.html")
+        self.upload(page)
+        with TemporaryDirectory() as folder, self.settings(MEDIA_ROOT=Path(folder) / "media"):
+            response = self.client.post(self.upload_url, {
+                "action": "add_sources",
+                "artprice_html": SimpleUploadedFile("fuji.html", page.encode()),
+                "artprice_companion_path": ["fuji_files/" + name],
+                "artprice_companion_image": [SimpleUploadedFile(name, raster("navy"))],
+            })
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()["visual_photo_status"], {"saved": 1, "missing": 0, "unavailable": 1})
+            self.assertEqual(response.json()["analysis"]["sold_records_count"], 3)
+            # A second page can supply the missing reference. A previously saved photo still counts.
+            response = self.client.post(self.upload_url, {
+                "action": "add_sources",
+                "artprice_html": [
+                    SimpleUploadedFile("lake.html", visual_page(visual_card("101", image="./lake_files/xl")).encode()),
+                    SimpleUploadedFile("fuji.html", page.encode()),
+                ],
+            })
+            self.assertEqual(response.status_code, 200, response.content)
+            self.assertEqual(response.json()["visual_photo_status"], {"saved": 1, "missing": 1, "unavailable": 0})
+
     def test_multiple_pages_keep_same_named_photos_in_their_own_folders(self):
         fuji = visual_page(
             visual_card("9142217", "$ 379"),

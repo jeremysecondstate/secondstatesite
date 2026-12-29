@@ -108,16 +108,30 @@ test("a one-time folder takes precedence and missing photos have recovery instru
     match: () => assert.fail("Do not read an unauthorized directory")};
   const p = uploadForm(folder, [visualTile("./fuji_files/xl")], {
     analysis: {comparables: [{provider_url: "https://www.artprice.com/visual-search/lot/123"}]},
+    visual_photo_status: {saved: 0, missing: 1, unavailable: 2},
   });
   p.visual.choose(page);
   await p.submit();
   assert.equal(p.requests[0].has("artprice_companion_image"), false);
+  assert.match(p.status.at(-1)[0], /1 Visual Search photo is missing/);
   assert.match(p.status.at(-1)[0], /matching _files folder/);
   assert.equal(p.status.at(-1)[1], "warning");
   p.visual.choose(page);
   p.folder.choose({...file("xl"), webkitRelativePath: "fuji_files/xl"});
   await p.submit();
   assert.deepEqual(p.requests[1].getAll("artprice_companion_path"), ["fuji_files/xl"]);
+});
+
+test("explicit no-photo sales do not prompt a redundant upload", async () => {
+  const p = uploadForm(undefined, [], {
+    analysis: {comparables: [{provider_url: "https://www.artprice.com/visual-search/lot/123"}]},
+    visual_photo_status: {saved: 28, missing: 0, unavailable: 2},
+  });
+  p.visual.choose(file("fuji.html"));
+  await p.submit();
+  assert.match(p.status.at(-1)[0], /28 photos saved\. Artprice supplied no photo for 2 sales\./);
+  assert.doesNotMatch(p.status.at(-1)[0], /missing|_files/);
+  assert.equal(p.status.at(-1)[1], "success");
 });
 
 test("artist history artwork remains available for a manual upload without folder access", async () => {

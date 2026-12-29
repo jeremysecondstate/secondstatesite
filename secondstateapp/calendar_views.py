@@ -55,6 +55,7 @@ from .artprice_max_bid import (
 from .artprice_research_links import artprice_research_links, group_visual_links
 from .artprice_saved_page import (
     MAX_ARTPRICE_HTML_BYTES, _safe_member_name, read_artprice_companion_images, read_artprice_saved_page,
+    visual_sales_without_photos,
 )
 from .artist_research_registry import ArtistResearchRegistry, artist_liveart_url, artist_research_urls
 from .auction_email import (
@@ -1653,7 +1654,7 @@ def _artprice_companions_by_page(uploads, paths, image_files):
     return companions
 
 
-def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
+def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes], dict[str, bool]]:
     uploads = request.FILES.getlist("artprice_html")
     if not uploads:
         raise _ArtpriceAnalysisRequestError("Choose saved Artprice HTML files to analyze.")
@@ -1667,6 +1668,7 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
     )
     sources = []
     pending_images = {}
+    visual_photo_expected = {}
     expanded_html_bytes = 0
     for upload in uploads:
         filename, html_text, images = _read_artprice_upload(upload, companions.get(upload.name))
@@ -1678,8 +1680,16 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
             currency, comparables = artprice_html_comparables(html_text)
         except ArtpriceAnalysisError as exc:
             raise _ArtpriceAnalysisRequestError(f"{filename}: {exc}") from None
+        visual = (comparables[0].get("provider_url") or "").startswith(VISUAL_LOT_URL_PREFIX)
+        placeholders = visual_sales_without_photos(html_text) if visual else set()
         for comparable in comparables:
-            content = images.get(comparable.get("provider_id"))
+            identifier = comparable.get("provider_id")
+            if visual:
+                # Overlapping pages may include a photo for a sale another page omitted.
+                visual_photo_expected[identifier] = (
+                    identifier not in placeholders or visual_photo_expected.get(identifier, False)
+                )
+            content = images.get(identifier)
             if content is not None:
                 url = saved_artprice_image_url(content)
                 comparable["image_url"] = url
@@ -1690,11 +1700,24 @@ def _uploaded_artprice_sources(request) -> tuple[list[dict], dict[str, bytes]]:
             "id": hashlib.sha256(html_bytes).hexdigest(),
             "filename": filename,
             "currency": currency,
-            "visual_search": (comparables[0].get("provider_url") or "").startswith(VISUAL_LOT_URL_PREFIX),
+            "visual_search": visual,
             "comparables": comparables,
             "uploaded_at": timezone.now().isoformat(),
         })
-    return sources, pending_images
+    return sources, pending_images, visual_photo_expected
+
+
+def _visual_photo_status(expected, comparables):
+    """Count each visible sale once, including photos already on the lot."""
+    counts = {"saved": 0, "missing": 0, "unavailable": 0}
+    for row in comparables:
+        identifier = row.get("provider_id")
+        if identifier in expected:
+            if row.get("image_url"):
+                counts["saved"] += 1
+            else:
+                counts["missing" if expected[identifier] else "unavailable"] += 1
+    return counts
 
 
 def _stored_artprice_sources(analysis: AuctionMaxBidAnalysis) -> list[dict]:
@@ -2160,7 +2183,7 @@ def auction_lot_artprice_analysis(request, lot_id: int):
     action = str(request.POST.get("action") or "").strip().casefold()
     try:
         if action in {"analyze", "add_sources"}:
-            uploaded_sources, pending_images = _uploaded_artprice_sources(request)
+            uploaded_sources, pending_images, visual_photo_expected = _uploaded_artprice_sources(request)
             with transaction.atomic():
                 # Serialize edits of this lot so simultaneous additions cannot lose a file.
                 AuctionWatchLot.objects.select_for_update().get(pk=lot.pk)
@@ -2205,6 +2228,7 @@ def auction_lot_artprice_analysis(request, lot_id: int):
                 {
                     "ok": True,
                     "analysis": _analysis_json(analysis),
+                    "visual_photo_status": _visual_photo_status(visual_photo_expected, analysis.comparables),
                     "message": "Saved source images refreshed; bids and selections are unchanged." if images_only else "Artprice analysis saved.",
                 }
             )

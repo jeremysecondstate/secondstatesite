@@ -558,7 +558,7 @@
 <script src="{% static 'secondstateapp/calendar_random_lots.js' %}?v=track-catalog-20261221"></script>
 <script src="{% static 'secondstateapp/calendar_research_images.js' %}?v=saved-sales-20261213"></script>
 <script src="{% static 'secondstateapp/calendar_visual_search.js' %}?v=visual-copy-20261218"></script>
-<script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=saved-sales-20261213"></script>
+<script src="{% static 'secondstateapp/artprice_photo_folder.js' %}?v=visual-photos-20261228"></script>
 <script src="{% static 'secondstateapp/liveart_manual_entry.js' %}?v=archive-fx-modes-20261028"></script>
 <script src="{% static 'secondstateapp/research_queue.js' %}?v=queue-20261118"></script>
 <script>
@@ -3549,14 +3549,19 @@
         pageInputs.forEach((input) => { input.value = ""; });
         companionInput.value = "";
         clearCompanion.hidden = true;
-        const missing = action === "add_sources" && analysis?.comparables?.filter(record =>
-          record.provider_url?.startsWith("https://www.artprice.com/visual-search/lot/") && !record.image_url);
-        if (missing?.length) {
-          const absent = missing.length === 1 ? "1 Visual Search photo is missing." : missing.length + " Visual Search photos are missing.";
-          setStatus("Sales saved. " + absent + " Add the same page again with its matching _files folder or ZIP to restore photos without changing bids.", "warning");
-        } else {
-          setStatus(payload.message || "Artprice analysis updated.", "success");
+        const photos = action === "add_sources" && payload.visual_photo_status;
+        let message = payload.message || "Artprice analysis updated.";
+        if (photos?.saved) {
+          message += photos.saved === 1 ? " 1 photo saved." : " " + photos.saved + " photos saved.";
         }
+        if (photos?.unavailable) {
+          message += " Artprice supplied no photo for " + photos.unavailable + (photos.unavailable === 1 ? " sale." : " sales.");
+        }
+        if (photos?.missing) {
+          message += photos.missing === 1 ? " 1 Visual Search photo is missing." : " " + photos.missing + " Visual Search photos are missing.";
+          message += " Add the same page again with its matching _files folder or ZIP to restore photos without changing bids.";
+        }
+        setStatus(message, photos?.missing ? "warning" : "success");
         await liveart.refresh();
       } catch (error) {
         setStatus(error instanceof Error ? error.message : fallbackMessage, "error");
