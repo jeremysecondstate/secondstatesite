@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
+from . import calendar_cuxhaven_378 as cuxhaven
 from .calendar_lot_numbers import artbid_renumbered
 from .calendar_sessions_2026 import drouot_url_matches
 
@@ -76,7 +77,7 @@ def direct_estimate(lot):
 # times jump between days and are not a sequence to extrapolate from lot 1001.
 # Convert the house's CET clocks to UTC once. Keep any further schedule
 # revisions from being overridden by an older timetable.
-_CUXHAVEN = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
+_CUXHAVEN = cuxhaven.SALE
 _CUXHAVEN_CALLS = {
     # https://www.auktionshalle-cuxhaven.com/buecher--block-145-search_closed-n-search_category-115-browse.html
     3009: (29, 1433), 3028: (29, 1440), 3031: (29, 1442),
@@ -97,8 +98,32 @@ for _number, _clock in enumerate((
     _CUXHAVEN_CALLS[_number] = (30 if _number <= 5013 else 29, _clock)
 _DROUOT_189387_TIMES = {3009: 1110, 5022: 1122, 5024: 1123, 5027: 1000, 5028: 1000, 5032: 1133}
 
+# The sold item pages publish product:expiration_time in CET. Only replace
+# those listings' provisional call times. Keep the original observations.
+_CUXHAVEN_SOLD = {
+    "109546": ("3031", "14:42", "14:17:42"),
+    "109604": ("5067", "15:33", "15:07:24"),
+    "108472": ("7003", "10:52", "15:41:44"),
+}
+
 
 def _cuxhaven_call(lot, printed):
+    if lot.source == cuxhaven.HOUSE and lot.sale_url == _CUXHAVEN:
+        item = getattr(lot, "source_lot_id", "")
+        url = getattr(lot, "lot_url", "")
+        if final := _CUXHAVEN_SOLD.get(item):
+            number, original, closed = final
+            if (printed == number and lot.event_at == datetime.fromisoformat(f"2026-12-29T{original}Z")
+                    and url.startswith("https://www.auktionshalle-cuxhaven.com/")
+                    and url.endswith(f"--id-{item}-item.html")):
+                return {"kind": "house_call", "at": f"2026-12-29T{closed}+00:00", "source_url": _CUXHAVEN,
+                        "lot_number": printed, "ended": True}
+        times = cuxhaven.listing_times(item, printed, url)
+        if times and lot.event_at == times[1]:
+            if lot.event_at == cuxhaven.OPENING:
+                return {"kind": "unavailable", "ended": True}
+            return {"kind": "house_call", "at": lot.event_at.isoformat(), "source_url": _CUXHAVEN,
+                    "lot_number": printed, "ended": True}
     if not re.fullmatch(r"[1-9][0-9]{3,4}", printed):
         return None
     number = int(printed)
@@ -283,6 +308,8 @@ _FUJI_EDO_HIROSHIGE_CLOSES = {
     "1233455": datetime(2027, 1, 4, 18, 19, tzinfo=UTC),
     "1233456": datetime(2027, 1, 4, 18, 20, tzinfo=UTC),
     "1233457": datetime(2027, 1, 4, 18, 21, tzinfo=UTC),
+    # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp
+    "1233697": datetime(2027, 1, 5, 19, 31, tzinfo=UTC),
 }
 
 # These Fuji Arts pages say “Item Closed” and confirm a purchase before
@@ -464,6 +491,8 @@ _BUKOWSKIS_CLOSES = {
         "1765479", "1739108", "1764733", "1765178", "1763419",
         "1760874", "1765482", "1763381", "1762801", "1757941", "1756464", "1734305", "1763805",
     },
+    # https://www.bukowskis.com/en/lots/1765476-antoni-tapies-pointilles
+    "2027-01-05": {"1765476"},
 }
 
 # The finished listings show the extended closes, 19:45 and 20:27 CET.

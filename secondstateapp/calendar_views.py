@@ -521,7 +521,7 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
         "research_queue_update_url": action_url("research_queue_selection"),
         "email_tray_selected": lot.pk in selected_lot_ids,
         "email_tray_update_url": action_url("auction_email_lot_selection"),
-        "ended": closed_early or not lot.active,
+        "ended": closed_early or bool(arrival_schedule and arrival_schedule.get("ended")) or not lot.active,
     }
 
 

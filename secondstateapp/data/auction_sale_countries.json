@@ -3,6 +3,13 @@
   "policy": "Match venues by the full published address. Match sales by source, auction house, UTC sale date and observed sale URL or the exact source lot identity/URL/number. Never infer from headquarters.",
   "venues": [
     {
+      "location": "Kingston, NY",
+      "country_code": "US",
+      "evidence_url": "https://timed.collectivehudson.com/#new-year-sale",
+      "evidence": "COLLECTive Hudson lists 34 Post Street, Kingston, NY 12401 for previews. Its January 10 New Year Sale catalog 442105 identifies lot 395 as the four Yves Brayer pochoir plates.",
+      "verified_at": "2026-12-29"
+    },
+    {
       "location": "Knoxville, TN",
       "country_code": "US",
       "evidence_url": "https://auction.caseantiques.com/auctions/case-antiques/2027-winter-fine-art-antiques-day-1-22650/info",

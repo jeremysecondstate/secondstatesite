@@ -8,6 +8,29 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("Cuxhaven ended listings and January print closes never add the item ID", () => {
+  const zone = "America/Los_Angeles";
+  const house = "Auktionshalle Cuxhaven";
+  const sale = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html";
+  const unknown = {source: house, auction_house: house, lot_number: "5007", event_at: "2026-12-29T10:00Z",
+    arrival_schedule: {kind: "unavailable", ended: true}};
+  assert.equal(CalendarArtists.lotArrivalDetails(unknown), null);
+  for (const [source, number, at, url, label] of [
+    [house, "15511", "2026-12-29T16:24:43Z", sale, "8:24 AM"],
+    ["Bukowskis", "1765476", "2027-01-05T16:28Z",
+      "https://www.bukowskis.com/en/lots/1765476-antoni-tapies-pointilles", "8:28 AM"],
+    ["Fuji Arts", "1233697", "2027-01-05T19:31Z",
+      "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp", "11:31 AM"],
+  ]) {
+    const card = {source, auction_house: source, lot_number: number, event_at: at, artist: number, lot_url: url,
+      arrival_schedule: {kind: source === house ? "house_call" : "published_closing",
+        at, lot_number: number, source_url: url}};
+    assert.equal(CalendarArtists.lotArrivalDetails(card).time, Date.parse(at));
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+  }
+});
+
 test("Cuxhaven 7003 and January Premier use their individual Pacific clocks on cards and summaries", () => {
   const zone = "America/Los_Angeles";
   const house = "Auktionshalle Cuxhaven";
@@ -407,21 +430,25 @@ test("January 12 catalog clocks start at lot 100 and show each house's pace wind
   }
 });
 
-test("Historia 183 uses the new block at 7200 and starts fresh the following day", () => {
+test("Historia 183 resets the estimate at each Berlin category opening", () => {
   const zone = "America/Los_Angeles";
   const cards = [];
+  const catalogs = {23: "NIAEDHDF0X", 25: "40PDG7RQCW", 26: "W018FVTKUY", 27: "8A0KYDYQVV", 28: "GDSOJM0CW8"};
   for (const [day, first, number, position, expected] of [
+    [23, "4000", "4000", 0, "1:00 AM"], [23, "4000", "4035", 35, "1:26 AM"],
+    [25, "4800", "4800", 0, "1:00 AM"], [25, "4800", "5009", 209, "3:37 AM"],
+    [26, "6000", "6000", 0, "3:30 AM"], [26, "6000", "6050", 50, "4:08 AM"],
     [27, "7000", "7000", 0, "1:00 AM"], [27, "7000", "7088", 88, "2:06 AM"],
     [27, "7200", "7200", 0, "2:30 AM"], [27, "7200", "7295", 95, "3:41 AM"],
     [28, "8000", "8000", 0, "1:00 AM"], [28, "8000", "8071", 71, "1:53 AM"],
   ]) {
     const date = "2027-01-" + day + "T";
-    const catalog = day === 27 ? "8A0KYDYQVV" : "GDSOJM0CW8";
+    const listed = date + (day === 26 ? "11:30Z" : "09:00Z");
     const card = {artist: number, source: "Invaluable", auction_house: "Historia Auctionata",
-      event_at: date + "09:00Z", lot_number: number, arrival_estimate: {
-        kind: "catalog_estimate", session_start_at: date + (first === "7200" ? "10:30Z" : "09:00Z"),
+      event_at: listed, lot_number: number, arrival_estimate: {
+        kind: "catalog_estimate", session_start_at: first === "7200" ? date + "10:30Z" : listed,
         first_lot: first, lot_number: number, preceding_lots: position, lots_per_hour: 80,
-        source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalog, basis: "Full catalog order",
+        source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalogs[day], basis: "Full catalog order",
       }};
     assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
     assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
@@ -429,6 +456,17 @@ test("Historia 183 uses the new block at 7200 and starts fresh the following day
   }
   const artists = CalendarArtists.summarize([...cards].reverse());
   assert.deepEqual(names(CalendarArtists.sorted(artists, "arrival_asc")), cards.map(card => card.artist));
+});
+
+test("Potomack displays the published close after 257A without another lot offset", () => {
+  const zone = "America/Los_Angeles";
+  const lot_url = "https://www.invaluable.com/auction-lot/arthur-rackham-undine-signed-vellum-bound-limited-edition-1909-357-c-a914c3c5aa";
+  const card = {source: "Invaluable", artist: "Arthur Rackham", lot_number: "357", lot_url,
+    event_at: "2027-01-26T20:53Z", arrival_schedule: {
+      kind: "published_closing", at: "2027-01-26T20:54Z", lot_number: "357", source_url: lot_url,
+    }};
+  assert.equal(CalendarArtists.formatLotArrival(card, zone), "12:54 PM");
+  assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), "12:54 PM");
 });
 
 test("AuctionZip catalog revisions count inserted lots and skip removed numbers", () => {
@@ -443,7 +481,10 @@ test("AuctionZip catalog revisions count inserted lots and skip removed numbers"
     ["LL9RPOE8PO", "2026-12-30T20:00Z", "1", 0, "12:00 PM"],
     ["LL9RPOE8PO", "2026-12-30T20:00Z", "132", 131, "2:11 PM"],
     ["LL9RPOE8PO", "2026-12-30T20:00Z", "147A", 147, "2:27 PM"],
-    ["9I2U2P1GZY", "2027-01-17T17:00Z", "287", 291, "1:51 PM"],
+    ["9I2U2P1GZY", "2027-01-17T17:00Z", "198A", 203, "12:23 PM"],
+    ["9I2U2P1GZY", "2027-01-17T17:00Z", "287", 292, "1:52 PM"],
+    ["QWXGLQAM6A", "2027-01-10T18:00Z", "270", 268, "2:28 PM"],
+    ["10O6P1DOKQ", "2027-01-10T16:00Z", "265", 284, "12:44 PM"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "101", 0, "9:00 AM", "101"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "344", 244, "1:04 PM", "101"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "417", 317, "2:17 PM", "101"],

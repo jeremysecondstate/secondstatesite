@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
 
 from .calendar_closing_times_2026 import corrected_lot_close
+from . import calendar_cuxhaven_378 as cuxhaven
 from . import calendar_hess_jubilee as jubilee
 from .calendar_linked_sales import _drouot_catalog
 from .calendar_sessions_2026 import SESSION_TIMES, corrected_session_time, drouot_url_matches
@@ -78,6 +79,10 @@ def verified_timed_catalog(lot):
 
 def calendar_event_at(event_at, *, source, auction_house, sale_url, is_all_day, source_lot_id="", lot_number="",
                       lot_url="", image_url="", observed_at=None):
+    if source == auction_house == cuxhaven.HOUSE and sale_url == cuxhaven.SALE and not is_all_day:
+        times = cuxhaven.listing_times(source_lot_id, lot_number, lot_url)
+        if times and event_at == times[0]:
+            return times[1]
     # A refresh of the original listing must not undo the verified postponement.
     if (event_at == jubilee.ORIGINAL and not is_all_day and source == "Invaluable"
             and auction_house == "Hess Fine Art" and sale_url == jubilee.CATALOG

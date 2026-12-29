@@ -14,6 +14,38 @@ def lot(source, time, number, sale, url="", *, house=None, all_day=False):
 
 
 class DirectArrivalTests(TestCase):
+    def test_sold_cuxhaven_listings_override_only_their_original_clock(self):
+        house = "Auktionshalle Cuxhaven"
+        sale = "https://www.auktionshalle-cuxhaven.com/378-varia-versteigerung--search-1-block-145-browse.html"
+        for item, number, original, closed in (
+            ("109546", "3031", "14:42", "14:17:42"),
+            ("109604", "5067", "15:33", "15:07:24"),
+            ("108472", "7003", "10:52", "15:41:44"),
+        ):
+            url = f"https://www.auktionshalle-cuxhaven.com/print--id-{item}-item.html"
+            row = lot(house, "2026-12-29T" + original, number, sale, url)
+            row.source_lot_id = item
+            self.assertEqual(direct_schedule(row)["at"], "2026-12-29T" + closed + "+00:00")
+            self.assertTrue(direct_schedule(row)["ended"])
+            row.lot_url = url.replace(item, "0")
+            self.assertFalse(direct_schedule(row).get("ended"))
+
+    def test_january_5_individual_print_clocks_are_scoped_to_the_listing(self):
+        for source, item, clock, sale, url in (
+            ("Fuji Arts", "1233697", "19:31", "https://www.fujiarts.com/japanese-print-auctions",
+             "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp"),
+            ("Bukowskis", "1765476", "16:28", "https://www.bukowskis.com/en/lots",
+             "https://www.bukowskis.com/en/lots/1765476-antoni-tapies-pointilles"),
+        ):
+            row = lot(source, "2027-01-05T" + clock, item, sale, url)
+            row.source_lot_id = item
+            self.assertEqual(direct_schedule(row), {
+                "kind": "published_closing", "at": row.event_at.isoformat(), "lot_number": item, "source_url": url,
+            })
+            for change in (dict(source_lot_id="0"), dict(event_at=row.event_at + timedelta(days=1)),
+                           dict(lot_url=url.replace(item, "0")), dict(sale_url=sale + "-other")):
+                self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))
+
     def test_daily_soft_close_and_artbid_books_clock_do_not_add_lot_numbers(self):
         for source, item, number, clock, sale, url, kind in (
             ("Pristine Auction", "13735466", "13735466", "2026-12-30T03:00",

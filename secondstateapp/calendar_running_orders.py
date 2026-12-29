@@ -219,7 +219,11 @@ def scheduled_catalog_close(lot):
         # Only a verified full sequence supplies a time in place of an older
         # listing. Never add an offset to the saved lot clock.
         close = start + timedelta(seconds=rule["interval_seconds"] * index)
-        if at != close and (rule["catalog"] == "7RK6166K95" or at == start):
+        # Potomack inserted 257A. Replace only the old Rackham deadline
+        # and preserve any later bid extension on the same listing.
+        before_insert = (rule["catalog"] == "WSCAH77A7V" and number == "357"
+                         and str(lot.source_lot_id) == "208310761" and at == close - timedelta(minutes=1))
+        if at != close and (rule["catalog"] == "7RK6166K95" or at == start or before_insert):
             at = close
         if at.astimezone(_PACIFIC).date() != lot.event_at.astimezone(_PACIFIC).date():
             return None

@@ -25,6 +25,12 @@ def source_lot(**changes):
 class WinterCatalogClockTests(SimpleTestCase):
     def test_historia_183_uses_each_berlin_category_start_and_published_pace(self):
         for day, catalog, number, first, clock, position in (
+            (23, "NIAEDHDF0X", "4000", "4000", "09:00", 0),
+            (23, "NIAEDHDF0X", "4035", "4000", "09:00", 35),
+            (25, "40PDG7RQCW", "4800", "4800", "09:00", 0),
+            (25, "40PDG7RQCW", "5009", "4800", "09:00", 209),
+            (26, "W018FVTKUY", "6000", "6000", "11:30", 0),
+            (26, "W018FVTKUY", "6050", "6000", "11:30", 50),
             (27, "8A0KYDYQVV", "7000", "7000", "09:00", 0),
             (27, "8A0KYDYQVV", "7088", "7000", "09:00", 88),
             (27, "8A0KYDYQVV", "7200", "7200", "10:30", 0),
@@ -33,10 +39,11 @@ class WinterCatalogClockTests(SimpleTestCase):
             (28, "GDSOJM0CW8", "8071", "8000", "09:00", 71),
         ):
             with self.subTest(number=number):
+                listed = "09:00" if day == 27 else clock
                 lot = source_lot(source="Invaluable", auction_house="Historia Auctionata", lot_number=number,
                                  sale_url=f"https://www.invaluable.com/catalog/{catalog}",
                                  lot_url=f"https://www.invaluable.com/auction-lot/print-{number}-c-a55efd0d61",
-                                 event_at=datetime(2027, 1, day, 9, tzinfo=timezone.utc))
+                                 event_at=datetime.fromisoformat(f"2027-01-{day}T{listed}Z"))
                 estimate = sale_arrival_estimate(lot)
                 self.assertEqual(estimate["session_start_at"], f"2027-01-{day}T{clock}:00+00:00")
                 self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
@@ -515,7 +522,9 @@ class RunningOrderTests(SimpleTestCase):
             ("Ripley Auctions", "LL9RPOE8PO", "2026-12-30T20:00Z",
              {"1": 0, "89A": 89, "99": 99, "101": 100, "132": 131, "147A": 147, "212": 212}),
             ("Main Auction Galleries", "9I2U2P1GZY", "2027-01-17T17:00Z",
-             {"1": 0, "279": 283, "280": 284, "287": 291}),
+             {"1": 0, "198": 202, "198A": 203, "208": 213, "279": 284, "280": 285, "287": 292}),
+            ("Four Seasons Auction Gallery", "QWXGLQAM6A", "2027-01-10T18:00Z",
+             {"1": 0, "38": 37, "40": 38, "270": 268, "373": 371}),
             ("EJ'S Auction & Appraisal", "G4Q4QODLPZ", "2027-01-02T17:00Z",
              {"1000": 0, "1183": 183, "1185": 185, "1201A": 202, "1201B": 203, "1202": 204, "1369": 371}),
             ("Charleston Estate Services Auctions & Appraisals", "ZZC8YBLO7J", "2027-01-03T17:00Z",
@@ -628,8 +637,21 @@ class RunningOrderTests(SimpleTestCase):
             self.assertEqual(published_lot_arrival(row)["at"], row.event_at.isoformat())
             self.assertIsNone(sale_arrival_estimate(row))
 
+    def test_potomack_257a_changes_only_the_old_rackham_deadline(self):
+        lot = self.willow("357", auction_house="Potomack Company", source_lot_id="208310761",
+                          event_at=datetime(2027, 1, 26, 20, 53, tzinfo=timezone.utc),
+                          sale_url="https://www.invaluable.com/catalog/WSCAH77A7V")
+        self.assertEqual(published_lot_arrival(lot)["at"], "2027-01-26T20:54:00+00:00")
+        self.assertEqual(lot.event_at.minute, 53)
+        for minute in (54, 57):
+            lot.event_at = lot.event_at.replace(minute=minute)
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+        lot.source_lot_id = "208310762"
+        lot.event_at = lot.event_at.replace(minute=53)
+        self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+
     def test_catalog_positions_include_insertions_and_honor_the_new_session(self):
-        for number, index in (("1", 0), ("8A", 8), ("9", 9), ("204", 222)):
+        for number, index in (("1", 0), ("8A", 8), ("9", 9), ("204", 222), ("265", 284)):
             row = self.willow(number, auction_house="White's Auctions",
                               event_at=datetime(2027, 1, 10, 16, tzinfo=timezone.utc),
                               sale_url="https://www.invaluable.com/catalog/10O6P1DOKQ")

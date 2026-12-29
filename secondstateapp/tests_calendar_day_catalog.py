@@ -38,6 +38,53 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertEqual(len(rows), first["total"])
         return rows
 
+    def test_cuxhaven_tuesday_sale_keeps_prints_in_discoveries_and_protects_fresh_times(self):
+        from importlib import import_module
+        from django.apps import apps
+        from django.db import connection
+        from . import calendar_cuxhaven_378 as sale
+        from .calendar_sales import calendar_event_at
+
+        migrate = import_module("secondstateapp.migrations.0069_cuxhaven_tuesday").correct_day
+        corrected = {}
+        for item, (number, original, final) in sale.LISTINGS.items():
+            category = "grafik-gerahmtes" if number.startswith("5") else "uebersee-asiatike-afrika-suedamerika-etc-"
+            fields = dict(source=sale.HOUSE, auction_house=sale.HOUSE, sale_url=sale.SALE, is_all_day=False,
+                          lot_url=f"https://www.auktionshalle-cuxhaven.com/{category}/print--id-{item}-item.html",
+                          lot_number=number, source_lot_id=item)
+            old = datetime.fromisoformat(f"2026-12-30T{original}Z")
+            expected = datetime.fromisoformat(f"2026-12-29T{final}Z") if final else sale.OPENING
+            self.assertEqual(calendar_event_at(old, **fields), expected)
+            for change in (dict(sale_url=""), dict(lot_number="1"), dict(lot_url=fields["lot_url"] + "x"),
+                           dict(source_lot_id="other"), dict(auction_house="Other"), dict(is_all_day=True)):
+                self.assertEqual(calendar_event_at(old, **(fields | change)), old)
+            row = watch_lot(**fields, event_at=old, artist="", artist_watchlist_name="", random_lot=True,
+                            artprice_url="https://www.artprice.com/artist/123/example")
+            corrected[row.pk] = row, expected
+        schema = SimpleNamespace(connection=connection)
+        migrate(apps, schema)
+        migrate(apps, schema)
+        cards = self.random_cards("2026-12-29")
+        self.assertEqual(len(cards), 10)
+        self.assertFalse(self.random_cards("2026-12-30"))
+        for card in cards:
+            row, expected = corrected[card["id"]]
+            before = dict(vars(row))
+            row.refresh_from_db()
+            self.assertEqual({key for key in before if before[key] != vars(row)[key]}, {"event_at"})
+            self.assertEqual(row.event_at, expected)
+            self.assertTrue(card["ended"])
+            if expected == sale.OPENING:
+                self.assertEqual(card["arrival_schedule"]["kind"], "unavailable")
+            else:
+                self.assertEqual(datetime.fromisoformat(card["arrival_schedule"]["at"]), expected)
+        fresh = old + timedelta(minutes=3)
+        row.event_at = fresh
+        row.save(update_fields=["event_at"])
+        migrate(apps, schema)
+        row.refresh_from_db()
+        self.assertEqual(row.event_at, fresh)
+
     def test_heffel_lot_links_and_scheduled_closes_use_the_same_public_catalog_url(self):
         links = {}
         for identity, number, artist, hour, token in (

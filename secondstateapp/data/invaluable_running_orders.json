@@ -327,7 +327,7 @@
     "house": "White's Auctions",
     "start": "2027-01-10T16:00:00Z",
     "photo_prefix": "/housePhotos/WhitesAuctions/74/824174/H4354",
-    "order": "1..8 8A 9 9A 10..12 12A 13..18 18A 18B 19..20 20A 21..37 37A 37B 38..55 55A 56..57 57A 57B 58..61 61A 62..87 87A 87B 88 88A 89..90 90A 91..113 113A 114..116 116A 117..124 124A 125..128 128A 129..154 158..165 165A 166..172 172A 173..206 206A 207..223",
+    "order": "1..8 8A 9 9A 10..12 12A 13..18 18A 18B 19..20 20A 21..37 37A 37B 38..55 55A 56..57 57A 57B 58..61 61A 62..87 87A 87B 88 88A 89..90 90A 91..113 113A 114..116 116A 117..124 124A 125..128 128A 129..154 158..165 165A 166..172 172A 173..206 206A 207..265",
     "url": "https://www.auctionzip.com/auction-catalog/lot_10O6P1DOKQ"
   },
   {
@@ -343,7 +343,7 @@
     "house": "Four Seasons Auction Gallery",
     "start": "2027-01-10T18:00:00Z",
     "photo_prefix": "/housePhotos/fsagallery/73/824573/H20231",
-    "order": "1..373",
+    "order": "1..38 40..373",
     "url": "https://www.auctionzip.com/auction-catalog/lot_QWXGLQAM6A"
   },
   {
@@ -553,7 +553,7 @@
     "house": "Main Auction Galleries",
     "start": "2027-01-17T17:00:00Z",
     "photo_prefix": "/housePhotos/mainauctiongalleries/35/824735/H0736",
-    "order": "1..56 56A 56B 57..89 89A 90 90A 91 91A 92..287",
+    "order": "1..56 56A 56B 57..89 89A 90 90A 91 91A 92..198 198A 199..287",
     "schedule_url": "https://www.mainauctiongalleries.com/auctions/upcoming-auctions/",
     "url": "https://www.auctionzip.com/auction-catalog/lot_9I2U2P1GZY"
   },
@@ -600,11 +600,41 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69"
   },
   {
+    "catalog": "NIAEDHDF0X",
+    "house": "Historia Auctionata",
+    "start": "2027-01-23T09:00:00Z",
+    "photo_prefix": "/housePhotos/Historia/83/824783/H4174",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_NIAEDHDF0X",
+    "pace_url": "https://historia.de/auction/183-auktion/?period=all",
+    "pace": 80,
+    "order": "4000..4799"
+  },
+  {
+    "catalog": "40PDG7RQCW",
+    "house": "Historia Auctionata",
+    "start": "2027-01-25T09:00:00Z",
+    "photo_prefix": "/housePhotos/Historia/84/824784/H4174",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_40PDG7RQCW",
+    "pace_url": "https://historia.de/auction/183-auktion/?period=all",
+    "pace": 80,
+    "order": "4800..5083"
+  },
+  {
+    "catalog": "W018FVTKUY",
+    "house": "Historia Auctionata",
+    "start": "2027-01-26T11:30:00Z",
+    "photo_prefix": "/housePhotos/Historia/86/824786/H4174",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_W018FVTKUY",
+    "pace_url": "https://historia.de/auction/183-auktion/?period=all",
+    "pace": 80,
+    "order": "6000..6378"
+  },
+  {
     "catalog": "WSCAH77A7V",
     "house": "Potomack Company",
     "start": "2027-01-26T15:00:00Z",
     "photo_prefix": "/housePhotos/potomackcompany/19/824719/H1122",
-    "order": "1..20 22..82 84..155 157..389",
+    "order": "1..20 22..82 84..155 157..257 257A 258..389",
     "url": "https://www.auctionzip.com/auction-catalog/lot_WSCAH77A7V",
     "timed": true,
     "interval_seconds": 60

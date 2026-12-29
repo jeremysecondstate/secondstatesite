@@ -35,6 +35,8 @@ class SaleGeographyTests(SimpleTestCase):
             self.assert_country("", **(fields | {"event_at": fields["event_at"].replace(day=9)}))
 
     def test_explicit_country_locations_include_provider_address_formats(self):
+        self.assert_country("US", location="Kingston, NY")
+        self.assert_country("", location="Kingston")
         cases = {
             "Detroit, MI, US": "US", "New York, NY, USA": "US",
             "United States of America": "US", "U.S.A.": "US",
