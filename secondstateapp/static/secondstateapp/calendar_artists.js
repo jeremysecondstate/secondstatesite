@@ -187,10 +187,14 @@
         && lot.auction_house === "Auktionshaus Franke" && ["Drouot", "Auktionshaus Franke"].includes(lot.source)
         && [Date.UTC(2027, 0, 15, 9), Date.UTC(2027, 0, 16, 9)].includes(start)
         && (time === start || time === at) && at < start + 86400000;
+      const bossard = schedule.source_url === "https://www.auktionshaus-bossard.de/de/a120_120_auktion_kunst_antiquitaeten_varia/a/37"
+        && lot.auction_house === "Auktionshaus Bossard" && lot.source === "Invaluable"
+        && time === start && start === Date.UTC(2027, 0, 15, 9) && at <= Date.UTC(2027, 0, 15, 18, 30)
+        && String(number) === printed && number <= 1426;
       if (schedule.kind !== "published_timetable" || at === null || start === null || at < start
         || !Number.isSafeInteger(schedule.first_lot) || !Number.isSafeInteger(schedule.last_lot)
         || number < schedule.first_lot || number > schedule.last_lot
-        || (!franke && schedule.source_url !== "https://www.dobiaschofsky.com/g246.html")) return null;
+        || (!franke && !bossard && schedule.source_url !== "https://www.dobiaschofsky.com/g246.html")) return null;
       return {number, time: at, startTime: start, kind: schedule.kind, sourceUrl: schedule.source_url,
         firstLot: schedule.first_lot, lastLot: schedule.last_lot, minutes: null};
     }

@@ -548,6 +548,27 @@ test("timed sales preserve item clocks and exact seconds regardless of lot numbe
     cards.map(card => card.artist));
 });
 
+test("Bossard Friday uses category openings for cards, artist summaries and sorting", () => {
+  const start = "2027-01-15T09:00Z", zone = "America/Los_Angeles";
+  const cards = [];
+  for (const [number, first, last, clock, label] of [
+    [1, 1, 270, "09:00", "1:00 AM"], [319, 271, 319, "11:00", "3:00 AM"],
+    [345, 320, 390, "11:50", "3:50 AM"], [1376, 1282, 1426, "18:30", "10:30 AM"],
+  ]) {
+    const card = {artist: String(number), source: "Invaluable", auction_house: "Auktionshaus Bossard",
+      lot_number: String(number), event_at: start, arrival_schedule: {
+        kind: "published_timetable", at: "2027-01-15T" + clock + "Z", session_start_at: start,
+        first_lot: first, last_lot: last,
+        source_url: "https://www.auktionshaus-bossard.de/de/a120_120_auktion_kunst_antiquitaeten_varia/a/37",
+      }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-16T09:00Z"}), null);
+    cards.unshift(card);
+  }
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")), ["1", "319", "345", "1376"]);
+});
+
 test("Franke timetable keeps each session and category clock separate", () => {
   const zone = "America/Los_Angeles";
   const block = (day, number, first, last, clock, direct = false) => {

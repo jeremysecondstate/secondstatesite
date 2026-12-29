@@ -135,11 +135,44 @@ def _session(lot, *, timed):
     return None
 
 
+# Bossard sale 120, Friday only. These are category openings in CET, not
+# per-lot estimates. The house places 1281 in furniture rather than coins.
+# https://www.auktionshaus-bossard.de/de/objekte/au-37/120_auktion_kunst_antiquitaeten_varia?Lstatus=1
+_BOSSARD_TIMETABLE = "https://www.auktionshaus-bossard.de/de/a120_120_auktion_kunst_antiquitaeten_varia/a/37"
+_BOSSARD_BLOCKS = (
+    (1, 270, 1000), (271, 319, 1200), (320, 390, 1250), (391, 504, 1340),
+    (505, 597, 1400), (598, 738, 1440), (739, 806, 1540), (1281, 1281, 1540),
+    (807, 843, 1610), (844, 856, 1625), (857, 909, 1630), (910, 1028, 1650),
+    (1029, 1148, 1800), (1149, 1244, 1850), (1245, 1280, 1930), (1282, 1426, 1930),
+)
+
+
+def _bossard_timetable(lot):
+    session = _session(lot, timed=False)
+    if not session or session[0]["catalog"] != "F9HEA92DBX":
+        return None
+    _, start, positions = session
+    printed = str(lot.lot_number)
+    if not printed.isdecimal() or printed not in positions or printed in ("530", "531"):
+        return {"kind": "unavailable"}
+    for first, last, clock in _BOSSARD_BLOCKS:
+        if first <= int(printed) <= last:
+            hour, minute = divmod(clock, 100)
+            return {
+                "kind": "published_timetable", "session_start_at": start.isoformat(),
+                "at": start.replace(hour=hour - 1, minute=minute).isoformat(),
+                "first_lot": first, "last_lot": last, "source_url": _BOSSARD_TIMETABLE,
+            }
+    return {"kind": "unavailable"}
+
+
 def running_order_estimate(lot):
     session = _session(lot, timed=False)
     if not session:
         return None
     rule, start, positions = session
+    if rule["catalog"] == "F9HEA92DBX":
+        return None
     number = str(lot.lot_number)
     index = positions.get(number.upper())
     if index is None or str(lot.source_lot_id) in rule.get("exclude_ids", ()):
@@ -160,6 +193,9 @@ def running_order_estimate(lot):
 
 
 def scheduled_catalog_close(lot):
+    if lot.auction_house == "Auktionshaus Bossard" and lot.source == "Invaluable":
+        if schedule := _bossard_timetable(lot):
+            return schedule
     session = _session(lot, timed=True)
     if not session:
         return None

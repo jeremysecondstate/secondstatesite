@@ -23,6 +23,28 @@ def source_lot(**changes):
 
 
 class WinterCatalogClockTests(SimpleTestCase):
+    def test_bossard_friday_category_openings_override_the_provider_order(self):
+        for number, clock in ((1, "09:00"), (270, "09:00"), (271, "11:00"), (320, "11:50"),
+                              (390, "11:50"), (448, "12:40"), (883, "15:30"), (1150, "17:50"),
+                              (1281, "14:40"), (1376, "18:30")):
+            lot = source_lot(source="Invaluable", auction_house="Auktionshaus Bossard",
+                             lot_number=str(number), sale_url="https://www.invaluable.com/catalog/F9HEA92DBX",
+                             lot_url=f"https://www.invaluable.com/auction-lot/print-{number}-c-a55efd0d61",
+                             event_at=datetime(2027, 1, 15, 9, tzinfo=timezone.utc))
+            schedule = published_lot_arrival(lot)
+            self.assertEqual(schedule["kind"], "published_timetable")
+            self.assertEqual(schedule["at"], f"2027-01-15T{clock}:00+00:00")
+            self.assertEqual(schedule["session_start_at"], lot.event_at.isoformat())
+            self.assertIsNone(sale_arrival_estimate(lot))
+            lot.event_at = lot.event_at.replace(day=16)
+            self.assertIsNone(published_lot_arrival(lot))
+        for number in ("463", "530", "531"):
+            lot.event_at = lot.event_at.replace(day=15)
+            lot.lot_number = number
+            lot.lot_url = f"https://www.invaluable.com/auction-lot/print-{number}-c-a55efd0d61"
+            self.assertEqual(published_lot_arrival(lot), {"kind": "unavailable"})
+            self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_franke_category_time_in_drouot_does_not_receive_another_lot_offset(self):
         lot = source_lot(auction_house="Auktionshaus Franke", sale_url="https://drouot.com/en/v/189678",
                          source_lot_id="36554065", lot_url="https://drouot.com/en/l/36554065",
