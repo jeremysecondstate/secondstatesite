@@ -102,6 +102,14 @@ SHORT_CREDITS = (
 # These credits qualify through a named contributor. Keep the full credit on
 # the card so group members and qualifications are never replaced by one name.
 _QUALIFIED_CREDITS = (
+    # Sworders 78 and 79, Lamp and Kuan Ware and Arita Flask – Black, White Ware, 1990.
+    # https://www.sworder.co.uk/auction/search/?au=1384
+    # https://www.ngv.vic.gov.au/explore/collection/artist/3980/
+    ("Invaluable", "Patrick Caulfield RA", "Patrick Caulfield", ("208204938", "208204939")),
+    # Auction Partners 3444 and 3450, Lustmord in der Ackerstraße and Grimmiger Mann.
+    # The catalog spells the artist's name Georges and identifies Ecce Homo, Malik, 1923.
+    # https://www.moma.org/collection/works/illustratedbooks/26538
+    ("Drouot", "Georges Grosz", "George Grosz", ("36639613", "36639619")),
     # Lots Road 1240 credits two 1958 pochoirs to Matisse and one from
     # 1956 to Picasso. Keep both names and omit a single-artist link.
     # https://drouot.com/en/l/36627657-a-set-of-three-pochoir-in-antique-velvet-frames-two-nudes-by

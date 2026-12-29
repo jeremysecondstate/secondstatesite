@@ -14,6 +14,25 @@ def lot(source, time, number, sale, url="", *, house=None, all_day=False):
 
 
 class DirectArrivalTests(TestCase):
+    def test_daily_soft_close_and_artbid_books_clock_do_not_add_lot_numbers(self):
+        for source, item, number, clock, sale, url, kind in (
+            ("Pristine Auction", "13735466", "13735466", "2026-12-30T03:00",
+             "https://www.pristineauction.com/auction/type/daily",
+             "https://www.pristineauction.com/a13735466-Nolan-Ryan-Signed-Custom-Framed-Neiman-Art-Print-with-Vintage-Pin-PSA",
+             "scheduled_close"),
+            ("ArtBid", "271811", "6", "2027-01-05T22:02:30",
+             "https://artbid.pt/en/auction/5186/books", "https://artbid.pt/en/lot/271811-jose-de-guimaraes",
+             "published_closing"),
+        ):
+            row = lot(source, clock, number, sale, url)
+            row.source_lot_id = item
+            self.assertEqual(direct_schedule(row), {
+                "kind": kind, "at": row.event_at.isoformat(), "lot_number": number, "source_url": url,
+            })
+            for change in (dict(source_lot_id="0"), dict(lot_number="1"), dict(sale_url=sale + "-other"),
+                           dict(lot_url=url.replace(item, "0")), dict(event_at=row.event_at + timedelta(days=1))):
+                self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))
+
     def test_pristine_fine_art_sale_qualified_ids_keep_the_december_31_mst_close(self):
         for item in ("12427915", "13669196"):
             row = lot("Pristine Auction", "2027-01-01T03:00", item,
@@ -137,6 +156,34 @@ class DirectArrivalTests(TestCase):
                   "https://www.ebth.com/items/14693968-after-rembrandt")
         row.source_lot_id = "14693968"
         self.assertEqual(direct_schedule(row)["at"], "2026-12-31T02:41:40+00:00")
+
+    def test_january_4_pacific_ebth_clocks_are_bound_to_the_item_code_and_sale(self):
+        wanderlust = "https://www.ebth.com/sales/91050-wanderlust-curio-wonders"
+        retro = "https://www.ebth.com/sales/91387-retro-grooves-modern-moves"
+        for sale, item, code, minute, seconds in (
+            (wanderlust, "14707355", "ITMGV76752", 31, 20),
+            (wanderlust, "14708941", "ITMA000OX8", 37, 40),
+            (wanderlust, "14700473", "ITMGV76555", 41, 40),
+            (wanderlust, "14701347", "ITMGV78006", 42, 0),
+            (retro, "14708189", "ITMA000OV5", 50, 40),
+            (retro, "14698933", "ITMGV78880", 54, 20),
+            (retro, "14698937", "ITMGV78893", 54, 40),
+        ):
+            with self.subTest(item=item):
+                row = lot("EBTH", f"2027-01-05T00:{minute}", code, sale, f"https://www.ebth.com/items/{item}-print")
+                row.source_lot_id = item
+                self.assertEqual(direct_schedule(row), {
+                    "kind": "published_closing", "at": f"2027-01-05T00:{minute}:{seconds:02d}+00:00",
+                    "lot_number": code, "source_url": row.lot_url,
+                })
+                self.assertEqual(row.event_at.second, 0)
+                for change in (dict(source_lot_id="0"), dict(lot_number="ITM000"),
+                               dict(sale_url=retro if sale == wanderlust else wanderlust),
+                               dict(lot_url="https://www.ebth.com/items/0-print"),
+                               dict(event_at=row.event_at + timedelta(days=1))):
+                    self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))
+                row.event_at += timedelta(minutes=3, seconds=9)
+                self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
 
     def test_session_starts_position_and_pace(self):
         for row, opening, later, pace in (

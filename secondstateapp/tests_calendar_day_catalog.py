@@ -67,6 +67,39 @@ class CalendarDayCatalogLinkTests(TestCase):
             lot.refresh_from_db()
             self.assertEqual(lot.lot_url, url.replace("++", "+"))
 
+    def test_white_ware_and_ecce_homo_require_the_exact_credit_listing_and_tracked_artist(self):
+        from catalogapp.tracked_artists import is_calendar_artist
+        from .models import CalendarTrackedArtist
+
+        expected = {}
+        outside = []
+        for source, ids, credit, artist, key, artprice in (
+            ("Invaluable", ("208204938", "208204939"), "Patrick Caulfield RA",
+             "Patrick Caulfield", "caulfield patrick", "42357"),
+            ("Drouot", ("36639613", "36639619"), "Georges Grosz",
+             "George Grosz", "george grosz", "12098"),
+        ):
+            for identity in ids:
+                lot = watch_lot(source=source, source_lot_id=identity, artist=credit, artist_watchlist_name="")
+                self.assertFalse(is_calendar_artist(credit, artist, frozenset(), source=source, source_lot_id=identity))
+                self.assertFalse(is_calendar_artist("Other artist", artist, frozenset({key}),
+                                                    source=source, source_lot_id=identity))
+                expected[lot.pk] = credit, artprice
+            CalendarTrackedArtist.objects.create(name=artist, identity=key)
+            outside.append(watch_lot(source=source, source_lot_id="unverified", artist=credit,
+                                     artist_watchlist_name=artist).pk)
+            outside.append(watch_lot(source="Drouot" if source == "Invaluable" else "Invaluable",
+                                     source_lot_id=ids[0], artist=credit, artist_watchlist_name="").pk)
+        day = "2026-07-25"
+        cards = self.client.get(reverse("auction_calendar_day_lots"), {"day": day}).json()["lots"]
+        self.assertCountEqual([card["id"] for card in cards], expected)
+        self.assertCountEqual([card["id"] for card in self.random_cards(day)], outside)
+        for card in cards:
+            credit, artist_id = expected[card["id"]]
+            self.assertEqual(card["artist_source"], credit)
+            self.assertEqual(card["artist_artprice_visual_url"],
+                             f"https://www.artprice.com/visual-search/search?filter_idartists={artist_id}&filter_idcategories=2")
+
     def test_qualified_credits_keep_their_labels_and_only_match_verified_lots(self):
         from .models import CalendarTrackedArtist
 

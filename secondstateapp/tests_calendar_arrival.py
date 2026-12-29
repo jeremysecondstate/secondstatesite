@@ -23,6 +23,27 @@ def source_lot(**changes):
 
 
 class WinterCatalogClockTests(SimpleTestCase):
+    def test_historia_183_uses_each_berlin_category_start_and_published_pace(self):
+        for day, catalog, number, first, clock, position in (
+            (27, "8A0KYDYQVV", "7000", "7000", "09:00", 0),
+            (27, "8A0KYDYQVV", "7088", "7000", "09:00", 88),
+            (27, "8A0KYDYQVV", "7200", "7200", "10:30", 0),
+            (27, "8A0KYDYQVV", "7295", "7200", "10:30", 95),
+            (28, "GDSOJM0CW8", "8000", "8000", "09:00", 0),
+            (28, "GDSOJM0CW8", "8071", "8000", "09:00", 71),
+        ):
+            with self.subTest(number=number):
+                lot = source_lot(source="Invaluable", auction_house="Historia Auctionata", lot_number=number,
+                                 sale_url=f"https://www.invaluable.com/catalog/{catalog}",
+                                 lot_url=f"https://www.invaluable.com/auction-lot/print-{number}-c-a55efd0d61",
+                                 event_at=datetime(2027, 1, day, 9, tzinfo=timezone.utc))
+                estimate = sale_arrival_estimate(lot)
+                self.assertEqual(estimate["session_start_at"], f"2027-01-{day}T{clock}:00+00:00")
+                self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
+                                 (first, position, 80))
+                lot.event_at = lot.event_at.replace(day=29)
+                self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_bossard_friday_category_openings_override_the_provider_order(self):
         for number, clock in ((1, "09:00"), (270, "09:00"), (271, "11:00"), (320, "11:50"),
                               (390, "11:50"), (448, "12:40"), (883, "15:30"), (1150, "17:50"),

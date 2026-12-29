@@ -182,6 +182,26 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
   }
 });
 
+test("January 4 EBTH cards sort by item seconds within the same Pacific minute", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [
+    ["14707355", "ITMGV76752", "31", "20", "4:31:20 PM"],
+    ["14701347", "ITMGV78006", "42", "00", "4:42 PM"],
+    ["14698933", "ITMGV78880", "54", "20", "4:54:20 PM"],
+    ["14698937", "ITMGV78893", "54", "40", "4:54:40 PM"],
+  ].map(([item, number, minute, second, label]) => {
+    const url = "https://www.ebth.com/items/" + item + "-print";
+    const start = "2027-01-05T00:" + minute + ":";
+    const card = {source: "EBTH", artist: item, lot_url: url, lot_number: number, event_at: start + "00Z",
+      arrival_schedule: {kind: "published_closing", lot_number: number, source_url: url, at: start + second + "Z"}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    return card;
+  });
+  const artists = CalendarArtists.summarize([...cards].reverse());
+  assert.deepEqual(names(CalendarArtists.sorted(artists, "arrival_asc")), cards.map(card => card.artist));
+});
+
 test("January 1 EBTH cards and artist summaries use the Pacific item close", () => {
   const zone = "America/Los_Angeles";
   const cards = [
@@ -340,6 +360,10 @@ test("Pacific timed closes retain seconds and ignore inventory number offsets", 
       "2027-01-04T23:00Z", "2027-01-04T23:00Z", "published_closing", "3:00 PM"],
     ["ArtBid", "8", "https://artbid.pt/en/lot/271526-mapas-historicos-brasileiros",
       "2027-01-04T23:03:30Z", "2027-01-04T23:03:30Z", "published_closing", "3:03:30 PM"],
+    ["ArtBid", "6", "https://artbid.pt/en/lot/271811-jose-de-guimaraes",
+      "2027-01-05T22:02:30Z", "2027-01-05T22:02:30Z", "published_closing", "2:02:30 PM"],
+    ["Pristine Auction", "13735466", "https://www.pristineauction.com/a13735466-Nolan-Ryan-Signed-Custom-Framed-Neiman-Art-Print-with-Vintage-Pin-PSA",
+      "2026-12-30T03:00Z", "2026-12-30T03:00Z", "scheduled_close", "7:00 PM"],
     ["Pristine Auction", "13701083", "https://www.pristineauction.com/a13701083-vintage-muhammad-ali",
       "2026-12-27T03:00Z", "2026-12-27T03:00Z", "scheduled_close", "7:00 PM"],
     ["Pristine Auction", "13302875", "https://www.pristineauction.com/a13302875-George-Rodrigue-Signed-Blue-Dog-975x12-Lithograph-PSA",
@@ -381,6 +405,30 @@ test("January 12 catalog clocks start at lot 100 and show each house's pace wind
     assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
     assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
   }
+});
+
+test("Historia 183 uses the new block at 7200 and starts fresh the following day", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [];
+  for (const [day, first, number, position, expected] of [
+    [27, "7000", "7000", 0, "1:00 AM"], [27, "7000", "7088", 88, "2:06 AM"],
+    [27, "7200", "7200", 0, "2:30 AM"], [27, "7200", "7295", 95, "3:41 AM"],
+    [28, "8000", "8000", 0, "1:00 AM"], [28, "8000", "8071", 71, "1:53 AM"],
+  ]) {
+    const date = "2027-01-" + day + "T";
+    const catalog = day === 27 ? "8A0KYDYQVV" : "GDSOJM0CW8";
+    const card = {artist: number, source: "Invaluable", auction_house: "Historia Auctionata",
+      event_at: date + "09:00Z", lot_number: number, arrival_estimate: {
+        kind: "catalog_estimate", session_start_at: date + (first === "7200" ? "10:30Z" : "09:00Z"),
+        first_lot: first, lot_number: number, preceding_lots: position, lots_per_hour: 80,
+        source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalog, basis: "Full catalog order",
+      }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), expected);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), expected);
+    cards.push(card);
+  }
+  const artists = CalendarArtists.summarize([...cards].reverse());
+  assert.deepEqual(names(CalendarArtists.sorted(artists, "arrival_asc")), cards.map(card => card.artist));
 });
 
 test("AuctionZip catalog revisions count inserted lots and skip removed numbers", () => {

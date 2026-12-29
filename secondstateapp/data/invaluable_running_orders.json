@@ -610,6 +610,30 @@
     "interval_seconds": 60
   },
   {
+    "catalog": "8A0KYDYQVV",
+    "house": "Historia Auctionata",
+    "start": "2027-01-27T09:00:00Z",
+    "photo_prefix": "/housePhotos/Historia/87/824787/H4174",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_8A0KYDYQVV",
+    "pace_url": "https://historia.de/auction/183-auktion/?period=all",
+    "pace": 80,
+    "resumption": {
+      "start": "2027-01-27T10:30:00Z",
+      "order": "7200..7796"
+    },
+    "order": "7000..7100"
+  },
+  {
+    "catalog": "GDSOJM0CW8",
+    "house": "Historia Auctionata",
+    "start": "2027-01-28T09:00:00Z",
+    "photo_prefix": "/housePhotos/Historia/88/824788/H4174",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_GDSOJM0CW8",
+    "pace_url": "https://historia.de/auction/183-auktion/?period=all",
+    "pace": 80,
+    "order": "8000..8470"
+  },
+  {
     "catalog": "ZERMQXZKQ9",
     "house": "Auctions at Showplace",
     "start": "2027-01-28T16:00:00Z",

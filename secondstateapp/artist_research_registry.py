@@ -115,6 +115,11 @@ _ARTPRICE_CREDIT_BOOKMARKS = {
 # These short credits identify an artist only in the context of this edition.
 # Keep them out of the roster and the general name index.
 _LISTING_ARTPRICE_BOOKMARKS = {
+    # Sworders 78–79 and Auction Partners 3444, 3450. See calendar_credit_evidence.
+    ("Invaluable", "208204938", "Patrick Caulfield RA"): "Patrick Caulfield",
+    ("Invaluable", "208204939", "Patrick Caulfield RA"): "Patrick Caulfield",
+    ("Drouot", "36639613", "Georges Grosz"): "George Grosz",
+    ("Drouot", "36639619", "Georges Grosz"): "George Grosz",
     # Rhoswens 536, Minerve 29–31 and Akiba 440. See calendar_credit_evidence.
     ("Drouot", "36316611", "After Chagall"): "Marc Chagall",
     ("Drouot", "36629990", "SPACE INVADER"): "Invader",

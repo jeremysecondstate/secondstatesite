@@ -238,6 +238,19 @@ _EBTH_DAYS = {
 # https://www.ebth.com/sales/91386-curated-modern
 # https://www.ebth.com/sales/90753-january-premier-sale
 _EBTH_JANUARY = {87928: 1, 89793: 1, 90003: 1, 90770: 1, 90969: 2, 90983: 2, 91049: 2, 91386: 3, 90753: 4}
+# January 4 Pacific. The saleEndsAt field on each linked item includes
+# seconds, even when two listings share the same imported minute.
+# https://www.ebth.com/sales/91050-wanderlust-curio-wonders
+# https://www.ebth.com/sales/91387-retro-grooves-modern-moves
+_EBTH_JAN_5_UTC = {
+    "14707355": ("91050-wanderlust-curio-wonders", "ITMGV76752", 31, 20),
+    "14708941": ("91050-wanderlust-curio-wonders", "ITMA000OX8", 37, 40),
+    "14700473": ("91050-wanderlust-curio-wonders", "ITMGV76555", 41, 40),
+    "14701347": ("91050-wanderlust-curio-wonders", "ITMGV78006", 42, 0),
+    "14708189": ("91387-retro-grooves-modern-moves", "ITMA000OV5", 50, 40),
+    "14698933": ("91387-retro-grooves-modern-moves", "ITMGV78880", 54, 20),
+    "14698937": ("91387-retro-grooves-modern-moves", "ITMGV78893", 54, 40),
+}
 _GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.
@@ -515,6 +528,11 @@ def _timed_kind(lot, event, link):
     elif lot.auction_house != source:
         return None
     elif source == "ArtBid":
+        # Books, lot 6. date_end_lot includes the half-minute on the item page.
+        if (sale == "https://artbid.pt/en/auction/5186/books" and str(lot.lot_number) == "6"
+                and str(lot.source_lot_id) == "271811" and event == datetime(2027, 1, 5, 22, 2, 30, tzinfo=UTC)
+                and lot.lot_url == "https://artbid.pt/en/lot/271811-jose-de-guimaraes"):
+            return "published_closing"
         match = re.fullmatch(r"https://artbid\.pt/en/auction/(\d+)/[a-z0-9-]+", sale)
         if (match and _ARTBID_DAYS.get(int(match[1])) == event.date().isoformat()
                 and link.path.startswith(f"/en/lot/{lot.source_lot_id}-")):
@@ -601,6 +619,11 @@ def _timed_kind(lot, event, link):
     elif source == "Pristine Auction":
         match = re.fullmatch(r"https://www\.pristineauction\.com/auction/type/([a-z-]+)", sale)
         item = str(getattr(lot, "source_lot_id", ""))
+        # Daily, December 29 at 8 PM MST. Bidding can extend past that time.
+        # https://pristineauction.zendesk.com/hc/en-us/articles/22411572304919-Auction-Types
+        if (match and match[1] == "daily" and event == datetime(2026, 12, 30, 3, tzinfo=UTC)
+                and str(lot.lot_number) == item == "13735466" and link.path.startswith(f"/a{item}-")):
+            return "scheduled_close"
         # The Dec 31 Fine Art import also uses sale-qualified item IDs.
         # https://www.pristineauction.com/a12427915-Still-Life-16x17-Custom-Framed-Lithograph-by-Marc-Chagall-Artova
         if match and match[1] == "fine-art" and event == datetime(2027, 1, 1, 3, tzinfo=UTC):
@@ -656,6 +679,15 @@ def direct_schedule(lot):
     if link.scheme != "https" or link.netloc != sale.netloc or not link.path.strip("/"):
         return None
     event = event.astimezone(UTC)
+    if lot.source == lot.auction_house == "EBTH" and event.date() == datetime(2027, 1, 5).date():
+        item = str(getattr(lot, "source_lot_id", ""))
+        if (slot := _EBTH_JAN_5_UTC.get(item)) and link.path.startswith(f"/items/{item}-"):
+            catalog, code, minute, second = slot
+            if printed == code and lot.sale_url == f"https://www.ebth.com/sales/{catalog}":
+                if event == datetime(2027, 1, 5, 0, minute, tzinfo=UTC):
+                    event = event.replace(second=second)
+                return {"kind": "published_closing", "at": event.isoformat(),
+                        "lot_number": printed, "source_url": lot.lot_url}
     if (lot.source == "Fuji Arts" and lot.auction_house == "Fuji Arts"
             and lot.sale_url == "https://www.fujiarts.com/japanese-print-auctions"
             and str(getattr(lot, "source_lot_id", "")) == printed
