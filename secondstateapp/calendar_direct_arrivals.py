@@ -4,6 +4,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
+from .calendar_lot_numbers import artbid_renumbered
 from .calendar_sessions_2026 import drouot_url_matches
 
 UTC = timezone.utc
@@ -152,7 +153,7 @@ def _franke_timetable(lot, printed):
     number = int(printed)
     if lot.source == "Drouot":
         item = str(getattr(lot, "source_lot_id", ""))
-        if (lot.event_at != start or not drouot_url_matches(lot.sale_url, "v", catalog)
+        if (not drouot_url_matches(lot.sale_url, "v", catalog)
                 or not item.isdigit() or not drouot_url_matches(lot.lot_url, "l", item)):
             return None
     elif (lot.source != "Auktionshaus Franke" or lot.sale_url != _FRANKE_HISTORIKA
@@ -161,9 +162,14 @@ def _franke_timetable(lot, printed):
     for first, last, clock in blocks:
         if first <= number <= last:
             hour, minute = divmod(clock, 100)
+            at = start.replace(hour=hour - 1, minute=minute)
+            # Drouot 36554065 already carries the 14:00 CET category time.
+            # Accept either published clock within this exact sale and block.
+            if lot.event_at not in (start, at):
+                return None
             return {
                 "kind": "published_timetable", "session_start_at": start.isoformat(),
-                "at": start.replace(hour=hour - 1, minute=minute).isoformat(),
+                "at": at.isoformat(),
                 "first_lot": first, "last_lot": last, "source_url": _FRANKE_TIMETABLE,
             }
     return None
@@ -247,13 +253,23 @@ _FUJI_DEC_31 = (
     (1233012, 1233081, 19, 9),
 )
 
-# Fuji Arts lists Auction End in EST for each Hiroshige clearance print.
+# Fuji Arts lists Auction End in EST for each Hiroshige print.
 # https://www.fujiarts.com/clearance-japanese-prints/2999/hiroshige/1233104-drastic-price-reduction-moved-to-clearance-act-fast
+# https://www.fujiarts.com/clearance-japanese-prints/2999/hiroshige/1233548-fine-old-reprint-clearance-a-fuji-arts-value
 _FUJI_HIROSHIGE_CLOSES = {
     "1233104": datetime(2027, 1, 1, 18, 5, tzinfo=UTC),
     "1233109": datetime(2027, 1, 1, 18, 10, tzinfo=UTC),
     "1233188": datetime(2027, 1, 2, 18, 12, tzinfo=UTC),
     "1233193": datetime(2027, 1, 2, 18, 17, tzinfo=UTC),
+    "1233548": datetime(2027, 1, 4, 19, 52, tzinfo=UTC),
+}
+# https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233454-first-act-the-imperial-palace
+# https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233457-the-village-school
+_FUJI_EDO_HIROSHIGE_CLOSES = {
+    "1233454": datetime(2027, 1, 4, 18, 18, tzinfo=UTC),
+    "1233455": datetime(2027, 1, 4, 18, 19, tzinfo=UTC),
+    "1233456": datetime(2027, 1, 4, 18, 20, tzinfo=UTC),
+    "1233457": datetime(2027, 1, 4, 18, 21, tzinfo=UTC),
 }
 
 # These Fuji Arts pages say “Item Closed” and confirm a purchase before
@@ -403,6 +419,12 @@ _EBTH_FINAL_BY_DAY = {
         # https://www.ebth.com/items/14688981-zao-wou-ki-wood-engraving-from-oeuvre-poetique-by-saint-john-perse-1965
         "14688981": ("90752-landmark-encore", "ITMGV47543", "01:31:00", "01:31:12"),
     },
+    "2026-12-29": {
+        # https://www.ebth.com/items/14704012-pablo-picasso-linoleum-cut-the-broken-lance-1962
+        # https://www.ebth.com/items/14703970-pablo-picasso-linoleum-cut-femme-couchee-et-guitariste-1962
+        "14704012": ("89790-pop-art-retro-chic", "ITMGV41683", "00:50:00", "00:50:22"),
+        "14703970": ("89790-pop-art-retro-chic", "ITMGV41676", "01:01:00", "01:01:57"),
+    },
 }
 
 # Bukowskis publishes individual CET closes. The seven-digit item IDs are
@@ -414,6 +436,8 @@ _EBTH_FINAL_BY_DAY = {
 # https://www.bukowskis.com/en/lots/1760059-bengt-orup-composition-high-pressure-laminate-signed-in-the-print-1950s
 # https://www.bukowskis.com/en/lots/1765479-james-rosenquist-miles
 # https://www.bukowskis.com/en/lots/1739108-paul-klee-after-l-hiver
+# https://www.bukowskis.com/en/lots/1760874-alexis-hubert-jaillot-carte-de-la-mer-de-dannemark
+# https://www.bukowskis.com/en/lots/1763805-victor-vasarely-bi-hexa
 _BUKOWSKIS_CLOSES = {
     "2027-01-02": {
         "1764296", "1764272", "1765254", "1762796", "1764637", "1760046",
@@ -423,7 +447,22 @@ _BUKOWSKIS_CLOSES = {
         "1756202", "1739130", "1739167", "1763580", "1765261",
         "1762811", "1765196", "1765257", "1764297", "1764947",
     },
-    "2027-01-04": {"1765479", "1739108", "1764733", "1765178", "1763419"},
+    "2027-01-04": {
+        "1765479", "1739108", "1764733", "1765178", "1763419",
+        "1760874", "1765482", "1763381", "1762801", "1757941", "1756464", "1734305", "1763805",
+    },
+}
+
+# The finished listings show the extended closes, 19:45 and 20:27 CET.
+_BUKOWSKIS_FINAL = {
+    "1763156": (
+        "https://www.bukowskis.com/en/lots/1763156-lars-tunebo-the-lv-mystery",
+        datetime(2026, 12, 28, 18, 42, tzinfo=UTC), datetime(2026, 12, 28, 18, 45, tzinfo=UTC),
+    ),
+    "1759282": (
+        "https://www.bukowskis.com/en/lots/1759282-helene-schjerfbeck-helene-schjerfbeck-portfolio",
+        datetime(2026, 12, 28, 19, 18, tzinfo=UTC), datetime(2026, 12, 28, 19, 27, tzinfo=UTC),
+    ),
 }
 
 # ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
@@ -453,8 +492,9 @@ def _timed_kind(lot, event, link):
         if lot.auction_house == "Bukowskis" and sale == "https://www.bukowskis.com/en/lots":
             if datetime(2026, 12, 23, tzinfo=UTC) <= event < datetime(2026, 12, 29, tzinfo=UTC):
                 return "published_closing"
+            item = str(getattr(lot, "source_lot_id", "")).removeprefix(f"online-{event.date()}/")
             if (str(lot.lot_number) in _BUKOWSKIS_CLOSES.get(event.date().isoformat(), ())
-                    and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
+                    and str(lot.lot_number) == item
                     and link.path.startswith(f"/en/lots/{lot.lot_number}-")):
                 return "published_closing"
             if (event.date().isoformat() in {"2026-12-30", "2026-12-31", "2027-01-01"}
@@ -492,10 +532,13 @@ def _timed_kind(lot, event, link):
         if datetime(2026, 12, 23, 18, tzinfo=UTC) <= event <= datetime(2026, 12, 30, 19, 17, tzinfo=UTC):
             return "published_closing"
         printed = str(lot.lot_number)
-        if (lot.auction_house == "Fuji Arts" and _FUJI_HIROSHIGE_CLOSES.get(printed) == event
-                and str(getattr(lot, "source_lot_id", "")) == printed
-                and link.path.startswith(f"/clearance-japanese-prints/2999/hiroshige/{printed}-")):
-            return "published_closing"
+        if lot.auction_house == "Fuji Arts" and str(getattr(lot, "source_lot_id", "")) == printed:
+            if (_FUJI_HIROSHIGE_CLOSES.get(printed) == event
+                    and link.path.startswith(f"/clearance-japanese-prints/2999/hiroshige/{printed}-")):
+                return "published_closing"
+            if (_FUJI_EDO_HIROSHIGE_CLOSES.get(printed) == event
+                    and link.path.startswith(f"/edo-era-japanese-prints/hiroshige/{printed}-")):
+                return "published_closing"
         # The later December 30 blocks use two different sequences of item IDs.
         if re.fullmatch(r"1232[89][0-9]{2}", printed) and f"/{printed}-" in link.path:
             item = int(printed)
@@ -557,6 +600,11 @@ def _timed_kind(lot, event, link):
             return "scheduled_close"
     elif source == "Pristine Auction":
         match = re.fullmatch(r"https://www\.pristineauction\.com/auction/type/([a-z-]+)", sale)
+        item = str(getattr(lot, "source_lot_id", ""))
+        # The Dec 31 Fine Art import also uses sale-qualified item IDs.
+        # https://www.pristineauction.com/a12427915-Still-Life-16x17-Custom-Framed-Lithograph-by-Marc-Chagall-Artova
+        if match and match[1] == "fine-art" and event == datetime(2027, 1, 1, 3, tzinfo=UTC):
+            item = item.removeprefix("fine-art-20261231/")
         # These auctions start their soft close at 8 PM MST on the prior local day.
         # https://www.pristineauction.com/auction/type/showcase
         if (match and (match[1], event) in {
@@ -567,7 +615,7 @@ def _timed_kind(lot, event, link):
                 ("fine-art", datetime(2027, 1, 1, 3, tzinfo=UTC)),
                 ("pop-culture", datetime(2027, 1, 2, 3, tzinfo=UTC)),
                 ("showcase", datetime(2027, 1, 2, 3, tzinfo=UTC)),
-        } and str(lot.lot_number).isdigit() and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
+        } and str(lot.lot_number).isdigit() and str(lot.lot_number) == item
                 and link.path.startswith(f"/a{lot.lot_number}-")):
             return "scheduled_close"
         day = _PRISTINE_DAYS.get(match[1]) if match else None
@@ -614,6 +662,15 @@ def direct_schedule(lot):
             and _FUJI_CLOSED_EARLY.get(printed) == (event, lot.lot_url)):
         return {"kind": "unavailable", "closed_early": True}
     if kind := _timed_kind(lot, event, link):
+        if (lot.source == "Bukowskis" and lot.sale_url == "https://www.bukowskis.com/en/lots"
+                and printed == str(getattr(lot, "source_lot_id", "")) and (final := _BUKOWSKIS_FINAL.get(printed))):
+            url, original, closed = final
+            if lot.lot_url == url and event == original:
+                return {"kind": kind, "at": closed.isoformat(), "final_close": True,
+                        "lot_number": printed, "source_url": url}
+        if artbid_renumbered(lot):
+            return {"kind": kind, "at": "2026-12-28T23:18:30+00:00", "final_close": True,
+                    "lot_number": printed, "source_url": lot.lot_url}
         if (lot.source == "ArtBid" and lot.sale_url == "https://artbid.pt/en/auction/5175/modern-contemporary-art"
                 and (final := _ARTBID_5175_FINAL.get(str(lot.source_lot_id)))):
             number, original, closed = final

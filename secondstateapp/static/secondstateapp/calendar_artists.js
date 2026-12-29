@@ -77,7 +77,7 @@
     ["89788-the-modern-mix", 26], ["90062-eclectic-atelier", 26], ["90128-stately-living", 26],
     ["89789-modern-estate", 27], ["89853-earthy-elegance", 27], ["89935-curated-world-masterpieces", 27],
     ["89999-hobby-vault", 27], ["90129-timeless-charm", 27],
-    ["90752-landmark-encore", 28],
+    ["90752-landmark-encore", 28], ["89790-pop-art-retro-chic", 29],
   ]);
 
   const scheduledArrival = (lot, printed, time, schedule) => {
@@ -108,6 +108,18 @@
         if (!Number.isInteger(number) || number < 15 || number > 133 || number === 121
           || sourceUrl.replace(/\/$/, "") !== "https://www.dorotheum.com/en/l/" + (10453753 + 3 * number)
           || at !== time + Math.floor(number / 3) * 60000) return null;
+      } else if (lot.source === "Bukowskis" && schedule.final_close === true) {
+        const extended = (printed === "1763156" && time === Date.UTC(2026, 11, 28, 18, 42)
+            && at === Date.UTC(2026, 11, 28, 18, 45))
+          || (printed === "1759282" && time === Date.UTC(2026, 11, 28, 19, 18)
+            && at === Date.UTC(2026, 11, 28, 19, 27));
+        if (!extended || kind !== "published_closing" || lot.sale_url !== "https://www.bukowskis.com/en/lots"
+          || !sourceUrl.startsWith(lot.sale_url + "/" + printed + "-")) return null;
+      } else if (lot.source === "ArtBid" && schedule.final_close === true
+          && lot.sale_url === "https://artbid.pt/en/auction/5176/furniture-decoration") {
+        if (kind !== "published_closing" || printed !== "39"
+          || sourceUrl !== "https://artbid.pt/en/lot/270758-reproducao-promocional-de-herding-sheep-in-snow-c-1910"
+          || time !== Date.UTC(2026, 11, 28, 23, 19, 30) || at !== Date.UTC(2026, 11, 28, 23, 18, 30)) return null;
       } else if (lot.source === "ArtBid" && schedule.final_close === true) {
         if (kind !== "published_closing" || lot.sale_url !== "https://artbid.pt/en/auction/5175/modern-contemporary-art"
           || !/^https:\/\/artbid\.pt\/en\/lot\/\d+-/.test(sourceUrl)
@@ -244,7 +256,7 @@
       group.count += 1;
       const details = lotArrivalDetails(lot);
       const time = details && (details.kind === "catalog_estimate" || lot.arrival_schedule?.lot_number != null
-        || (details.kind === "published_timetable" && lot.source === "Auktionshaus Franke")) ? details.startTime
+        || (details.kind === "published_timetable" && lot.auction_house === "Auktionshaus Franke")) ? details.startTime
         : typeof lot.event_at === "string" && lot.event_at.trim() ? Date.parse(lot.event_at) : NaN;
       if (Number.isFinite(time) && (group.earliestTime === null || time < group.earliestTime)) {
         group.earliestTime = time;

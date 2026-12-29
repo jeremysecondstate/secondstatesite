@@ -13,7 +13,7 @@ from django.urls import reverse
 
 from .tests_calendar import CALENDAR_ZONE, watch_lot
 from . import calendar_wright
-from .calendar_house_bid_links import verified_house_bid_links
+from .calendar_house_bid_links import _HEFFEL_LINKS, verified_heffel_lot_url, verified_house_bid_links
 from .calendar_rago import MANIFEST, SALE_START, SALE_URL
 from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
 from .calendar_catalog_scope import calendar_tracked_credit, is_regular_catalog_lot
@@ -37,6 +37,35 @@ class CalendarDayCatalogLinkTests(TestCase):
             rows.extend(self.client.get(url, {"day": day, "page": page}).json()["lots"])
         self.assertEqual(len(rows), first["total"])
         return rows
+
+    def test_heffel_lot_links_and_scheduled_closes_use_the_same_public_catalog_url(self):
+        links = {}
+        for identity, number, artist, hour, token in (
+            ("1366418", "227", "David Brown Milne", 12, "Qd9G++Div"),
+            ("1369067", "418", "Walter Joseph (W.J.) Phillips", 14, "xdP++6viau"),
+        ):
+            url = _HEFFEL_LINKS[identity, number][1]
+            self.assertIn(token, url)
+            lot = watch_lot(
+                source="Heffel", auction_house="Heffel", source_lot_id=identity, lot_number=number,
+                artist=artist, artist_watchlist_name="", event_at=datetime(2027, 1, 28, hour, tzinfo=CALENDAR_ZONE),
+                sale_url="https://www.heffel.com/online", lot_url=url.replace("++", "+"),
+            )
+            links[lot.pk] = lot, url
+            for changes in ({"source": "Invaluable"}, {"auction_house": "Other"}, {"lot_number": "228"},
+                            {"source_lot_id": "other"}, {"event_at": lot.event_at + timedelta(hours=1)},
+                            {"lot_url": url}, {"lot_url": lot.lot_url + "1"}, {"sale_url": ""}):
+                with self.subTest(identity=identity, changes=changes):
+                    self.assertFalse(verified_heffel_lot_url(SimpleNamespace(**(vars(lot) | changes))))
+
+        cards = self.random_cards("2027-01-28")
+        self.assertCountEqual([card["id"] for card in cards], links)
+        for card in cards:
+            lot, url = links[card["id"]]
+            self.assertEqual((card["url"], card["lot_url"], card["arrival_schedule"]["source_url"]), (url,) * 3)
+            self.assertEqual(datetime.fromisoformat(card["arrival_schedule"]["at"]), lot.event_at)
+            lot.refresh_from_db()
+            self.assertEqual(lot.lot_url, url.replace("++", "+"))
 
     def test_qualified_credits_keep_their_labels_and_only_match_verified_lots(self):
         from .models import CalendarTrackedArtist

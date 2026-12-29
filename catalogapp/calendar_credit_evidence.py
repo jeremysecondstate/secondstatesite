@@ -102,6 +102,10 @@ SHORT_CREDITS = (
 # These credits qualify through a named contributor. Keep the full credit on
 # the card so group members and qualifications are never replaced by one name.
 _QUALIFIED_CREDITS = (
+    # Lots Road 1240 credits two 1958 pochoirs to Matisse and one from
+    # 1956 to Picasso. Keep both names and omit a single-artist link.
+    # https://drouot.com/en/l/36627657-a-set-of-three-pochoir-in-antique-velvet-frames-two-nudes-by
+    ("Drouot", "MATISSE & PICASSO", "Henri Matisse", ("36627657",)),
     # Rhoswens 536, print after Chagall. The first photograph shows the name
     # Chagall Marc in white at lower left. This identifies the referenced artist only.
     # https://www.bidsquare.com/online-auctions/rhoswens/chagall---framed-print-10219692

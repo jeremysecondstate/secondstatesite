@@ -25,8 +25,18 @@ _DROUOT_NUMBERS = {
 }
 
 
+def artbid_renumbered(lot):
+    """ArtBid renumbered Herding Sheep in Snow before closing the sale."""
+    return (lot.source == "ArtBid" and lot.auction_house == "ArtBid" and lot.source_lot_id == "270758"
+            and lot.lot_number == "39" and lot.event_at == datetime.fromisoformat("2026-12-28T23:19:30Z")
+            and lot.sale_url == "https://artbid.pt/en/auction/5176/furniture-decoration"
+            and lot.lot_url == "https://artbid.pt/en/lot/270758-reproducao-promocional-de-herding-sheep-in-snow-c-1910")
+
+
 def calendar_lot_number(lot):
     """Return a narrowly verified display correction, otherwise the raw number."""
+    if artbid_renumbered(lot):
+        return "38"
     correction = _DROUOT_NUMBERS.get(lot.source_lot_id)
     if lot.source.casefold() != "drouot" or correction is None:
         return lot.lot_number

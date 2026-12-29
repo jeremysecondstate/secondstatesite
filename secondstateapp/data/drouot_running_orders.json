@@ -51,7 +51,7 @@
     "start": "2026-12-29T17:00:00+00:00",
     "url": "https://drouot.com/en/v/189873",
     "order_url": "https://www.salaretiro.com/es/subasta/26DA-subasta-de-pintura-artes-decorativas-muebles-y-vinos-29-diciembre-2026-8443?page=9",
-    "order": "1..169 171..230"
+    "order": "1..76 78..169 171..230"
   },
   {
     "catalog": "190317",
@@ -488,6 +488,13 @@
     "start": "2027-01-16T09:30:00+00:00",
     "url": "https://drouot.com/en/v/189469",
     "order": "1..80"
+  },
+  {
+    "catalog": "190485",
+    "house": "Auction Partners",
+    "start": "2027-01-16T11:00:00+00:00",
+    "url": "https://drouot.com/en/v/190485",
+    "timed": true
   },
   {
     "catalog": "190098",

@@ -23,6 +23,20 @@ def source_lot(**changes):
 
 
 class WinterCatalogClockTests(SimpleTestCase):
+    def test_franke_category_time_in_drouot_does_not_receive_another_lot_offset(self):
+        lot = source_lot(auction_house="Auktionshaus Franke", sale_url="https://drouot.com/en/v/189678",
+                         source_lot_id="36554065", lot_url="https://drouot.com/en/l/36554065",
+                         lot_number="1304", event_at=datetime.fromisoformat("2027-01-15T13:00:00Z"))
+        for number in ("1295", "1304", "1314"):
+            lot.lot_number = number
+            block = published_lot_arrival(lot)
+            self.assertEqual(block["session_start_at"], "2027-01-15T09:00:00+00:00")
+            self.assertEqual(block["at"], lot.event_at.isoformat())
+        lot.lot_number = "1315"
+        self.assertIsNone(published_lot_arrival(lot))
+        lot.event_at = lot.event_at.replace(day=16)
+        self.assertIsNone(published_lot_arrival(lot))
+
     def test_january_premier_uses_item_closes_on_the_correct_utc_day(self):
         sale = "https://www.ebth.com/sales/90753-january-premier-sale"
         for item, number, minute, second in (("14707276", "ITMGV41720", 25, 40), ("14707283", "ITMGV41724", 33, 0)):
@@ -48,16 +62,31 @@ class WinterCatalogClockTests(SimpleTestCase):
         lot.sale_url = sale.replace("block-145", "block-146")
         self.assertIsNone(published_lot_arrival(lot))
 
-    def test_sala_retiro_skips_170_in_the_december_29_catalog(self):
+    def test_auction_partners_preserves_individual_closing_seconds_across_the_pause(self):
+        for number, item, clock in (("3413", "36639582", "12:23:30"), ("4463", "36640304", "18:24:30"),
+                                    ("4503", "36640339", "18:42:00")):
+            lot = source_lot(auction_house="Auction Partners", sale_url="https://drouot.com/en/v/190485",
+                             source_lot_id=item, lot_url=f"https://drouot.com/en/l/{item}", lot_number=number,
+                             event_at=datetime.fromisoformat(f"2027-01-16T{clock}Z"))
+            self.assertEqual(published_lot_arrival(lot), {
+                "kind": "published_closing", "at": lot.event_at.isoformat(),
+                "lot_number": number, "source_url": lot.lot_url,
+            })
+            self.assertIsNone(sale_arrival_estimate(lot))
+            lot.event_at = lot.event_at.replace(day=15)
+            self.assertIsNone(published_lot_arrival(lot))
+
+    def test_sala_retiro_skips_77_and_170_in_the_december_29_catalog(self):
         lot = source_lot(auction_house="Sala Retiro Subastas", sale_url="https://drouot.com/en/v/189873",
                          source_lot_id="36514008", lot_url="https://drouot.com/en/l/36514008",
                          event_at=datetime(2026, 12, 29, 17, tzinfo=timezone.utc))
-        for number, position in (("1", 0), ("169", 168), ("171", 169), ("181", 179), ("230", 228)):
+        for number, position in (("1", 0), ("76", 75), ("78", 76), ("169", 167),
+                                 ("171", 168), ("181", 178), ("230", 227)):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
-        lot.lot_number = "170"
-        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        for lot.lot_number in ("77", "170"):
+            self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
         lot.event_at = lot.event_at.replace(day=30)
         self.assertIsNone(sale_arrival_estimate(lot))
 
@@ -440,10 +469,16 @@ class RunningOrderTests(SimpleTestCase):
               "380A": 423, "383A": 424, "384A": 426, "418": 466}),
             ("Amelia Auctions & Appraisals", "WJ0HWMYN4H", "2026-12-30T15:00Z",
              {"1": 0, "598": 595, "600": 596, "642": 638}),
+            ("Ripley Auctions", "LL9RPOE8PO", "2026-12-30T20:00Z",
+             {"1": 0, "89A": 89, "99": 99, "101": 100, "132": 131, "147A": 147, "212": 212}),
+            ("Main Auction Galleries", "9I2U2P1GZY", "2027-01-17T17:00Z",
+             {"1": 0, "279": 283, "280": 284, "287": 291}),
             ("EJ'S Auction & Appraisal", "G4Q4QODLPZ", "2027-01-02T17:00Z",
              {"1000": 0, "1183": 183, "1185": 185, "1201A": 202, "1201B": 203, "1202": 204, "1369": 371}),
             ("Charleston Estate Services Auctions & Appraisals", "ZZC8YBLO7J", "2027-01-03T17:00Z",
              {"1": 0, "146": 145, "148": 146, "162": 159, "215": 210, "268": 263, "311": 306}),
+            ("Roland Auctions NY", "0DKTM1M203", "2027-01-09T15:00Z",
+             {"1": 0, "231": 65, "358": 144, "601": 221, "629": 245, "726": 330}),
             ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
              {"101": 0, "118B": 19, "342": 243, "344": 244, "417": 317, "430": 330}),
             ("Austin Auction Gallery", "EIZ3ITD5K9", "2027-01-15T16:00Z",

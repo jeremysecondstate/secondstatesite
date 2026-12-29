@@ -113,10 +113,43 @@ test("COLLECTive Hudson shows when lots begin closing on January 10 without a lo
   }
 });
 
-test("Sala Retiro skips lot 170 in both the card and artist summary", () => {
+test("Auction Partners item clocks keep seconds without a lot number offset", () => {
+  const zone = "America/Los_Angeles";
+  for (const [number, item, time, clock] of [
+    ["3413", "36639582", "12:23:30", "4:23:30 AM"], ["4503", "36640339", "18:42:00", "10:42 AM"],
+  ]) {
+    const event = "2027-01-16T" + time + "Z";
+    const url = "https://drouot.com/en/l/" + item;
+    const card = {source: "Drouot", auction_house: "Auction Partners", artist: "Example", lot_number: number,
+      lot_url: url, event_at: event, arrival_schedule: {
+        kind: "published_closing", at: event, source_url: url, lot_number: number,
+      }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-16T11:00:00Z"}), null);
+  }
+});
+
+test("Roland NY counts the full January 9 sale before the late prints", () => {
+  const zone = "America/Los_Angeles";
+  const start = "2027-01-09T15:00:00Z";
+  for (const [number, position, clock] of [["1", 0, "7:00 AM"], ["629", 245, "11:05 AM"], ["726", 330, "12:30 PM"]]) {
+    const card = {source: "Invaluable", auction_house: "Roland Auctions NY", artist: "Example", lot_number: number,
+      event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
+        first_lot: "1", preceding_lots: position, lots_per_hour: 60,
+        source_url: "https://www.liveauctioneers.com/catalog/442406_january-9-estate-auction/", basis: "Sale order"}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-10T15:00:00Z"}), null);
+  }
+});
+
+test("Sala Retiro skips lots 77 and 170 in both the card and artist summary", () => {
   const zone = "America/Los_Angeles";
   const start = "2026-12-29T17:00:00Z";
-  for (const [number, position, clock] of [["1", 0, "9:00 AM"], ["181", 179, "11:59 AM"], ["188", 186, "12:06 PM"]]) {
+  for (const [number, position, clock] of [
+    ["1", 0, "9:00 AM"], ["80", 78, "10:18 AM"], ["181", 178, "11:58 AM"], ["188", 185, "12:05 PM"],
+  ]) {
     const card = {source: "Drouot", auction_house: "Sala Retiro Subastas", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
         first_lot: "1", preceding_lots: position, lots_per_hour: 60, source_url: "https://drouot.com/en/v/189873",
@@ -181,6 +214,37 @@ test("EBTH final closes replace the scheduled item clock only in the verified sa
   assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: "https://www.ebth.com/sales/90003-playtime-flashback"}), null);
   assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2026-12-27T02:12:00Z"}), null);
   assert.equal(CalendarArtists.lotArrivalDetails({...card, arrival_schedule: {...card.arrival_schedule, final_close: false}}), null);
+});
+
+test("December 28 final clocks use Pacific time, even for a renumbered ArtBid item", () => {
+  const zone = "America/Los_Angeles";
+  const bukowskis = "https://www.bukowskis.com/en/lots";
+  const ebth = "https://www.ebth.com/sales/89790-pop-art-retro-chic";
+  const cards = [
+    ["EBTH", ebth, "ITMGV41683", "https://www.ebth.com/items/14704012-pablo-picasso-linoleum-cut-the-broken-lance-1962",
+      "29T00:50:00", "29T00:50:22", "4:50:22 PM"],
+    ["EBTH", ebth, "ITMGV41676", "https://www.ebth.com/items/14703970-pablo-picasso-linoleum-cut-femme-couchee-et-guitariste-1962",
+      "29T01:01:00", "29T01:01:57", "5:01:57 PM"],
+    ["ArtBid", "https://artbid.pt/en/auction/5176/furniture-decoration", "39",
+      "https://artbid.pt/en/lot/270758-reproducao-promocional-de-herding-sheep-in-snow-c-1910",
+      "28T23:19:30", "28T23:18:30", "3:18:30 PM"],
+    ["Bukowskis", bukowskis, "1763156", bukowskis + "/1763156-lars-tunebo-the-lv-mystery",
+      "28T18:42:00", "28T18:45:00", "10:45 AM"],
+    ["Bukowskis", bukowskis, "1759282", bukowskis + "/1759282-helene-schjerfbeck-helene-schjerfbeck-portfolio",
+      "28T19:18:00", "28T19:27:00", "11:27 AM"],
+  ].map(([source, sale_url, number, url, initial, closed, label]) => {
+    const card = {source, sale_url, artist: number, lot_url: url, event_at: "2026-12-" + initial + "Z",
+      lot_number: number, arrival_schedule: {kind: "published_closing", lot_number: number, source_url: url,
+        at: "2026-12-" + closed + "Z", final_close: true}};
+    if (source === "ArtBid") Object.assign(card, {lot_number: "38", arrival_lot_number: number});
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: sale_url + "/other"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: card.arrival_schedule.at}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")),
+    ["1763156", "1759282", "39", "ITMGV41683", "ITMGV41676"]);
 });
 
 test("Landmark Encore uses Zao's extended close only for the correct sale and day", () => {
@@ -328,6 +392,10 @@ test("AuctionZip catalog revisions count inserted lots and skip removed numbers"
     ["OZTT5NCO4G", "2026-12-27T00:00Z", "380A", 423, "11:03 PM"],
     ["OZTT5NCO4G", "2026-12-27T00:00Z", "384A", 426, "11:06 PM"],
     ["WJ0HWMYN4H", "2026-12-30T15:00Z", "642", 638, "5:38 PM"],
+    ["LL9RPOE8PO", "2026-12-30T20:00Z", "1", 0, "12:00 PM"],
+    ["LL9RPOE8PO", "2026-12-30T20:00Z", "132", 131, "2:11 PM"],
+    ["LL9RPOE8PO", "2026-12-30T20:00Z", "147A", 147, "2:27 PM"],
+    ["9I2U2P1GZY", "2027-01-17T17:00Z", "287", 291, "1:51 PM"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "101", 0, "9:00 AM", "101"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "344", 244, "1:04 PM", "101"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "417", 317, "2:17 PM", "101"],
@@ -492,15 +560,16 @@ test("Franke timetable keeps each session and category clock separate", () => {
   };
   const opening = block(15, 838, 838, 845, "09:00");
   const direct = block(15, 1180, 1121, 1180, "10:40", true);
+  const afternoon = {...block(15, 1304, 1295, 1314, "13:00"), event_at: "2027-01-15T13:00Z"};
   const next = block(16, 2470, 2444, 2489, "15:30");
-  for (const [card, time] of [[opening, "1:00 AM"], [direct, "2:40 AM"], [next, "7:30 AM"]]) {
+  for (const [card, time] of [[opening, "1:00 AM"], [direct, "2:40 AM"], [afternoon, "5:00 AM"], [next, "7:30 AM"]]) {
     const [artist] = CalendarArtists.summarize([card]);
     assert.equal(artist.earliestTime, Date.parse(card.arrival_schedule.session_start_at));
     assert.equal(CalendarArtists.formatLotArrival(card, zone), time);
     assert.equal(CalendarArtists.formatArrival(artist, zone), time);
   }
-  const artists = CalendarArtists.summarize([next, direct, opening]);
-  assert.deepEqual(names(CalendarArtists.sorted(artists, "arrival_asc")), ["838", "1180", "2470"]);
+  const artists = CalendarArtists.summarize([next, afternoon, direct, opening]);
+  assert.deepEqual(names(CalendarArtists.sorted(artists, "arrival_asc")), ["838", "1180", "1304", "2470"]);
   for (const changed of [{lot_number: "1181"}, {auction_house: "Other"}, {event_at: next.event_at}]) {
     assert.equal(CalendarArtists.lotArrivalDetails({...direct, ...changed}), null);
   }

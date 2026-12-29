@@ -34,6 +34,20 @@ def dali_values(**changes):
 
 
 class CalendarLotNumberTests(SimpleTestCase):
+    def test_artbid_final_number_is_scoped_to_the_original_item_and_slot(self):
+        lot = SimpleNamespace(
+            source="ArtBid", auction_house="ArtBid", source_lot_id="270758", lot_number="39",
+            event_at=datetime(2026, 12, 28, 23, 19, 30, tzinfo=timezone.utc),
+            sale_url="https://artbid.pt/en/auction/5176/furniture-decoration",
+            lot_url="https://artbid.pt/en/lot/270758-reproducao-promocional-de-herding-sheep-in-snow-c-1910",
+        )
+        self.assertEqual(calendar_lot_number(lot), "38")
+        self.assertEqual(lot.lot_number, "39")
+        for field in ("source_lot_id", "sale_url", "lot_url", "event_at"):
+            with self.subTest(field=field):
+                other = SimpleNamespace(**{**vars(lot), field: None})
+                self.assertEqual(calendar_lot_number(other), "39")
+
     def test_delon_hoebanx_suffix_distinguishes_picasso_from_ravello_in_this_catalog(self):
         sale = {
             "source": "Drouot", "auction_house": "Delon - Hoebanx", "lot_number": "248",

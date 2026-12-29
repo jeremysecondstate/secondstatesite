@@ -77,7 +77,7 @@ from .calendar_december_sessions import published_december_session
 from .calendar_discoveries import LIMITED_EDITION_MAX, PICK_ORDER, discovery_match
 from . import calendar_wright
 from .calendar_featured_sales import CAZA, JESCHKE, SIMPSON, SOULIS
-from .calendar_house_bid_links import verified_house_bid_links
+from .calendar_house_bid_links import verified_heffel_lot_url, verified_house_bid_links
 from .calendar_invaluable_photos import catalog_photo, replacement_photo
 from .calendar_linked_sales import LinkedCatalogs, _drouot_catalog, published_invaluable_link
 from .calendar_lot_numbers import calendar_lot_number
@@ -418,8 +418,8 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     if arrival_schedule and arrival_schedule.get("lot_number") and arrival_schedule.get("at"):
         display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_schedule["at"]), is_all_day=False)
     if (arrival_schedule and arrival_schedule["kind"] == "published_timetable"
-            and lot.source == "Auktionshaus Franke"):
-        # The house imports the category clock, while Drouot lists the session opening.
+            and lot.auction_house == "Auktionshaus Franke"):
+        # A source can list either the category clock or the session opening.
         display_time = SimpleNamespace(event_at=datetime.fromisoformat(arrival_schedule["session_start_at"]),
                                        is_all_day=False)
     if arrival_estimate and arrival_estimate.get("kind") == "catalog_estimate":
@@ -431,6 +431,9 @@ def _lot_json(lot: AuctionWatchLot, zone: ZoneInfo, selected_lot_ids: set[int] |
     geography = sale_geography(lot)
     display_lot_number = calendar_lot_number(lot)
     lot_url = _url(lot.lot_url)
+    if arrival_schedule and (heffel_url := verified_heffel_lot_url(lot)):
+        lot_url = heffel_url
+        arrival_schedule = {**arrival_schedule, "source_url": lot_url}
     sale_url = _url(lot.sale_url) or (timed_catalog["catalog_url"] if timed_catalog else "")
     featured_sale = next((sale for sale, entry in (
         (SOULIS, soulis), (RAGO, official), (CAZA, caza), (JESCHKE, jeschke),

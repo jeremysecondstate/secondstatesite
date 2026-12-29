@@ -61,6 +61,18 @@ class CalendarTrackedArtistsTests(TestCase):
     def setUp(self):
         self.client.force_login(self.staff)
 
+    def test_lots_road_pochoirs_keep_the_joint_credit_on_the_verified_listing_only(self):
+        event = datetime(2027, 1, 14, 11, tzinfo=timezone.utc)
+        fields = dict(source="Drouot", artist="MATISSE & PICASSO", auction_house="Lots Road", event_at=event)
+        group = AuctionWatchLot.objects.create(**fields, source_lot_id="36627657", lot_number="1240")
+        other = AuctionWatchLot.objects.create(**fields, source_lot_id="unverified", lot_number="1241")
+        params = {"day": "2027-01-14"}
+        card, = self.client.get(reverse("auction_calendar_day_lots"), params).json()["lots"]
+        self.assertEqual((card["id"], card["artist_source"]), (group.pk, group.artist))
+        self.assertFalse(card.get("artist_artprice_visual_url"))
+        random = self.client.get(reverse("auction_calendar_random_lots"), params).json()
+        self.assertEqual([lot["id"] for lot in random["lots"]], [other.pk])
+
     def test_every_roster_artist_qualifies_across_sources_regardless_of_import_flags(self):
         names = sorted(set(tracked_artist_names(CALENDAR_ROSTER).values()))
         event = datetime(2026, 12, 4, 18, tzinfo=timezone.utc)

@@ -14,6 +14,72 @@ def lot(source, time, number, sale, url="", *, house=None, all_day=False):
 
 
 class DirectArrivalTests(TestCase):
+    def test_pristine_fine_art_sale_qualified_ids_keep_the_december_31_mst_close(self):
+        for item in ("12427915", "13669196"):
+            row = lot("Pristine Auction", "2027-01-01T03:00", item,
+                      "https://www.pristineauction.com/auction/type/fine-art",
+                      f"https://www.pristineauction.com/a{item}-print")
+            row.source_lot_id = f"fine-art-20261231/{item}"
+            schedule = direct_schedule(row)
+            self.assertEqual((schedule["kind"], schedule["at"]), ("scheduled_close", row.event_at.isoformat()))
+            row.source_lot_id = f"fine-art-20261224/{item}"
+            self.assertIsNone(direct_schedule(row))
+            row.source_lot_id = f"fine-art-20261231/{item}"
+            row.sale_url = "https://www.pristineauction.com/auction/type/classic"
+            self.assertIsNone(direct_schedule(row))
+
+    def test_january_4_item_clocks_match_the_item_and_listing(self):
+        for item, minute in (("1233454", 18), ("1233455", 19), ("1233456", 20), ("1233457", 21), ("1233548", 52)):
+            clearance = item == "1233548"
+            path = "clearance-japanese-prints/2999" if clearance else "edo-era-japanese-prints"
+            row = lot("Fuji Arts", f"2027-01-04T{19 if clearance else 18}:{minute}", item,
+                      "https://www.fujiarts.com/japanese-print-auctions",
+                      f"https://www.fujiarts.com/{path}/hiroshige/{item}-print")
+            row.source_lot_id = item
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+            row.event_at += timedelta(minutes=1)
+            self.assertIsNone(direct_schedule(row))
+            row.event_at -= timedelta(minutes=1)
+            row.lot_url = row.lot_url.replace("hiroshige", "another-artist")
+            self.assertIsNone(direct_schedule(row))
+
+        for item, time in (("1760874", "13:28"), ("1763805", "16:16"), ("1734305", "20:10")):
+            sale = "https://www.bukowskis.com/en/lots"
+            row = lot("Bukowskis", f"2027-01-04T{time}", item, sale, f"{sale}/{item}-print")
+            row.source_lot_id = item
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+            row.source_lot_id = f"online-2027-01-03/{item}"
+            self.assertIsNone(direct_schedule(row))
+            row.source_lot_id = f"online-2027-01-04/{item}"
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+            row.event_at -= timedelta(days=1)
+            self.assertIsNone(direct_schedule(row))
+
+    def test_december_28_pacific_final_clocks_preserve_newer_source_observations(self):
+        for source, item, number, sale, url, date, original, closed in (
+            ("EBTH", "14704012", "ITMGV41683", "www.ebth.com/sales/89790-pop-art-retro-chic",
+             "www.ebth.com/items/14704012-print", 29, "00:50:00", "00:50:22"),
+            ("EBTH", "14703970", "ITMGV41676", "www.ebth.com/sales/89790-pop-art-retro-chic",
+             "www.ebth.com/items/14703970-print", 29, "01:01:00", "01:01:57"),
+            ("ArtBid", "270758", "39", "artbid.pt/en/auction/5176/furniture-decoration",
+             "artbid.pt/en/lot/270758-reproducao-promocional-de-herding-sheep-in-snow-c-1910", 28, "23:19:30", "23:18:30"),
+            ("Bukowskis", "1763156", "1763156", "www.bukowskis.com/en/lots",
+             "www.bukowskis.com/en/lots/1763156-lars-tunebo-the-lv-mystery", 28, "18:42:00", "18:45:00"),
+            ("Bukowskis", "1759282", "1759282", "www.bukowskis.com/en/lots",
+             "www.bukowskis.com/en/lots/1759282-helene-schjerfbeck-helene-schjerfbeck-portfolio", 28, "19:18:00", "19:27:00"),
+        ):
+            row = lot(source, f"2026-12-{date}T{original}", number, f"https://{sale}", f"https://{url}")
+            row.source_lot_id = item
+            self.assertEqual(direct_schedule(row), {
+                "kind": "published_closing", "at": f"2026-12-{date}T{closed}+00:00", "final_close": True,
+                "lot_number": number, "source_url": row.lot_url,
+            })
+            row.source_lot_id = "other"
+            self.assertNotIn("final_close", direct_schedule(row) or {})
+            row.source_lot_id = item
+            row.event_at += timedelta(seconds=1)
+            self.assertEqual(direct_schedule(row)["at"], row.event_at.isoformat())
+
     def test_published_item_clocks_do_not_take_a_number_offset(self):
         for row in (
             lot("EBTH", "2026-12-31T01:06:20", "ITMGV78059", "https://www.ebth.com/sales/90132-fine-art-decor",

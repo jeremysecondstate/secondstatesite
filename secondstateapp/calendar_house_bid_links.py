@@ -1,8 +1,8 @@
-"""Verified auction-house bidding pages for individual Invaluable lots."""
+"""Verified auction-house bidding pages for individual Calendar lots."""
 
 import json
 import re
-from datetime import date
+from datetime import date, datetime
 from functools import cache
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -17,6 +17,36 @@ _SALES = {
     "Link Auction Galleries": (date(2026, 12, 12), "link_lot_url", "313vih2ka1", "link_gallery_20261212.json"),
     "New Orleans Auction Galleries": (date(2026, 12, 13), "nola_lot_url", "y5kjxuuc74", "new_orleans_20261213.json"),
 }
+
+
+# The Jan 28, 2027 Toronto and Calgary catalogs at https://www.heffel.com/online
+# use two adjacent plus signs in these public links. The imported URLs lost one.
+_HEFFEL_LINKS = {
+    ("1366418", "227"): (
+        datetime.fromisoformat("2027-01-28T20:00:00Z"),
+        "https://www.heffel.com/online/LotDetails_E.aspx?Request=iZTDNdl2DfJc8jRi4pFzNF4FyYcqe80krsL77dDV"
+        "7HAEK2A4Npj%2FoLw%2FEYz3yRood+LZCBNWR1s6sdGDk7jws7PQojloPfrMCuKYmjy4heMzIo44b4XcPJTEW3ASvggdBBE1"
+        "hP1QEang1q+wAWAfGULv4mZkx5OvYvv3IqieUJShYpx+HN+9fp7x7ZcYX1LeKD0Z6Wa45I1y9xcow4kcSSQNdNCQd9G++Div"
+        "MVIqea8%3D",
+    ),
+    ("1369067", "418"): (
+        datetime.fromisoformat("2027-01-28T22:00:00Z"),
+        "https://www.heffel.com/online/LotDetails_E.aspx?Request=iZTDNdl2DfJc8jRi4pFzNF4FyYcqe80krsL77dDV"
+        "7HAEK2A4Npj%2FoLw%2FEYz3yRood+LZCBNWR1vJHOMIrQSMIYoLgvJ1tC2%2FMWIApv6xgKhvG4QeaSyLHMoIZ3gVWfyLRy"
+        "FR3XjU+DyjkmURR%2FwABwwlU6TxdTZ%2FGLIxNOOOjQltpdVYtvHDyqJcq7o0d0l+7LGDpORmyHKKSzD0zxdP++6viauHJg"
+        "O5UcT4Lr9yId4%3D",
+    ),
+}
+
+
+def verified_heffel_lot_url(lot):
+    """Match only the two damaged URLs, leaving fresh links and stored records alone."""
+    if lot.source != "Heffel" or lot.auction_house != "Heffel" or lot.sale_url != "https://www.heffel.com/online":
+        return ""
+    entry = _HEFFEL_LINKS.get((lot.source_lot_id, lot.lot_number))
+    if entry and lot.event_at == entry[0] and lot.lot_url == entry[1].replace("++", "+"):
+        return entry[1]
+    return ""
 
 
 @cache

@@ -104,7 +104,7 @@
     "house": "Ripley Auctions",
     "start": "2026-12-30T20:00:00Z",
     "photo_prefix": "/housePhotos/ripleyauctions/41/824441/H0071",
-    "order": "1..89 89A 90..147 147A 148..212",
+    "order": "1..89 89A 90..99 101..147 147A 148..212",
     "url": "https://www.auctionzip.com/auction-catalog/lot_LL9RPOE8PO",
     "pace": 60,
     "pace_url": "https://www.ripleyauctions.com/?p=5318"
@@ -267,7 +267,7 @@
     "house": "Roland Auctions NY",
     "start": "2027-01-09T15:00:00Z",
     "photo_prefix": "/housePhotos/rolandny/40/824440/H4294",
-    "order": "1..19 21..45 50 231..263 296..299 341..344 346..350 358 363..365 367..391 394..399 403..408 500..509 601..608 611..615 621..622 631..667 670..679 690..726",
+    "order": "1..19 21..45 50..65 226..291 295..302 340..344 346..350 358 363..365 367..391 394..399 403..409 499..518 581..595 601..616 621..667 669..679 690..724 726",
     "url": "https://www.liveauctioneers.com/catalog/442406_january-9-estate-auction/"
   },
   {
@@ -553,7 +553,7 @@
     "house": "Main Auction Galleries",
     "start": "2027-01-17T17:00:00Z",
     "photo_prefix": "/housePhotos/mainauctiongalleries/35/824735/H0736",
-    "order": "1..56 56A 56B 57..89 89A 90 90A 91 91A 92..279",
+    "order": "1..56 56A 56B 57..89 89A 90 90A 91 91A 92..287",
     "schedule_url": "https://www.mainauctiongalleries.com/auctions/upcoming-auctions/",
     "url": "https://www.auctionzip.com/auction-catalog/lot_9I2U2P1GZY"
   },
