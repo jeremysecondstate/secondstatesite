@@ -515,19 +515,34 @@ test("retained source selection remains independent of a board on the canonical 
   assert.equal(canonical.research_queue_selected, false);
 });
 
-test("Catalog market review links open the source that owns each review, with or without other saved work", () => {
+test("Catalog market review links omit the platform but still open the listing that owns each review", () => {
   const children = [
     lot(11, {source: "Drouot", has_market_review: true}),
-    lot(12, {source: "Forum", has_market_review: true, saved_bid_board: board("100")}),
+    lot(12, {source: "Invaluable", has_market_review: true, saved_bid_board: board("100")}),
     lot(13, {source: "Invaluable", email_tray_selected: true}),
+    lot(14, {source: "Forum", has_market_review: true, resale_research: {}}),
   ];
   const canonical = lot(20, {retained_saved_work: children});
   const context = page(canonical);
   const card = context.run("galleryCard(source, 0)");
   const reviewLinks = card.querySelectorAll("a").filter(link => /market review/i.test(link.textContent));
-  assert.deepEqual(reviewLinks.map(link => link.href).sort(), ["/research/11", "/research/12"]);
-  for (const link of reviewLinks) assert.match(link.attributes["aria-label"], /market review/i);
+  assert.deepEqual(reviewLinks.map(link => link.href).sort(), ["/research/11", "/research/12", "/research/14"]);
+  for (const link of reviewLinks) {
+    assert.equal(link.textContent, "Saved market review ↗");
+    assert.equal(link.attributes["aria-label"], "Saved market review for Print 20 (opens in a new tab)");
+  }
+  const trayLink = card.querySelectorAll("a").find(link => link.href === "/research/13");
+  assert.equal(trayLink.textContent, "Invaluable saved work · Email Tray ↗");
   assert.equal(card.querySelector("details"), null);
+});
+
+test("A saved review keeps the other selection labels without naming the previous platform", () => {
+  const child = lot(11, {source: "Drouot", has_market_review: true, email_tray_selected: true, research_queue_selected: true});
+  const context = page(lot(20, {source: "Invaluable", retained_saved_work: [child]}));
+  const link = context.run("galleryCard(source, 0)").querySelector(".lot-retained-link");
+  assert.equal(link.href, "/research/11");
+  assert.equal(link.textContent, "Saved market review · Email Tray / Research Queue ↗");
+  assert.equal(link.attributes["aria-label"], "Saved market review · Email Tray / Research Queue for Print 20 (opens in a new tab)");
 });
 
 test("Archive shows the retained review status, currency of the evidence, and original citations", () => {

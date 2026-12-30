@@ -4080,12 +4080,18 @@
     links.className = "lot-retained-work";
     retained.forEach((work) => {
       const details = [work.saved_bid_board ? "Bid Board" : "", work.email_tray_selected ? "Email Tray" : "",
-        work.research_queue_selected ? "Research Queue" : "", work.has_market_review ? "Market review" : ""].filter(Boolean);
-      const link = retainedResearchLink(work.id, "lot-retained-link", `${work.source} saved work${details.length ? ` · ${details.join(" / ")}` : ""} ↗`, lot);
-      link.setAttribute("aria-label", `Open saved ${work.source} work for ${lot.title}${details.length ? ` · ${details.join(" / ")}` : ""} (opens in a new tab)`);
-      links.appendChild(link);
+        work.research_queue_selected ? "Research Queue" : ""].filter(Boolean);
+      links.appendChild(savedWorkLink(work, lot, "lot-retained-link", `${work.source} saved work`, details));
     });
     target.appendChild(links);
+  };
+
+  const savedWorkLink = (work, lot, className, fallbackLabel, details = []) => {
+    const label = work.has_market_review ? "Saved market review" : fallbackLabel;
+    const text = details.length ? `${label} · ${details.join(" / ")}` : label;
+    const link = retainedResearchLink(work.id, className, `${text} ↗`, lot);
+    link.setAttribute("aria-label", `${text} for ${lot.title} (opens in a new tab)`);
+    return link;
   };
 
   const retainedResearchLink = (lotId, className, label, collectionLot) => {
@@ -4111,10 +4117,7 @@
       if (window.SavedBidBoard) window.SavedBidBoard.mountSummary(savedBoard, {lot: work, csrfToken, getOliverScope: () => inOliverScope()});
       view.summaries.set(String(work.id), savedBoard);
       if (String(work.id) !== String(group.id)) {
-        const label = `Saved with ${work.source}${work.has_market_review ? " · Market review" : ""}`;
-        const provenance = retainedResearchLink(work.id, "lot-board-provenance", `${label} ↗`, group);
-        provenance.setAttribute("aria-label", `${label} for ${lot.title} (opens in a new tab)`);
-        savedBoard.appendChild(provenance);
+        savedBoard.appendChild(savedWorkLink(work, group, "lot-board-provenance", `Saved with ${work.source}`));
       }
       root.appendChild(savedBoard);
     });
