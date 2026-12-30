@@ -76,7 +76,7 @@
     "house": "Henry's Auktionshaus",
     "start": "2026-12-30T13:00:00Z",
     "photo_prefix": "/housePhotos/henrys/57/824057/H3419",
-    "order": "6300..6435",
+    "order": "6300..6306 6308..6435",
     "url": "https://www.auctionzip.com/auction-catalog/lot_NRUB81D5K4",
     "pace": 110,
     "pace_min": 100,
@@ -96,7 +96,7 @@
     "house": "Magna Art Auctions",
     "start": "2026-12-30T16:00:00Z",
     "photo_prefix": "/housePhotos/Magna/42/824342/H23104",
-    "order": "844..943 945..1064 1066..1546",
+    "order": "844..943 945..1064 1066..1098 1100..1546",
     "url": "https://www.auctionzip.com/auction-catalog/lot_NN74X81SC2"
   },
   {
@@ -156,6 +156,22 @@
     "photo_prefix": "/housePhotos/ejsauction/50/824750/H8897",
     "order": "1000..1201 1201A 1201B 1202..1369",
     "url": "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ"
+  },
+  {
+    "catalog": "2GWOM27V0V",
+    "house": "EJ'S Auction & Appraisal",
+    "start": "2027-01-02T17:00:00Z",
+    "photo_prefix": "/housePhotos/ejsauction/54/824754/H8897",
+    "order": "3000..3413",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_2GWOM27V0V"
+  },
+  {
+    "catalog": "D9VPNR01NX",
+    "house": "Lion and Unicorn",
+    "start": "2027-01-03T17:00:00Z",
+    "photo_prefix": "/housePhotos/houseofwhitley/30/824830/H20767",
+    "order": "1..658",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_D9VPNR01NX"
   },
   {
     "catalog": "ZZC8YBLO7J",
@@ -437,6 +453,17 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_OQF8UP8P3C"
   },
   {
+    "catalog": "Q3KWMJBYMF",
+    "house": "Cottone Auctions",
+    "start": "2027-01-13T17:00:00Z",
+    "photo_prefix": "/housePhotos/Cottone/41/824841/H0087",
+    "order": "1..378",
+    "url": "https://www.invaluable.com/catalog/Q3KWMJBYMF",
+    "order_url": "https://www.cottoneauctions.com/auction/210/online-only-fine-art-jewelry-decorative-arts",
+    "pace": 80,
+    "pace_url": "https://www.cottoneauctions.com/site/termsconditions"
+  },
+  {
     "catalog": "T58G0IXHQ5",
     "house": "Curated Auctions",
     "start": "2027-01-14T14:00:00Z",
@@ -688,6 +715,26 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_8YRXXXH7SD",
     "pace": 45,
     "pace_url": "https://nyshowplace.com/pages/faq"
+  },
+  {
+    "catalog": "XN2KONSLVV",
+    "house": "Copake Auction Inc.",
+    "start": "2027-02-12T15:00:00Z",
+    "photo_prefix": "/housePhotos/copake/29/824829/H0056",
+    "order": "1..17 17A 18..56 56A 57..82 82A 83..88 88A 89..99 99A 100 100A 101..110 110A 111 111A 112 112A 113 113A 114 114A 115..123 123A 124..128 128A 129..200 200A 201..229 229A 230..343 343A 344..395 397..416 416A 417 417A 418..424 426..453 453A 454..470 470A 471..500 500A 501..521 521A 522..525 525A 526..574 574A 575..600 600A 601 601A 602 602A 603..608 608A 609..621 623..680",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_XN2KONSLVV",
+    "pace": 100,
+    "pace_url": "https://www.copakeauction.com/buying/buyer-info/"
+  },
+  {
+    "catalog": "U3NPFODR8L",
+    "house": "Copake Auction Inc.",
+    "start": "2027-02-13T15:00:00Z",
+    "photo_prefix": "/housePhotos/copake/32/824832/H0056",
+    "order": "681..761 761A 762..777 777A 778 778A 779 779A 780..805 805A 806..883 885..900 900A 901..908 910..1178 1180..1340",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_U3NPFODR8L",
+    "pace": 100,
+    "pace_url": "https://www.copakeauction.com/buying/buyer-info/"
   },
   {
     "catalog": "D3C9N0HLKP",

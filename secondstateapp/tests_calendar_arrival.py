@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
 
@@ -506,6 +506,34 @@ def millea_day_three_lot(**changes):
 
 
 class RunningOrderTests(SimpleTestCase):
+    def test_winter_invaluable_session_positions_and_house_paces(self):
+        for house, catalog, start, pace, positions in (
+            ("Henry's Auktionshaus", "NRUB81D5K4", "2026-12-30T13:00Z", 110,
+             {"6300": 0, "6307": None, "6308": 7, "6399": 98}),
+            ("Magna Art Auctions", "NN74X81SC2", "2026-12-30T16:00Z", 60,
+             {"844": 0, "1099": None, "1100": 253, "1123": 276}),
+            ("EJ'S Auction & Appraisal", "2GWOM27V0V", "2027-01-02T17:00Z", 60,
+             {"3000": 0, "3333": 333, "3413": 413}),
+            ("Lion and Unicorn", "D9VPNR01NX", "2027-01-03T17:00Z", 60, {"1": 0, "200": 199}),
+            ("Cottone Auctions", "Q3KWMJBYMF", "2027-01-13T17:00Z", 80, {"1": 0, "48": 47, "160": 159}),
+            ("Copake Auction Inc.", "XN2KONSLVV", "2027-02-12T15:00Z", 100,
+             {"1": 0, "17A": 17, "498": 515, "680": 704}),
+            ("Copake Auction Inc.", "U3NPFODR8L", "2027-02-13T15:00Z", 100,
+             {"681": 0, "761A": 81, "1257": 579, "1340": 662}),
+        ):
+            for number, position in positions.items():
+                with self.subTest(catalog=catalog, number=number):
+                    lot = self.willow(number, auction_house=house, event_at=datetime.fromisoformat(start),
+                                      sale_url=f"https://www.invaluable.com/catalog/{catalog}")
+                    estimate = sale_arrival_estimate(lot)
+                    if position is None:
+                        self.assertEqual(estimate, {"kind": "unavailable"})
+                    else:
+                        self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
+                                         (next(iter(positions)), position, pace))
+                    lot.event_at += timedelta(days=1)
+                    self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_mytika_honfleur_counts_the_added_meigret_lot_175(self):
         lot = source_lot(auction_house="Mytika", sale_url="https://drouot.com/en/v/188742",
                          source_lot_id="36466880", lot_url="https://drouot.com/en/l/36466880",

@@ -623,10 +623,16 @@ def _timed_kind(lot, event, link):
     elif lot.auction_house != source:
         return None
     elif source == "ArtBid":
-        # Books, lot 6. date_end_lot includes the half-minute on the item page.
-        if (sale == "https://artbid.pt/en/auction/5186/books" and str(lot.lot_number) == "6"
-                and str(lot.source_lot_id) == "271811" and event == datetime(2027, 1, 5, 22, 2, 30, tzinfo=UTC)
-                and lot.lot_url == "https://artbid.pt/en/lot/271811-jose-de-guimaraes"):
+        # January 5 Books and Art & Decoration. Each item's date_end_lot
+        # already includes its position in the timed sale.
+        if (sale, str(lot.source_lot_id), str(lot.lot_number), event, lot.lot_url) in {
+            ("https://artbid.pt/en/auction/5186/books", "271811", "6", datetime(2027, 1, 5, 22, 2, 30, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271811-jose-de-guimaraes"),
+            ("https://artbid.pt/en/auction/5187/art-decoration", "271918", "65", datetime(2027, 1, 5, 23, 32, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica"),
+            ("https://artbid.pt/en/auction/5187/art-decoration", "271943", "87", datetime(2027, 1, 5, 23, 43, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271943-mapa-de-portugal"),
+        }:
             return "published_closing"
         match = re.fullmatch(r"https://artbid\.pt/en/auction/(\d+)/[a-z0-9-]+", sale)
         if (match and _ARTBID_DAYS.get(int(match[1])) == event.date().isoformat()

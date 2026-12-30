@@ -46,7 +46,7 @@ class DirectArrivalTests(TestCase):
                            dict(lot_url=url.replace(item, "0")), dict(sale_url=sale + "-other")):
                 self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))
 
-    def test_daily_soft_close_and_artbid_books_clock_do_not_add_lot_numbers(self):
+    def test_daily_soft_close_and_artbid_item_clocks_do_not_add_lot_numbers(self):
         for source, item, number, clock, sale, url, kind in (
             ("Pristine Auction", "13735466", "13735466", "2026-12-30T03:00",
              "https://www.pristineauction.com/auction/type/daily",
@@ -55,6 +55,12 @@ class DirectArrivalTests(TestCase):
             ("ArtBid", "271811", "6", "2027-01-05T22:02:30",
              "https://artbid.pt/en/auction/5186/books", "https://artbid.pt/en/lot/271811-jose-de-guimaraes",
              "published_closing"),
+            ("ArtBid", "271918", "65", "2027-01-05T23:32",
+             "https://artbid.pt/en/auction/5187/art-decoration",
+             "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica", "published_closing"),
+            ("ArtBid", "271943", "87", "2027-01-05T23:43",
+             "https://artbid.pt/en/auction/5187/art-decoration",
+             "https://artbid.pt/en/lot/271943-mapa-de-portugal", "published_closing"),
         ):
             row = lot(source, clock, number, sale, url)
             row.source_lot_id = item

@@ -56,6 +56,28 @@ test("Cuxhaven 7003 and January Premier use their individual Pacific clocks on c
   assert.deepEqual(names(CalendarArtists.sorted(groups, "arrival_asc")), cards.map(c => c.artist));
 });
 
+test("Copake restarts on day two and counts inserted lots at the house pace", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [
+    ["XN2KONSLVV", 12, "1", "1", 0, "7:00 AM"],
+    ["XN2KONSLVV", 12, "1", "498", 515, "12:09 PM"],
+    ["U3NPFODR8L", 13, "681", "681", 0, "7:00 AM"],
+    ["U3NPFODR8L", 13, "681", "1257", 579, "12:47 PM"],
+  ].map(([catalog, day, first, number, position, clock]) => {
+    const start = new Date(Date.UTC(2027, 1, day, 15)).toISOString();
+    const card = {source: "Invaluable", artist: number, event_at: start, lot_number: number, arrival_estimate: {
+      kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: first,
+      preceding_lots: position, lots_per_hour: 100, basis: "Session order",
+      source_url: `https://www.auctionzip.com/auction-catalog/lot_${catalog}`,
+    }};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    return card;
+  });
+  const groups = CalendarArtists.summarize([...cards].reverse());
+  assert.deepEqual(names(CalendarArtists.sorted(groups, "arrival_asc")), cards.map(c => c.artist));
+});
+
 test("January sessions use the opening lot, inserted positions and Heritage pace in Pacific time", () => {
   const zone = "America/Los_Angeles";
   const poster = "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196";
@@ -81,6 +103,10 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1183", 183, 60, "12:03 PM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1185", 185, 60, "12:05 PM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1202", 204, 60, "12:24 PM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_2GWOM27V0V", 2, 17, "3000", "3000", 0, 60, "9:00 AM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_2GWOM27V0V", 2, 17, "3000", "3333", 333, 60, "2:33 PM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_D9VPNR01NX", 3, 17, "1", "200", 199, 60, "12:19 PM"],
+    ["Invaluable", "https://www.invaluable.com/catalog/Q3KWMJBYMF", 13, 17, "1", "48", 47, 80, "9:35 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_LO0Z7E3QQ5", 16, 16, "2001", "2205", 204, 60, "11:24 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_J4OQJ99DYM", 17, 16, "3001", "3001", 0, 60, "8:00 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_J4OQJ99DYM", 17, 16, "3001", "3079", 78, 60, "9:18 AM"],
@@ -511,6 +537,10 @@ test("Winter timed auctions and the May Gardner sale use their own Pacific deadl
     ["Drouot", "736", "https://drouot.com/en/l/36645909", "2027-01-25T19:08Z", "published_closing", "11:08 AM"],
     ["ArtBid", "6", "https://artbid.pt/en/lot/271811-jose-de-guimaraes", "2027-01-05T22:02:30Z",
       "published_closing", "2:02:30 PM"],
+    ["ArtBid", "65", "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica",
+      "2027-01-05T23:32Z", "published_closing", "3:32 PM"],
+    ["ArtBid", "87", "https://artbid.pt/en/lot/271943-mapa-de-portugal",
+      "2027-01-05T23:43Z", "published_closing", "3:43 PM"],
     ["Gardner Galleries", "4337", "https://www.gardnergalleries.com/auctions/237/lot/30257-jean-francois-raffaelli",
       "2027-05-24T16:00Z", "scheduled_close", "9:00 AM"],
   ]) {
