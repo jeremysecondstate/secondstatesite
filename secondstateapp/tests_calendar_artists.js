@@ -19,6 +19,10 @@ test("Cuxhaven ended listings and January print closes never add the item ID", (
     [house, "15511", "2026-12-29T16:24:43Z", sale, "8:24 AM"],
     ["Bukowskis", "1765476", "2027-01-05T16:28Z",
       "https://www.bukowskis.com/en/lots/1765476-antoni-tapies-pointilles", "8:28 AM"],
+    ["Bukowskis", "1757548", "2027-01-06T17:56Z",
+      "https://www.bukowskis.com/en/lots/1757548-maps-3-pcs", "9:56 AM"],
+    ["Bukowskis", "1758041", "2027-01-06T20:20Z",
+      "https://www.bukowskis.com/en/lots/1758041-george-rodrigue-untitled", "12:20 PM"],
     ["Fuji Arts", "1233697", "2027-01-05T19:31Z",
       "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp", "11:31 AM"],
     ["Fuji Arts", "1233763", "2027-01-05T20:33Z",
@@ -85,9 +89,9 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
     ["Heritage", poster, 16, 18, "8001", "8001", 0, 94, "10:00 AM"],
     ["Heritage", poster, 16, 18, "8001", "8154", 153, 94, "11:38 AM"],
     ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "1", 0, 60, "5:00 AM"],
-    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "175", 172, 60, "7:52 AM"],
-    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "255", 250, 60, "9:10 AM"],
-    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "298", 292, 60, "9:52 AM"],
+    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "175", 173, 60, "7:53 AM"],
+    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "255", 251, 60, "9:11 AM"],
+    ["Drouot", "https://drouot.com/en/v/188742", 1, 13, "1", "298", 293, 60, "9:53 AM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "100188", 0, 60, "12:00 AM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "430494", 743, 60, "12:23 PM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "456486", 899, 60, "2:59 PM"],
@@ -100,9 +104,9 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
     ["Drouot", "https://drouot.com/en/v/190474", 24, 13, "1", "7", 6, 60, "5:06 AM"],
     ["Drouot", "https://drouot.com/en/v/190474", 24, 13, "1", "200", 179, 60, "7:59 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1000", 0, 60, "9:00 AM"],
-    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1183", 183, 60, "12:03 PM"],
-    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1185", 185, 60, "12:05 PM"],
-    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1202", 204, 60, "12:24 PM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1183", 185, 60, "12:05 PM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1185", 187, 60, "12:07 PM"],
+    ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_G4Q4QODLPZ", 2, 17, "1000", "1202", 208, 60, "12:28 PM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_2GWOM27V0V", 2, 17, "3000", "3000", 0, 60, "9:00 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_2GWOM27V0V", 2, 17, "3000", "3333", 333, 60, "2:33 PM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_D9VPNR01NX", 3, 17, "1", "200", 199, 60, "12:19 PM"],
@@ -186,7 +190,7 @@ test("Auction Partners item clocks keep seconds without a lot number offset", ()
 test("Roland NY counts the full January 9 sale before the late prints", () => {
   const zone = "America/Los_Angeles";
   const start = "2027-01-09T15:00:00Z";
-  for (const [number, position, clock] of [["1", 0, "7:00 AM"], ["629", 245, "11:05 AM"], ["726", 330, "12:30 PM"]]) {
+  for (const [number, position, clock] of [["1", 0, "7:00 AM"], ["629", 292, "11:52 AM"], ["726", 377, "1:17 PM"]]) {
     const card = {source: "Invaluable", auction_house: "Roland Auctions NY", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
         first_lot: "1", preceding_lots: position, lots_per_hour: 60,
@@ -219,9 +223,9 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
   const source = "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016";
   for (const [number, position, clock] of [
     ["100", 0, "10:00 AM"], ["154", 54, "10:54 AM"], ["162", 62, "11:02 AM"],
-    ["284", 183, "1:03 PM"], ["286", 184, "1:04 PM"], ["301", 199, "1:19 PM"],
-    ["487", 309, "3:09 PM"], ["488", 310, "3:10 PM"], ["494", 316, "3:16 PM"],
-    ["500", 317, "3:17 PM"], ["536", 342, "3:42 PM"], ["550", 356, "3:56 PM"],
+    ["284", 182, "1:02 PM"], ["286", 183, "1:03 PM"], ["301", 198, "1:18 PM"],
+    ["487", 308, "3:08 PM"], ["488", 309, "3:09 PM"], ["494", 315, "3:15 PM"],
+    ["500", 316, "3:16 PM"], ["536", 341, "3:41 PM"], ["550", 355, "3:55 PM"],
   ]) {
     const card = {source: "Drouot", auction_house: "Rhoswens", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
@@ -231,7 +235,7 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
     assert.equal(CalendarArtists.lotArrivalDetails({...card, auction_house: "Other"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-18T18:00:00Z"}), null);
     assert.equal(CalendarArtists.lotArrivalDetails({...card,
-      arrival_estimate: {...card.arrival_estimate, preceding_lots: 357}}), null);
+      arrival_estimate: {...card.arrival_estimate, preceding_lots: 356}}), null);
   }
 });
 
@@ -349,6 +353,31 @@ test("December 29 extended closes retain seconds, listing identity and Pacific a
   });
   assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")),
     ["1761350", "1761335", "21", "58", "ITMGV41672"]);
+});
+
+test("December 30 Bukowskis extensions apply only to the verified clocks and catalogs", () => {
+  const zone = "America/Los_Angeles";
+  const base = "https://www.bukowskis.com/en/";
+  const cards = [
+    ["E1420", "1762393", "11:33", "11:36", "3:36 AM"],
+    ["E1420", "1758670", "11:57", "12:03", "4:03 AM"],
+    ["E1420", "1745626", "16:54", "17:15", "9:15 AM"],
+    ["F925", "1750266", "19:14", "19:17", "11:17 AM"],
+    ["", "1678718", "10:00", "10:03", "2:03 AM"],
+  ].map(([sale, number, original, final, clock]) => {
+    const sale_url = sale ? base + "auctions/online/" + sale + "/lots" : base + "lots";
+    const lot_url = sale_url.replace("online/", "") + "/" + number + "-print";
+    const card = {source: "Bukowskis", artist: number, lot_number: number, sale_url, lot_url,
+      event_at: "2026-12-30T" + original + "Z", arrival_schedule: {kind: "published_closing",
+        at: "2026-12-30T" + final + "Z", final_close: true, lot_number: number, source_url: lot_url}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: sale_url + "/other"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: card.arrival_schedule.at}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")),
+    ["1678718", "1762393", "1758670", "1745626", "1750266"]);
 });
 
 test("Landmark Encore uses Zao's extended close only for the correct sale and day", () => {
@@ -566,7 +595,10 @@ test("AuctionZip catalog revisions count inserted lots and skip removed numbers"
     ["LL9RPOE8PO", "2026-12-30T20:00Z", "147A", 147, "2:27 PM"],
     ["9I2U2P1GZY", "2027-01-17T17:00Z", "198A", 203, "12:23 PM"],
     ["9I2U2P1GZY", "2027-01-17T17:00Z", "287", 292, "1:52 PM"],
-    ["QWXGLQAM6A", "2027-01-10T18:00Z", "270", 268, "2:28 PM"],
+    ["2XZXX3DMWN", "2027-01-09T16:00Z", "1", 0, "8:00 AM"],
+    ["2XZXX3DMWN", "2027-01-09T16:00Z", "299", 298, "12:58 PM"],
+    ["QWXGLQAM6A", "2027-01-10T18:00Z", "1", 0, "10:00 AM"],
+    ["QWXGLQAM6A", "2027-01-10T18:00Z", "270", 267, "2:27 PM"],
     ["10O6P1DOKQ", "2027-01-10T16:00Z", "265", 284, "12:44 PM"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "101", 0, "9:00 AM", "101"],
     ["0QK12PIF5X", "2027-01-10T17:00Z", "344", 244, "1:04 PM", "101"],

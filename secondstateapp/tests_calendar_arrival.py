@@ -44,6 +44,46 @@ class JanuaryDrouotClosingTests(SimpleTestCase):
 
 
 class WinterCatalogClockTests(SimpleTestCase):
+    def test_bukowskis_january_six_ids_are_individual_clocks(self):
+        sale = "https://www.bukowskis.com/en/lots"
+        for identity, slug, clock in (
+            ("1757548", "1757548-maps-3-pcs", "17:56"),
+            ("online-2027-01-06/1758041", "1758041-george-rodrigue-untitled", "20:20"),
+        ):
+            lot = source_lot(source="Bukowskis", auction_house="Bukowskis", sale_url=sale,
+                             lot_url=f"{sale}/{slug}", source_lot_id=identity, lot_number=slug.split("-")[0],
+                             event_at=datetime.fromisoformat(f"2027-01-06T{clock}+00:00"))
+            self.assertEqual(published_lot_arrival(lot), {
+                "kind": "published_closing", "at": lot.event_at.isoformat(),
+                "lot_number": lot.lot_number, "source_url": lot.lot_url,
+            })
+            lot.event_at += timedelta(days=1)
+            self.assertIsNone(published_lot_arrival(lot))
+
+    def test_bukowskis_final_clock_requires_the_original_sale_item_and_time(self):
+        base = "https://www.bukowskis.com/en"
+        for catalog, slug, start, end in (
+            ("E1420", "1762393-olle-baertling-optical-movement", "11:33", "11:36"),
+            ("E1420", "1758670-reidar-sarestoniemi-untitled", "11:57", "12:03"),
+            ("F925", "1750266-frans-toikkanen-kitten", "19:14", "19:17"),
+            ("", "1678718-pablo-picasso-exhibition-poster-picasso-172-dessins-recents-1972", "10:00", "10:03"),
+        ):
+            number = slug.split("-")[0]
+            house = "Bukowskis · themed online auctions" if catalog else "Bukowskis"
+            sale = f"{base}/auctions/online/{catalog}/lots" if catalog else f"{base}/lots"
+            items = f"{base}/auctions/{catalog}/lots" if catalog else sale
+            listed = datetime.fromisoformat(f"2026-12-30T{start}+00:00")
+            lot = source_lot(source="Bukowskis", auction_house=house, sale_url=sale,
+                             lot_url=f"{items}/{slug}", source_lot_id=number, lot_number=number, event_at=listed)
+            schedule = published_lot_arrival(lot)
+            self.assertTrue(schedule["final_close"])
+            self.assertEqual(schedule["at"], f"2026-12-30T{end}:00+00:00")
+            self.assertEqual(lot.event_at, listed)
+            for change in (dict(sale_url=sale + "/other"), dict(event_at=listed + timedelta(minutes=1)),
+                           dict(lot_url=lot.lot_url + "-other"), dict(source_lot_id="1234567")):
+                changed = source_lot(**(vars(lot) | change))
+                self.assertFalse((published_lot_arrival(changed) or {}).get("final_close"))
+
     def test_historia_183_uses_each_berlin_category_start_and_published_pace(self):
         for day, catalog, number, first, clock, position in (
             (23, "NIAEDHDF0X", "4000", "4000", "09:00", 0),
@@ -513,7 +553,9 @@ class RunningOrderTests(SimpleTestCase):
             ("Magna Art Auctions", "NN74X81SC2", "2026-12-30T16:00Z", 60,
              {"844": 0, "1099": None, "1100": 253, "1123": 276}),
             ("EJ'S Auction & Appraisal", "2GWOM27V0V", "2027-01-02T17:00Z", 60,
-             {"3000": 0, "3333": 333, "3413": 413}),
+             {"3000": 0, "3333": 333, "3413": 413, "3415": 415}),
+            ("Amero Auctions", "X1LAQQ0MXE", "2027-01-10T16:00Z", 75,
+             {"1": 0, "61A": 67, "149": 188, "150": None, "151": 189, "466": 535}),
             ("Lion and Unicorn", "D9VPNR01NX", "2027-01-03T17:00Z", 60, {"1": 0, "200": 199}),
             ("Cottone Auctions", "Q3KWMJBYMF", "2027-01-13T17:00Z", 80, {"1": 0, "48": 47, "160": 159}),
             ("Copake Auction Inc.", "XN2KONSLVV", "2027-02-12T15:00Z", 100,
@@ -534,12 +576,12 @@ class RunningOrderTests(SimpleTestCase):
                     lot.event_at += timedelta(days=1)
                     self.assertIsNone(sale_arrival_estimate(lot))
 
-    def test_mytika_honfleur_counts_the_added_meigret_lot_175(self):
+    def test_mytika_includes_113_and_counts_repeated_meigret_175_once(self):
         lot = source_lot(auction_house="Mytika", sale_url="https://drouot.com/en/v/188742",
                          source_lot_id="36466880", lot_url="https://drouot.com/en/l/36466880",
                          event_at=datetime(2027, 1, 1, 13, tzinfo=timezone.utc))
-        for number, position in (("1", 0), ("174", 171), ("175", 172), ("176", 173),
-                                 ("255", 250), ("258", 253), ("298", 292)):
+        for number, position in (("1", 0), ("113", 112), ("174", 172), ("175", 173), ("176", 174),
+                                 ("255", 251), ("258", 254), ("298", 293)):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
@@ -585,15 +627,18 @@ class RunningOrderTests(SimpleTestCase):
             ("Ripley Auctions", "LL9RPOE8PO", "2026-12-30T20:00Z",
              {"1": 0, "89A": 89, "99": 99, "101": 100, "132": 131, "147A": 147, "212": 212}),
             ("Main Auction Galleries", "9I2U2P1GZY", "2027-01-17T17:00Z",
-             {"1": 0, "198": 202, "198A": 203, "208": 213, "279": 284, "280": 285, "287": 292}),
+             {"1": 0, "198": 202, "198A": 203, "208": 213, "279": 284, "280": 285, "287": 292, "292": 297}),
+            ("Vero Beach Auction", "2XZXX3DMWN", "2027-01-09T16:00Z",
+             {"1": 0, "218": 216, "219": 217, "220": 218, "299": 298, "370": 370}),
             ("Four Seasons Auction Gallery", "QWXGLQAM6A", "2027-01-10T18:00Z",
-             {"1": 0, "38": 37, "40": 38, "270": 268, "373": 371}),
+             {"1": 0, "38": 37, "40": 38, "131": 129, "133": 130, "270": 267, "373": 370}),
             ("EJ'S Auction & Appraisal", "G4Q4QODLPZ", "2027-01-02T17:00Z",
-             {"1000": 0, "1183": 183, "1185": 185, "1201A": 202, "1201B": 203, "1202": 204, "1369": 371}),
+             {"1000": 0, "1010A": 11, "1010B": 12, "1183": 185, "1185": 187, "1201A": 204,
+              "1201B": 205, "1201C": 206, "1201D": 207, "1202": 208, "1370": 376}),
             ("Charleston Estate Services Auctions & Appraisals", "ZZC8YBLO7J", "2027-01-03T17:00Z",
              {"1": 0, "146": 145, "148": 146, "162": 159, "215": 210, "268": 263, "311": 306}),
             ("Roland Auctions NY", "0DKTM1M203", "2027-01-09T15:00Z",
-             {"1": 0, "231": 108, "358": 189, "601": 268, "629": 292, "677": 339, "726": 378}),
+             {"1": 0, "231": 108, "358": 189, "601": 268, "629": 292, "677": 339, "726": 377}),
             ("Hess Fine Art", "NK6S29TI69", "2027-01-28T23:00Z",
              {"1000": 0, "1332": 72, "1396": 105, "1474": 131}),
             ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
@@ -817,15 +862,16 @@ class RunningOrderTests(SimpleTestCase):
                          event_at=datetime(2027, 1, 17, 18, tzinfo=timezone.utc))
         lot.lot_url = f"https://drouot.com/en/l/{lot.source_lot_id}"
         for number, position in (
-            ("100", 0), ("154", 54), ("170", 69), ("284", 183), ("286", 184), ("301", 199),
-            ("460", 282), ("473", 295), ("474", 296), ("487", 309), ("488", 310),
-            ("494", 316), ("500", 317), ("536", 342), ("550", 356),
+            ("100", 0), ("154", 54), ("170", 69), ("274", 173), ("276", 174),
+            ("284", 182), ("286", 183), ("301", 198), ("460", 281), ("473", 294),
+            ("474", 295), ("487", 308), ("488", 309), ("494", 315), ("500", 316),
+            ("536", 341), ("550", 355),
         ):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("100", position))
             self.assertTrue(estimate["source_url"].endswith("the-winter-fine-art-rugs-auction-26016"))
-        for number in ("285", "533"):
+        for number in ("275", "285", "533"):
             lot.lot_number = number
             self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
         lot.lot_number = "550"

@@ -41,7 +41,7 @@
       || (lot.source === "Drouot" && lot.auction_house === "Rhoswens"
         && sourceUrl === "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016"
         && start === Date.UTC(2027, 0, 17, 18) && time === start && first === "100"
-          && pace === 60 && position < 357 && Number(printed) >= 100 && Number(printed) <= 550)
+          && pace === 60 && position < 356 && Number(printed) >= 100 && Number(printed) <= 550)
       || (lot.source === "Heritage" && sourceUrl === "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196"
         && start === Date.UTC(2027, 0, 16, 18) && first === "8001" && pace === 94 && position <= 182
         && Number(printed) === 8001 + position)
@@ -81,9 +81,15 @@
     ["89791-fine-modern-art", 30],
   ]);
 
-  // Original and final UTC minutes past 20:00 for the December 29 F947 sale.
-  const f947Closes = new Map([
-    ["1761365", [16, 19]], ["1761312", [40, 43]], ["1761335", [46, 55]], ["1761350", [48, 54]],
+  // December 2026 final clocks keyed to the original UTC slot and exact sale.
+  // Each entry gives the catalog, day, UTC hour, minute, and extension in minutes.
+  const bukowskisCloses = new Map([
+    ["1763156", ["", 28, 18, 42, 3]], ["1759282", ["", 28, 19, 18, 9]],
+    ["1761365", ["F947", 29, 20, 16, 3]], ["1761312", ["F947", 29, 20, 40, 3]],
+    ["1761335", ["F947", 29, 20, 46, 9]], ["1761350", ["F947", 29, 20, 48, 6]],
+    ["1762393", ["E1420", 30, 11, 33, 3]], ["1758670", ["E1420", 30, 11, 57, 6]],
+    ["1745626", ["E1420", 30, 16, 54, 21]], ["1750266", ["F925", 30, 19, 14, 3]],
+    ["1678718", ["", 30, 10, 0, 3]],
   ]);
 
   const scheduledArrival = (lot, printed, time, schedule) => {
@@ -114,19 +120,15 @@
         if (!Number.isInteger(number) || number < 15 || number > 133 || number === 121
           || sourceUrl.replace(/\/$/, "") !== "https://www.dorotheum.com/en/l/" + (10453753 + 3 * number)
           || at !== time + Math.floor(number / 3) * 60000) return null;
-      } else if (lot.source === "Bukowskis" && schedule.final_close === true
-          && lot.sale_url === "https://www.bukowskis.com/en/auctions/online/F947/lots") {
-        const clocks = f947Closes.get(printed);
-        if (!clocks || kind !== "published_closing"
-          || !sourceUrl.startsWith("https://www.bukowskis.com/en/auctions/F947/lots/" + printed + "-")
-          || time !== Date.UTC(2026, 11, 29, 20, clocks[0]) || at !== Date.UTC(2026, 11, 29, 20, clocks[1])) return null;
       } else if (lot.source === "Bukowskis" && schedule.final_close === true) {
-        const extended = (printed === "1763156" && time === Date.UTC(2026, 11, 28, 18, 42)
-            && at === Date.UTC(2026, 11, 28, 18, 45))
-          || (printed === "1759282" && time === Date.UTC(2026, 11, 28, 19, 18)
-            && at === Date.UTC(2026, 11, 28, 19, 27));
-        if (!extended || kind !== "published_closing" || lot.sale_url !== "https://www.bukowskis.com/en/lots"
-          || !sourceUrl.startsWith(lot.sale_url + "/" + printed + "-")) return null;
+        const slot = bukowskisCloses.get(printed);
+        if (!slot || kind !== "published_closing") return null;
+        const [catalog, day, hour, minute, extension] = slot;
+        const base = "https://www.bukowskis.com/en/";
+        const sale = catalog ? base + "auctions/online/" + catalog + "/lots" : base + "lots";
+        const items = catalog ? base + "auctions/" + catalog + "/lots" : base + "lots";
+        if (lot.sale_url !== sale || !sourceUrl.startsWith(items + "/" + printed + "-")
+          || time !== Date.UTC(2026, 11, day, hour, minute) || at !== time + extension * 60000) return null;
       } else if (lot.source === "ArtBid" && schedule.final_close === true
           && lot.sale_url === "https://artbid.pt/en/auction/5176/furniture-decoration") {
         if (kind !== "published_closing" || printed !== "39"

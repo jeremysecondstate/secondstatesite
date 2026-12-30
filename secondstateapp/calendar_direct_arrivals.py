@@ -514,6 +514,9 @@ _BUKOWSKIS_CLOSES = {
     },
     # https://www.bukowskis.com/en/lots/1765476-antoni-tapies-pointilles
     "2027-01-05": {"1765476"},
+    # https://www.bukowskis.com/en/lots/1757548-maps-3-pcs
+    # https://www.bukowskis.com/en/lots/1758041-george-rodrigue-untitled
+    "2027-01-06": {"1757548", "1758041"},
 }
 
 # Neither listing remains in the January index. The Picasso page now
@@ -554,6 +557,26 @@ _BUKOWSKIS_FINAL = {
     "1761350": (
         "https://www.bukowskis.com/en/auctions/F947/lots/1761350-roland-svensson-four-colour-lithographs-dagar-i-skargarden",
         datetime(2026, 12, 29, 20, 48, tzinfo=UTC), datetime(2026, 12, 29, 20, 54, tzinfo=UTC),
+    ),
+    "1678718": (
+        "https://www.bukowskis.com/en/lots/1678718-pablo-picasso-exhibition-poster-picasso-172-dessins-recents-1972",
+        datetime(2026, 12, 30, 10, 0, tzinfo=UTC), datetime(2026, 12, 30, 10, 3, tzinfo=UTC),
+    ),
+    "1762393": (
+        "https://www.bukowskis.com/en/auctions/E1420/lots/1762393-olle-baertling-optical-movement",
+        datetime(2026, 12, 30, 11, 33, tzinfo=UTC), datetime(2026, 12, 30, 11, 36, tzinfo=UTC),
+    ),
+    "1758670": (
+        "https://www.bukowskis.com/en/auctions/E1420/lots/1758670-reidar-sarestoniemi-untitled",
+        datetime(2026, 12, 30, 11, 57, tzinfo=UTC), datetime(2026, 12, 30, 12, 3, tzinfo=UTC),
+    ),
+    "1745626": (
+        "https://www.bukowskis.com/en/auctions/E1420/lots/1745626-erik-olson-en-sokares-vandring-folder-with-colour-lithographs-3-works-including-book-and-catalogue",
+        datetime(2026, 12, 30, 16, 54, tzinfo=UTC), datetime(2026, 12, 30, 17, 15, tzinfo=UTC),
+    ),
+    "1750266": (
+        "https://www.bukowskis.com/en/auctions/F925/lots/1750266-frans-toikkanen-kitten",
+        datetime(2026, 12, 30, 19, 14, tzinfo=UTC), datetime(2026, 12, 30, 19, 17, tzinfo=UTC),
     ),
 }
 
@@ -804,8 +827,9 @@ def direct_schedule(lot):
                 return {"kind": "unavailable"}
             if final := _BUKOWSKIS_FINAL.get(printed):
                 url, original, closed = final
-                sale = ("https://www.bukowskis.com/en/auctions/online/F947/lots"
-                        if "/auctions/F947/" in url else "https://www.bukowskis.com/en/lots")
+                theme = re.search(r"/auctions/([A-Z][0-9]+)/lots/", url)
+                sale = (f"https://www.bukowskis.com/en/auctions/online/{theme[1]}/lots"
+                        if theme else "https://www.bukowskis.com/en/lots")
                 if lot.sale_url == sale and lot.lot_url == url and event == original:
                     return {"kind": kind, "at": closed.isoformat(), "final_close": True,
                             "lot_number": printed, "source_url": url}
