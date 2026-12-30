@@ -78,6 +78,12 @@
     ["89789-modern-estate", 27], ["89853-earthy-elegance", 27], ["89935-curated-world-masterpieces", 27],
     ["89999-hobby-vault", 27], ["90129-timeless-charm", 27],
     ["90752-landmark-encore", 28], ["89790-pop-art-retro-chic", 29],
+    ["89791-fine-modern-art", 30],
+  ]);
+
+  // Original and final UTC minutes past 20:00 for the December 29 F947 sale.
+  const f947Closes = new Map([
+    ["1761365", [16, 19]], ["1761312", [40, 43]], ["1761335", [46, 55]], ["1761350", [48, 54]],
   ]);
 
   const scheduledArrival = (lot, printed, time, schedule) => {
@@ -108,6 +114,12 @@
         if (!Number.isInteger(number) || number < 15 || number > 133 || number === 121
           || sourceUrl.replace(/\/$/, "") !== "https://www.dorotheum.com/en/l/" + (10453753 + 3 * number)
           || at !== time + Math.floor(number / 3) * 60000) return null;
+      } else if (lot.source === "Bukowskis" && schedule.final_close === true
+          && lot.sale_url === "https://www.bukowskis.com/en/auctions/online/F947/lots") {
+        const clocks = f947Closes.get(printed);
+        if (!clocks || kind !== "published_closing"
+          || !sourceUrl.startsWith("https://www.bukowskis.com/en/auctions/F947/lots/" + printed + "-")
+          || time !== Date.UTC(2026, 11, 29, 20, clocks[0]) || at !== Date.UTC(2026, 11, 29, 20, clocks[1])) return null;
       } else if (lot.source === "Bukowskis" && schedule.final_close === true) {
         const extended = (printed === "1763156" && time === Date.UTC(2026, 11, 28, 18, 42)
             && at === Date.UTC(2026, 11, 28, 18, 45))
@@ -120,6 +132,13 @@
         if (kind !== "published_closing" || printed !== "39"
           || sourceUrl !== "https://artbid.pt/en/lot/270758-reproducao-promocional-de-herding-sheep-in-snow-c-1910"
           || time !== Date.UTC(2026, 11, 28, 23, 19, 30) || at !== Date.UTC(2026, 11, 28, 23, 18, 30)) return null;
+      } else if (lot.source === "ArtBid" && schedule.final_close === true
+          && lot.sale_url === "https://artbid.pt/en/auction/5178/modern-contemporary-art") {
+        const confirmed = (printed === "21" && time === Date.UTC(2026, 11, 29, 23, 10)
+            && sourceUrl.startsWith("https://artbid.pt/en/lot/270941-"))
+          || (printed === "58" && time === Date.UTC(2026, 11, 29, 23, 28, 30)
+            && sourceUrl.startsWith("https://artbid.pt/en/lot/271178-"));
+        if (!confirmed || kind !== "published_closing" || at - time !== 180000) return null;
       } else if (lot.source === "ArtBid" && schedule.final_close === true) {
         if (kind !== "published_closing" || lot.sale_url !== "https://artbid.pt/en/auction/5175/modern-contemporary-art"
           || !/^https:\/\/artbid\.pt\/en\/lot\/\d+-/.test(sourceUrl)

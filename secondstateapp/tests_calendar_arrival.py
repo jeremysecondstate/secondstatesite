@@ -22,6 +22,27 @@ def source_lot(**changes):
     return SimpleNamespace(**values)
 
 
+class JanuaryDrouotClosingTests(SimpleTestCase):
+    def test_online_clocks_keep_the_individual_deadline_without_another_offset(self):
+        for house, catalog, item, number, clock in (
+            ("Auction Partners", "190507", "36648602", "82", "2027-01-16T12:38:00Z"),
+            ("Auction Partners", "190507", "36648681", "162", "2027-01-16T13:17:30Z"),
+            ("Rossini", "190492", "36645245", "72", "2027-01-25T13:36:00Z"),
+            ("Rossini", "190492", "36645909", "736", "2027-01-25T19:08:00Z"),
+        ):
+            with self.subTest(catalog=catalog, number=number):
+                lot = source_lot(auction_house=house, source_lot_id=item, lot_number=number,
+                                 event_at=datetime.fromisoformat(clock),
+                                 sale_url=f"https://drouot.com/en/v/{catalog}",
+                                 lot_url=f"https://drouot.com/en/l/{item}")
+                schedule = published_lot_arrival(lot)
+                self.assertEqual(schedule["kind"], "published_closing")
+                self.assertEqual(schedule["at"], lot.event_at.isoformat())
+                self.assertIsNone(sale_arrival_estimate(lot))
+                lot.event_at = lot.event_at.replace(day=18)
+                self.assertIsNone(published_lot_arrival(lot))
+
+
 class WinterCatalogClockTests(SimpleTestCase):
     def test_historia_183_uses_each_berlin_category_start_and_published_pace(self):
         for day, catalog, number, first, clock, position in (
@@ -233,6 +254,19 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.lot_url = lot.lot_url.replace(item, "1233110")
             self.assertIsNone(published_lot_arrival(lot))
 
+    def test_fuji_ido_item_clocks_require_the_matching_listing_and_time(self):
+        for item, minute in (("1233763", 33), ("1233765", 35), ("1233768", 38)):
+            lot = source_lot(source="Fuji Arts", auction_house="Fuji Arts", source_lot_id=item, lot_number=item,
+                             sale_url="https://www.fujiarts.com/japanese-print-auctions",
+                             lot_url=f"https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/{item}-print",
+                             event_at=datetime(2027, 1, 5, 20, minute, tzinfo=timezone.utc))
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+            lot.event_at = lot.event_at.replace(day=6)
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.event_at = lot.event_at.replace(day=5)
+            lot.lot_url = lot.lot_url.replace(item, "1233769")
+            self.assertIsNone(published_lot_arrival(lot))
+
     def test_fuji_early_purchases_only_hide_the_verified_original_clock(self):
         for number, path, clock in (
             ("1232228", "meiji-era-japanese-prints/kiyochika/1232228-the-kanei-to-shoho-era", "27T18:27"),
@@ -345,6 +379,7 @@ class WinterCatalogClockTests(SimpleTestCase):
             (27, "89999-hobby-vault", "14691163", "ITMGT27005", "01:08:40", "01:27:28"),
             (27, "90129-timeless-charm", "14699571", "ITMGV78689", "02:22:20", "02:26:30"),
             (28, "90752-landmark-encore", "14688981", "ITMGV47543", "01:31:00", "01:31:12"),
+            (30, "89791-fine-modern-art", "14704008", "ITMGV41672", "00:44:00", "00:44:32"),
         ):
             lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=number,
                              sale_url=f"https://www.ebth.com/sales/{sale}", lot_url=f"https://www.ebth.com/items/{item}-print",
@@ -518,7 +553,7 @@ class RunningOrderTests(SimpleTestCase):
              {"1": 0, "47A": 49, "142": 158, "308A": 343, "323A": 362, "361": 403, "364": 406,
               "380A": 423, "383A": 424, "384A": 426, "418": 466}),
             ("Amelia Auctions & Appraisals", "WJ0HWMYN4H", "2026-12-30T15:00Z",
-             {"1": 0, "598": 595, "600": 596, "642": 638}),
+             {"1": 0, "313": 307, "315": 308, "598": 594, "600": 595, "642": 637}),
             ("Ripley Auctions", "LL9RPOE8PO", "2026-12-30T20:00Z",
              {"1": 0, "89A": 89, "99": 99, "101": 100, "132": 131, "147A": 147, "212": 212}),
             ("Main Auction Galleries", "9I2U2P1GZY", "2027-01-17T17:00Z",
@@ -530,7 +565,9 @@ class RunningOrderTests(SimpleTestCase):
             ("Charleston Estate Services Auctions & Appraisals", "ZZC8YBLO7J", "2027-01-03T17:00Z",
              {"1": 0, "146": 145, "148": 146, "162": 159, "215": 210, "268": 263, "311": 306}),
             ("Roland Auctions NY", "0DKTM1M203", "2027-01-09T15:00Z",
-             {"1": 0, "231": 65, "358": 144, "601": 221, "629": 245, "726": 330}),
+             {"1": 0, "231": 108, "358": 189, "601": 268, "629": 292, "677": 339, "726": 378}),
+            ("Hess Fine Art", "NK6S29TI69", "2027-01-28T23:00Z",
+             {"1000": 0, "1332": 72, "1396": 105, "1474": 131}),
             ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
              {"101": 0, "118B": 19, "342": 243, "344": 244, "417": 317, "430": 330}),
             ("Austin Auction Gallery", "EIZ3ITD5K9", "2027-01-15T16:00Z",
@@ -845,7 +882,7 @@ class HessJubileeTests(TestCase):
         lot.refresh_from_db()
         card = _lot_json(lot, CALENDAR_ZONE)
         self.assertEqual(card["calendar_day"], "2027-01-28")
-        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 95)
+        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 105)
         self.assertEqual(calendar_event_at(**fields), jubilee.RESCHEDULED)
         for changes in ({"source": "Drouot"}, {"lot_number": "1397"}, {"is_all_day": True},
                         {"lot_url": ""}, {"sale_url": jubilee.CATALOG + "0"},

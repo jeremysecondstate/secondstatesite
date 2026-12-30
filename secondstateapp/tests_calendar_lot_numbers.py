@@ -34,6 +34,24 @@ def dali_values(**changes):
 
 
 class CalendarLotNumberTests(SimpleTestCase):
+    def test_goldin_renumbered_farley_but_not_neiman(self):
+        sale = dict(
+            source="Goldin", auction_house="Goldin", lot_number="1262",
+            event_at=datetime(2027, 1, 10, 3, tzinfo=timezone.utc),
+            sale_url="https://goldin.co/buy?Auctions=202607-2015-4741-82c5d32d-740d-4925-9de3-1ab7d036eefe",
+        )
+        farley = SimpleNamespace(**sale, source_lot_id="202612-1416-2643-8f0f860b-f05f-407a-9705-7f6b9ca8c0b3",
+                                 lot_url="https://goldin.co/item/malcolm-farley-shaquille-o-neal-signed-return-to-la-hand-embellished-sfjnbp")
+        neiman = SimpleNamespace(**sale, source_lot_id="202612-1619-4713-b4fec502-068b-4361-a884-779af73fb339",
+                                 lot_url="https://goldin.co/item/leroy-neiman-framed-print-featuring-wayne-gretzky-13-5-x-16-5c7f3f")
+        self.assertEqual(calendar_lot_number(farley), "1261")
+        self.assertEqual(farley.lot_number, "1262")
+        self.assertEqual(calendar_lot_number(neiman), "1262")
+        for field in ("source", "auction_house", "source_lot_id", "sale_url", "lot_url", "event_at", "lot_number"):
+            with self.subTest(field=field):
+                changed = SimpleNamespace(**{**vars(farley), field: "changed"})
+                self.assertEqual(calendar_lot_number(changed), changed.lot_number)
+
     def test_artbid_final_number_is_scoped_to_the_original_item_and_slot(self):
         lot = SimpleNamespace(
             source="ArtBid", auction_house="ArtBid", source_lot_id="270758", lot_number="39",

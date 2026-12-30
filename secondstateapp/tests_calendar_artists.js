@@ -21,6 +21,10 @@ test("Cuxhaven ended listings and January print closes never add the item ID", (
       "https://www.bukowskis.com/en/lots/1765476-antoni-tapies-pointilles", "8:28 AM"],
     ["Fuji Arts", "1233697", "2027-01-05T19:31Z",
       "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp", "11:31 AM"],
+    ["Fuji Arts", "1233763", "2027-01-05T20:33Z",
+      "https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233763-hearth", "12:33 PM"],
+    ["Fuji Arts", "1233768", "2027-01-05T20:38Z",
+      "https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233768-spring-sunshine-haru-no-hi", "12:38 PM"],
   ]) {
     const card = {source, auction_house: source, lot_number: number, event_at: at, artist: number, lot_url: url,
       arrival_schedule: {kind: source === house ? "house_call" : "published_closing",
@@ -290,6 +294,37 @@ test("December 28 final clocks use Pacific time, even for a renumbered ArtBid it
     ["1763156", "1759282", "39", "ITMGV41683", "ITMGV41676"]);
 });
 
+test("December 29 extended closes retain seconds, listing identity and Pacific arrival order", () => {
+  const zone = "America/Los_Angeles";
+  const artbid = "https://artbid.pt/en/auction/5178/modern-contemporary-art";
+  const sale = "https://www.bukowskis.com/en/auctions/online/F947/lots";
+  const item = "https://www.bukowskis.com/en/auctions/F947/lots/";
+  const cards = [
+    ["EBTH", "https://www.ebth.com/sales/89791-fine-modern-art", "ITMGV41672",
+      "https://www.ebth.com/items/14704008-joan-miro-color-lithograph-for-derriere-le-miroir-1965",
+      "30T00:44:00", "30T00:44:32", "4:44:32 PM"],
+    ["ArtBid", artbid, "21", "https://artbid.pt/en/lot/270941-jorge-martins-1940",
+      "29T23:10:00", "29T23:13:00", "3:13 PM"],
+    ["ArtBid", artbid, "58", "https://artbid.pt/en/lot/271178-vista-de-nuremberga",
+      "29T23:28:30", "29T23:31:30", "3:31:30 PM"],
+    ["Bukowskis", sale, "1761335", item + "1761335-roland-svensson-aktersalongen",
+      "29T20:46:00", "29T20:55:00", "12:55 PM"],
+    ["Bukowskis", sale, "1761350", item + "1761350-roland-svensson-four-colour-lithographs-dagar-i-skargarden",
+      "29T20:48:00", "29T20:54:00", "12:54 PM"],
+  ].map(([source, sale_url, number, url, initial, closed, label]) => {
+    const card = {source, sale_url, artist: number, lot_url: url, event_at: "2026-12-" + initial + "Z",
+      lot_number: number, arrival_schedule: {kind: "published_closing", lot_number: number, source_url: url,
+        at: "2026-12-" + closed + "Z", final_close: true}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: sale_url + "/other"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: card.arrival_schedule.at}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")),
+    ["1761350", "1761335", "21", "58", "ITMGV41672"]);
+});
+
 test("Landmark Encore uses Zao's extended close only for the correct sale and day", () => {
   const zone = "America/Los_Angeles";
   const url = "https://www.ebth.com/items/14688981-zao-wou-ki-wood-engraving-from-oeuvre-poetique-by-saint-john-perse-1965";
@@ -469,6 +504,23 @@ test("Potomack displays the published close after 257A without another lot offse
   assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), "12:54 PM");
 });
 
+test("Winter timed auctions and the May Gardner sale use their own Pacific deadlines", () => {
+  const zone = "America/Los_Angeles";
+  for (const [source, number, url, at, kind, label] of [
+    ["Drouot", "162", "https://drouot.com/en/l/36648681", "2027-01-16T13:17:30Z", "published_closing", "5:17:30 AM"],
+    ["Drouot", "736", "https://drouot.com/en/l/36645909", "2027-01-25T19:08Z", "published_closing", "11:08 AM"],
+    ["ArtBid", "6", "https://artbid.pt/en/lot/271811-jose-de-guimaraes", "2027-01-05T22:02:30Z",
+      "published_closing", "2:02:30 PM"],
+    ["Gardner Galleries", "4337", "https://www.gardnergalleries.com/auctions/237/lot/30257-jean-francois-raffaelli",
+      "2027-05-24T16:00Z", "scheduled_close", "9:00 AM"],
+  ]) {
+    const card = {source, lot_url: url, lot_number: number, event_at: at, artist: number,
+      arrival_schedule: {kind, at, lot_number: number, source_url: url}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+  }
+});
+
 test("AuctionZip catalog revisions count inserted lots and skip removed numbers", () => {
   const zone = "America/Los_Angeles";
   for (const [catalog, event, lot, position, clock, first = "1"] of [
@@ -477,7 +529,8 @@ test("AuctionZip catalog revisions count inserted lots and skip removed numbers"
     ["OZTT5NCO4G", "2026-12-27T00:00Z", "323A", 362, "10:02 PM"],
     ["OZTT5NCO4G", "2026-12-27T00:00Z", "380A", 423, "11:03 PM"],
     ["OZTT5NCO4G", "2026-12-27T00:00Z", "384A", 426, "11:06 PM"],
-    ["WJ0HWMYN4H", "2026-12-30T15:00Z", "642", 638, "5:38 PM"],
+    ["WJ0HWMYN4H", "2026-12-30T15:00Z", "1", 0, "7:00 AM"],
+    ["WJ0HWMYN4H", "2026-12-30T15:00Z", "642", 637, "5:37 PM"],
     ["LL9RPOE8PO", "2026-12-30T20:00Z", "1", 0, "12:00 PM"],
     ["LL9RPOE8PO", "2026-12-30T20:00Z", "132", 131, "2:11 PM"],
     ["LL9RPOE8PO", "2026-12-30T20:00Z", "147A", 147, "2:27 PM"],
@@ -510,6 +563,7 @@ test("Trillium starts at 7001 and Hannam's second session resets the offset", ()
     ["1", "290", 358, "2026-12-28T16:00Z", "www.auctionzip.com/auction-catalog/lot_6999ZHUEGE", "1:58 PM"],
     ["7001", "7001", 0, "2027-01-02T15:00Z", "www.auctionzip.com/auction-catalog/lot_E93O6GXXQQ", "7:00 AM"],
     ["7001", "7024", 23, "2027-01-02T15:00Z", "www.auctionzip.com/auction-catalog/lot_E93O6GXXQQ", "7:23 AM"],
+    ["1", "677", 339, "2027-01-09T15:00Z", "www.liveauctioneers.com/catalog/442406_january-9-estate-auction/", "12:39 PM"],
     ["1000", "1030", 30, "2027-01-05T09:30Z", "drouot.com/en/v/190142", "2:00 AM"],
   ]) {
     const card = {event_at: start, lot_number: lot, arrival_estimate: {
@@ -560,8 +614,12 @@ test("direct and resumed sales use the verified session opening in Pacific time"
     ["Doyle", doyle, doyle, "1", "142", 140, "https://doyle.com/auction/search/?au=9281", "9:20 AM"],
     ["Drouot", "2027-01-14T11:00Z", "2027-01-14T11:00Z", "1047", "1047", 0, "https://drouot.com/en/v/190439", "3:00 AM"],
     ["Drouot", "2027-01-14T11:00Z", "2027-01-14T11:00Z", "1047", "1267", 220, "https://drouot.com/en/v/190439", "6:40 AM"],
-    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1396", 95,
-      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:35 PM"],
+    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1000", 0,
+      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "3:00 PM"],
+    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1332", 72,
+      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:12 PM"],
+    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1396", 105,
+      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:45 PM"],
   ]) {
     const card = {artist: number, source, event_at: event, lot_number: number, arrival_estimate: {
       kind: "catalog_estimate", first_lot: first, lot_number: number, preceding_lots: position,

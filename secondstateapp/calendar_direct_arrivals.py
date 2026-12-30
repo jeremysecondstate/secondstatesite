@@ -276,7 +276,12 @@ _EBTH_JAN_5_UTC = {
     "14698933": ("91387-retro-grooves-modern-moves", "ITMGV78880", 54, 20),
     "14698937": ("91387-retro-grooves-modern-moves", "ITMGV78893", 54, 40),
 }
-_GARDNER_ENDS = {227: (11, 17), 250: (11, 19), 239: (18, 17), 253: (27, 17)}
+# Gardner publishes a common scheduled close, including noon EDT in May.
+# https://www.gardnergalleries.com/auctions/237-spring-2027-fine-art-auction
+_GARDNER_ENDS = {
+    227: (1, 11, 17), 250: (1, 11, 19), 239: (1, 18, 17), 253: (1, 27, 17),
+    237: (5, 24, 16),
+}
 # Individual hammer clocks on https://www.fujiarts.com/japanese-print-auctions.
 # The numbers are item IDs. Gaps in those IDs do not add waiting time.
 # https://www.fujiarts.com/clearance-japanese-prints/2999/sadafusa/1232929-drastic-price-reduction-moved-to-clearance-act-fast
@@ -310,6 +315,18 @@ _FUJI_EDO_HIROSHIGE_CLOSES = {
     "1233457": datetime(2027, 1, 4, 18, 21, tzinfo=UTC),
     # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp
     "1233697": datetime(2027, 1, 5, 19, 31, tzinfo=UTC),
+}
+
+# Each Masao Ido listing gives its own Auction End in EST.
+# https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233763-hearth
+# https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233768-spring-sunshine-haru-no-hi
+_FUJI_IDO_CLOSES = {
+    "1233763": datetime(2027, 1, 5, 20, 33, tzinfo=UTC),
+    "1233764": datetime(2027, 1, 5, 20, 34, tzinfo=UTC),
+    "1233765": datetime(2027, 1, 5, 20, 35, tzinfo=UTC),
+    "1233766": datetime(2027, 1, 5, 20, 36, tzinfo=UTC),
+    "1233767": datetime(2027, 1, 5, 20, 37, tzinfo=UTC),
+    "1233768": datetime(2027, 1, 5, 20, 38, tzinfo=UTC),
 }
 
 # These Fuji Arts pages say “Item Closed” and confirm a purchase before
@@ -465,6 +482,10 @@ _EBTH_FINAL_BY_DAY = {
         "14704012": ("89790-pop-art-retro-chic", "ITMGV41683", "00:50:00", "00:50:22"),
         "14703970": ("89790-pop-art-retro-chic", "ITMGV41676", "01:01:00", "01:01:57"),
     },
+    "2026-12-30": {
+        # https://www.ebth.com/items/14704008-joan-miro-color-lithograph-for-derriere-le-miroir-1965
+        "14704008": ("89791-fine-modern-art", "ITMGV41672", "00:44:00", "00:44:32"),
+    },
 }
 
 # Bukowskis publishes individual CET closes. The seven-digit item IDs are
@@ -495,7 +516,20 @@ _BUKOWSKIS_CLOSES = {
     "2027-01-05": {"1765476"},
 }
 
-# The finished listings show the extended closes, 19:45 and 20:27 CET.
+# Neither listing remains in the January index. The Picasso page now
+# describes a December 13 close and the Chagall page is unavailable.
+_BUKOWSKIS_UNCONFIRMED = {
+    "1756202": (
+        "https://www.bukowskis.com/en/lots/1756202-pablo-picasso-after-la-danse-du-berger",
+        datetime(2027, 1, 3, 16, 56, tzinfo=UTC),
+    ),
+    "1765196": (
+        "https://www.bukowskis.com/en/lots/1765196-marc-chagall-daphnis-et-chloe",
+        datetime(2027, 1, 3, 17, 56, tzinfo=UTC),
+    ),
+}
+
+# The finished listings show extended closes after the original deadlines.
 _BUKOWSKIS_FINAL = {
     "1763156": (
         "https://www.bukowskis.com/en/lots/1763156-lars-tunebo-the-lv-mystery",
@@ -504,6 +538,22 @@ _BUKOWSKIS_FINAL = {
     "1759282": (
         "https://www.bukowskis.com/en/lots/1759282-helene-schjerfbeck-helene-schjerfbeck-portfolio",
         datetime(2026, 12, 28, 19, 18, tzinfo=UTC), datetime(2026, 12, 28, 19, 27, tzinfo=UTC),
+    ),
+    "1761365": (
+        "https://www.bukowskis.com/en/auctions/F947/lots/1761365-roland-svensson-two-colour-lithographs",
+        datetime(2026, 12, 29, 20, 16, tzinfo=UTC), datetime(2026, 12, 29, 20, 19, tzinfo=UTC),
+    ),
+    "1761312": (
+        "https://www.bukowskis.com/en/auctions/F947/lots/1761312-roland-svensson-baten-fran-staden-vastan",
+        datetime(2026, 12, 29, 20, 40, tzinfo=UTC), datetime(2026, 12, 29, 20, 43, tzinfo=UTC),
+    ),
+    "1761335": (
+        "https://www.bukowskis.com/en/auctions/F947/lots/1761335-roland-svensson-aktersalongen",
+        datetime(2026, 12, 29, 20, 46, tzinfo=UTC), datetime(2026, 12, 29, 20, 55, tzinfo=UTC),
+    ),
+    "1761350": (
+        "https://www.bukowskis.com/en/auctions/F947/lots/1761350-roland-svensson-four-colour-lithographs-dagar-i-skargarden",
+        datetime(2026, 12, 29, 20, 48, tzinfo=UTC), datetime(2026, 12, 29, 20, 54, tzinfo=UTC),
     ),
 }
 
@@ -519,12 +569,20 @@ _ARTBID_DAYS = {
 # the original lot-finish after bidding extends on an individual item.
 # https://artbid.pt/en/auction/5175/modern-contemporary-art
 # Match the original minute and second so a later source refresh wins.
-_ARTBID_5175_FINAL = {
-    "270622": ("3", "23:01:00", "23:04:00"),
-    "270630": ("7", "23:03:00", "23:06:00"),
-    "270615": ("20", "23:09:30", "23:12:30"),
-    "270623": ("23", "23:11:00", "23:14:00"),
-    "270642": ("32", "23:15:30", "23:18:30"),
+_ARTBID_FINAL = {
+    "https://artbid.pt/en/auction/5175/modern-contemporary-art": {
+        "270622": ("3", "23:01:00", "23:04:00"),
+        "270630": ("7", "23:03:00", "23:06:00"),
+        "270615": ("20", "23:09:30", "23:12:30"),
+        "270623": ("23", "23:11:00", "23:14:00"),
+        "270642": ("32", "23:15:30", "23:18:30"),
+    },
+    "https://artbid.pt/en/auction/5178/modern-contemporary-art": {
+        # https://artbid.pt/en/lot/270941-jorge-martins-1940
+        "270941": ("21", "23:10:00", "23:13:00"),
+        # https://artbid.pt/en/lot/271178-vista-de-nuremberga
+        "271178": ("58", "23:28:30", "23:31:30"),
+    },
 }
 
 
@@ -544,6 +602,14 @@ def _timed_kind(lot, event, link):
                     and link.path.startswith(f"/en/lots/{lot.lot_number}-")):
                 return "published_closing"
         elif lot.auction_house == "Bukowskis · themed online auctions":
+            # https://www.bukowskis.com/en/auctions/online/F914/lots
+            # The auction publishes a separate closing clock for each print.
+            if (sale == "https://www.bukowskis.com/en/auctions/online/F914/lots"
+                    and event.date().isoformat() == "2027-01-06"
+                    and re.fullmatch(r"[0-9]{7}", str(lot.lot_number))
+                    and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
+                    and link.path.startswith(f"/en/auctions/F914/lots/{lot.lot_number}-")):
+                return "published_closing"
             theme = re.fullmatch(r"https://www\.bukowskis\.com/en/auctions/online/(F947|E1420|F925)/lots", sale)
             if theme and event.date() == datetime(2026, 12, 29 if theme[1] == "F947" else 30).date():
                 return "published_closing"
@@ -586,6 +652,9 @@ def _timed_kind(lot, event, link):
             if (_FUJI_EDO_HIROSHIGE_CLOSES.get(printed) == event
                     and link.path.startswith(f"/edo-era-japanese-prints/hiroshige/{printed}-")):
                 return "published_closing"
+            if (_FUJI_IDO_CLOSES.get(printed) == event
+                    and link.path.startswith(f"/contemporary-japanese-prints/masao-ido/{printed}-")):
+                return "published_closing"
         # The later December 30 blocks use two different sequences of item IDs.
         if re.fullmatch(r"1232[89][0-9]{2}", printed) and f"/{printed}-" in link.path:
             item = int(printed)
@@ -626,7 +695,7 @@ def _timed_kind(lot, event, link):
         match = re.fullmatch(r"https://www\.gardnergalleries\.com/auctions/([0-9]{3})-[a-z0-9-]+", sale)
         if match and link.path.startswith(f"/auctions/{match[1]}/lot/"):
             end = _GARDNER_ENDS.get(int(match[1]))
-            if end and event == datetime(2027, 1, *end, tzinfo=UTC):
+            if end and event == datetime(2027, *end, tzinfo=UTC):
                 return "scheduled_close"
     elif source == "Heffel":
         # https://www.heffel.com/Auctions_E lists hourly anticipated closes.
@@ -723,20 +792,26 @@ def direct_schedule(lot):
             and _FUJI_CLOSED_EARLY.get(printed) == (event, lot.lot_url)):
         return {"kind": "unavailable", "closed_early": True}
     if kind := _timed_kind(lot, event, link):
-        if (lot.source == "Bukowskis" and lot.sale_url == "https://www.bukowskis.com/en/lots"
-                and printed == str(getattr(lot, "source_lot_id", "")) and (final := _BUKOWSKIS_FINAL.get(printed))):
-            url, original, closed = final
-            if lot.lot_url == url and event == original:
-                return {"kind": kind, "at": closed.isoformat(), "final_close": True,
-                        "lot_number": printed, "source_url": url}
+        if lot.source == "Bukowskis" and printed == str(getattr(lot, "source_lot_id", "")):
+            if (lot.sale_url == "https://www.bukowskis.com/en/lots"
+                    and _BUKOWSKIS_UNCONFIRMED.get(printed) == (lot.lot_url, event)):
+                return {"kind": "unavailable"}
+            if final := _BUKOWSKIS_FINAL.get(printed):
+                url, original, closed = final
+                sale = ("https://www.bukowskis.com/en/auctions/online/F947/lots"
+                        if "/auctions/F947/" in url else "https://www.bukowskis.com/en/lots")
+                if lot.sale_url == sale and lot.lot_url == url and event == original:
+                    return {"kind": kind, "at": closed.isoformat(), "final_close": True,
+                            "lot_number": printed, "source_url": url}
         if artbid_renumbered(lot):
             return {"kind": kind, "at": "2026-12-28T23:18:30+00:00", "final_close": True,
                     "lot_number": printed, "source_url": lot.lot_url}
-        if (lot.source == "ArtBid" and lot.sale_url == "https://artbid.pt/en/auction/5175/modern-contemporary-art"
-                and (final := _ARTBID_5175_FINAL.get(str(lot.source_lot_id)))):
+        if (lot.source == "ArtBid"
+                and (final := _ARTBID_FINAL.get(lot.sale_url, {}).get(str(lot.source_lot_id)))):
             number, original, closed = final
-            if printed == number and event == datetime.fromisoformat(f"2026-12-27T{original}Z"):
-                return {"kind": kind, "at": f"2026-12-27T{closed}+00:00", "final_close": True,
+            # _timed_kind already checked the exact date for this catalog.
+            if printed == number and event.time().isoformat() == original:
+                return {"kind": kind, "at": f"{event.date()}T{closed}+00:00", "final_close": True,
                         "lot_number": printed, "source_url": lot.lot_url}
         # The Linz print catalog lists staggered closes. Some observations
         # recorded the sale opening instead of the time on the item page.

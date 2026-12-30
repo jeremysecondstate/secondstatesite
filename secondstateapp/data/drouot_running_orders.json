@@ -497,6 +497,13 @@
     "timed": true
   },
   {
+    "catalog": "190507",
+    "house": "Auction Partners",
+    "closing_day_utc": "2027-01-16",
+    "url": "https://drouot.com/en/v/190507",
+    "timed": true
+  },
+  {
     "catalog": "190098",
     "house": "Meeting Art",
     "start": "2027-01-16T13:00:00+00:00",
@@ -629,6 +636,14 @@
     "closing_day_utc": "2027-01-24",
     "url": "https://drouot.com/en/v/190422",
     "schedule_url": "https://haynault.be/fr/vente-publique/195",
+    "timed": true
+  },
+  {
+    "catalog": "190492",
+    "house": "Rossini",
+    "start": "2027-01-25T13:00:00+00:00",
+    "url": "https://drouot.com/en/v/190492",
+    "schedule_url": "https://www.rossini.fr/catalogue/190492-vente-dhiver-lithographies-et-oeuvres-papier",
     "timed": true
   },
   {
