@@ -111,6 +111,7 @@ class WinterCatalogClockTests(SimpleTestCase):
     def test_bukowskis_january_six_ids_are_individual_clocks(self):
         sale = "https://www.bukowskis.com/en/lots"
         for identity, slug, clock in (
+            ("1763150", "1763150-diederik-van-apple-the-godfather-signed-and-numbered-verso", "14:57"),
             ("1757548", "1757548-maps-3-pcs", "17:56"),
             ("online-2027-01-06/1758041", "1758041-george-rodrigue-untitled", "20:20"),
         ):
@@ -511,6 +512,7 @@ class WinterCatalogClockTests(SimpleTestCase):
             ("pop-culture", "13721403", "2027-01-02"),
             ("pop-culture", "10541542", "2027-01-02"),
             ("showcase", "13721144", "2027-01-02"),
+            ("classic", "13739449", "2027-01-03"),
         ):
             lot = source_lot(source="Pristine Auction", auction_house="Pristine Auction", source_lot_id=item,
                              lot_number=item, sale_url=f"https://www.pristineauction.com/auction/type/{sale}",
@@ -526,6 +528,12 @@ class WinterCatalogClockTests(SimpleTestCase):
 
     def test_timed_inventory_ids_never_add_minutes(self):
         for house, sale, item, number, url, at, expected, kind in (
+            ("ArtBid", "https://artbid.pt/en/auction/5189/art-decoration", "272085",
+             "15", "https://artbid.pt/en/lot/272085-cartaz-50-anos-de-carreira-de-amalia-rodrigues",
+             "2027-01-06T23:07:00Z", "23:07:00", "published_closing"),
+            ("EBTH", "https://www.ebth.com/sales/91052-artisan-wonders", "14706894",
+             "ITMGV41702", "https://www.ebth.com/items/14706894-alexander-calder-color-lithograph-for-derriere-le-miroir-1973",
+             "2027-01-07T00:33:00Z", "00:33:00", "published_closing"),
             ("Pristine Auction", "https://www.pristineauction.com/auction/type/daily", "13722618",
              "13722618", "https://www.pristineauction.com/a13722618-magic-johnson",
              "2026-12-26T03:00:00Z", "03:00:00", "scheduled_close"),
@@ -624,6 +632,10 @@ class RunningOrderTests(SimpleTestCase):
              {"3000": 0, "3333": 333, "3413": 413, "3415": 415}),
             ("Trillium Antique Prints & Rare Books", "B255IMPIIS", "2027-01-09T15:00Z", 60,
              {"7201": 0, "7202": 1, "7222": 21, "7320": 119}),
+            ("Kaminski Auctions", "B68EUL3YQ6", "2027-01-09T16:00Z", 85,
+             {"1": 0, "10": None, "11": 9, "216": 163, "401": 330}),
+            ("Direct Auction Galleries, Inc.", "ZGE8S6C9H2", "2027-01-09T17:00Z", 60,
+             {"1": 0, "2": None, "4": 1, "234": 42, "553": 115}),
             ("Amero Auctions", "X1LAQQ0MXE", "2027-01-10T16:00Z", 75,
              {"1": 0, "61A": 68, "149": 189, "150": None, "151": 190, "295": 360, "466": 536}),
             ("Lion and Unicorn", "D9VPNR01NX", "2027-01-03T17:00Z", 60, {"1": 0, "200": 199}),

@@ -539,9 +539,10 @@ _BUKOWSKIS_CLOSES = {
     # https://www.bukowskis.com/en/lots/1757548-maps-3-pcs
     # https://www.bukowskis.com/en/lots/1758041-george-rodrigue-untitled
     # https://www.bukowskis.com/en/lots/1763073-lennart-jirlow-restauranginterior
+    # https://www.bukowskis.com/en/lots/1763150-diederik-van-apple-the-godfather-signed-and-numbered-verso
     "2027-01-06": {
         "1757548", "1758041", "1742861", "1744381", "1761023", "1763070",
-        "1763073", "1763074", "1765033", "1765040", "1765081", "1765404",
+        "1763073", "1763074", "1763150", "1765033", "1765040", "1765081", "1765404",
     },
 }
 
@@ -687,7 +688,7 @@ def _timed_kind(lot, event, link):
     elif lot.auction_house != source:
         return None
     elif source == "ArtBid":
-        # January 5 Books and Art & Decoration. Each item's date_end_lot
+        # January 5–6 Books and Art & Decoration. Each item's date_end_lot
         # already includes its position in the timed sale.
         if (sale, str(lot.source_lot_id), str(lot.lot_number), event, lot.lot_url) in {
             ("https://artbid.pt/en/auction/5186/books", "271811", "6", datetime(2027, 1, 5, 22, 2, 30, tzinfo=UTC),
@@ -696,6 +697,8 @@ def _timed_kind(lot, event, link):
              "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica"),
             ("https://artbid.pt/en/auction/5187/art-decoration", "271943", "87", datetime(2027, 1, 5, 23, 43, tzinfo=UTC),
              "https://artbid.pt/en/lot/271943-mapa-de-portugal"),
+            ("https://artbid.pt/en/auction/5189/art-decoration", "272085", "15", datetime(2027, 1, 6, 23, 7, tzinfo=UTC),
+             "https://artbid.pt/en/lot/272085-cartaz-50-anos-de-carreira-de-amalia-rodrigues"),
         }:
             return "published_closing"
         match = re.fullmatch(r"https://artbid\.pt/en/auction/(\d+)/[a-z0-9-]+", sale)
@@ -757,6 +760,12 @@ def _timed_kind(lot, event, link):
                 and datetime(2027, 1, 12, 12, tzinfo=UTC) <= event < datetime(2027, 1, 12, 18, tzinfo=UTC)):
             return "published_closing"
     elif source == "EBTH":
+        # Artisan Wonders, January 6 at 7:33 PM EST. Keep a refreshed item clock if bidding extends.
+        # https://www.ebth.com/items/14706894-alexander-calder-color-lithograph-for-derriere-le-miroir-1973
+        if (sale == "https://www.ebth.com/sales/91052-artisan-wonders"
+                and str(lot.source_lot_id) == "14706894" and str(lot.lot_number) == "ITMGV41702"
+                and link.path.startswith("/items/14706894-") and event.date().isoformat() == "2027-01-07"):
+            return "published_closing"
         match = re.fullmatch(r"https://www\.ebth\.com/sales/([0-9]{5})-[a-z0-9-]+", sale)
         if (match and (event.year, event.month) == (2027, 1) and _EBTH_JANUARY.get(int(match[1])) == event.day
                 and link.path.startswith(f"/items/{getattr(lot, 'source_lot_id', '')}-")):
@@ -809,6 +818,8 @@ def _timed_kind(lot, event, link):
                 ("fine-art", datetime(2027, 1, 1, 3, tzinfo=UTC)),
                 ("pop-culture", datetime(2027, 1, 2, 3, tzinfo=UTC)),
                 ("showcase", datetime(2027, 1, 2, 3, tzinfo=UTC)),
+                # https://www.pristineauction.com/auction/type/classic
+                ("classic", datetime(2027, 1, 3, 3, tzinfo=UTC)),
         } and str(lot.lot_number).isdigit() and str(lot.lot_number) == item
                 and link.path.startswith(f"/a{lot.lot_number}-")):
             return "scheduled_close"

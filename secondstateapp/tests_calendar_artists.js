@@ -584,6 +584,14 @@ test("Potomack displays the published close after 257A without another lot offse
 test("Winter timed auctions and the May Gardner sale use their own Pacific deadlines", () => {
   const zone = "America/Los_Angeles";
   for (const [source, number, url, at, kind, label] of [
+    ["Pristine Auction", "13739449", "https://www.pristineauction.com/a13739449-muhammad-ali",
+      "2027-01-03T03:00Z", "scheduled_close", "7:00 PM"],
+    ["Bukowskis", "1763150", "https://www.bukowskis.com/en/lots/1763150-diederik-van-apple-the-godfather-signed-and-numbered-verso",
+      "2027-01-06T14:57Z", "published_closing", "6:57 AM"],
+    ["ArtBid", "15", "https://artbid.pt/en/lot/272085-cartaz-50-anos-de-carreira-de-amalia-rodrigues",
+      "2027-01-06T23:07Z", "published_closing", "3:07 PM"],
+    ["EBTH", "ITMGV41702", "https://www.ebth.com/items/14706894-alexander-calder-color-lithograph-for-derriere-le-miroir-1973",
+      "2027-01-07T00:33Z", "published_closing", "4:33 PM"],
     ["Drouot", "162", "https://drouot.com/en/l/36648681", "2027-01-16T13:17:30Z", "published_closing", "5:17:30 AM"],
     ["Drouot", "144", "https://drouot.com/en/l/36649957", "2027-01-11T19:42Z", "published_closing", "11:42 AM"],
     ["ArtBid", "1", "https://artbid.pt/en/lot/271967-manuel-cargaleiro-1927-2024",
@@ -609,6 +617,31 @@ test("Winter timed auctions and the May Gardner sale use their own Pacific deadl
     assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
     assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
   }
+});
+
+test("January 9 sessions use their own positions and Kaminski's published pace range", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [];
+  for (const [catalog, hour, number, position, label] of [
+    ["B68EUL3YQ6", "16", "1", 0, "8:00 AM"],
+    ["ZGE8S6C9H2", "17", "1", 0, "9:00 AM"],
+    ["ZGE8S6C9H2", "17", "234", 42, "9:42 AM"],
+    ["B68EUL3YQ6", "16", "216", 163, "9:38 AM–10:20 AM"],
+  ]) {
+    const start = "2027-01-09T" + hour + ":00Z";
+    const pace = catalog === "B68EUL3YQ6"
+      ? {lots_per_hour: 85, min_lots_per_hour: 70, max_lots_per_hour: 100}
+      : {lots_per_hour: 60};
+    const card = {artist: catalog + number, source: "Invaluable", event_at: start, lot_number: number,
+      arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
+        first_lot: "1", preceding_lots: position, ...pace, basis: "Full catalog order",
+        source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalog}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    cards.push(card);
+  }
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize([...cards].reverse()), "arrival_asc")),
+    cards.map(card => card.artist));
 });
 
 test("AuctionZip catalog revisions count inserted lots and skip removed numbers", () => {

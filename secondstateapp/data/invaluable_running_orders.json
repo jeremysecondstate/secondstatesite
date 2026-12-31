@@ -319,6 +319,25 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_2XZXX3DMWN"
   },
   {
+    "catalog": "B68EUL3YQ6",
+    "house": "Kaminski Auctions",
+    "start": "2027-01-09T16:00:00Z",
+    "photo_prefix": "/housePhotos/Kaminski/61/824861/H0109",
+    "order": "1..9 11..16 19..22 24..25 29 32 36..37 42..43 47..48 52..53 57..58 62..64 70..73 87 93 95..342 345..347 356..361 363..368 370 372 376..392 394..395 397..401",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_B68EUL3YQ6",
+    "pace": 85,
+    "pace_min": 70,
+    "pace_max": 100
+  },
+  {
+    "catalog": "ZGE8S6C9H2",
+    "house": "Direct Auction Galleries, Inc.",
+    "start": "2027-01-09T17:00:00Z",
+    "photo_prefix": "/housePhotos/DirectAuctionGalleries/10/824810/H22611",
+    "order": "1 4 8 10..14 32..33 182 187 192..194 199 201..205 207..209 211..213 215..221 224..228 230 232..235 237..240 247..248 301..308 310..311 313..315 321..323 326..327 329..339 345..364 371..372 374..378 382 410..411 525 528..529 531 533 543 553",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_ZGE8S6C9H2"
+  },
+  {
     "catalog": "OPJ5PXFUXA",
     "house": "Public Sale Auction House",
     "start": "2027-01-09T17:00:00Z",
