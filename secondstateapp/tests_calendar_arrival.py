@@ -22,6 +22,62 @@ def source_lot(**changes):
     return SimpleNamespace(**values)
 
 
+class JanuaryDirectTimingTests(SimpleTestCase):
+    def test_bukowskis_spanish_duke_closes_at_1345_cet(self):
+        lot = source_lot(source="Bukowskis", auction_house="Bukowskis", lot_number="1765738",
+                         source_lot_id="1765738", event_at=datetime.fromisoformat("2027-01-07T12:45:00Z"),
+                         sale_url="https://www.bukowskis.com/en/lots",
+                         lot_url="https://www.bukowskis.com/en/lots/1765738-kaj-stenvall-spanish-duke")
+        schedule = published_lot_arrival(lot)
+        self.assertEqual((schedule["kind"], schedule["at"]), ("published_closing", lot.event_at.isoformat()))
+        lot.event_at += timedelta(days=1)
+        self.assertIsNone(published_lot_arrival(lot))
+
+    def test_artlarosa_202_starts_at_one_in_the_single_session(self):
+        for number, item, label in (
+            ("1", "44316", "mastroianni-umberto-umberto-mastroianni-aluminum-relief"),
+            ("134", "44232", "caruso-bruno-bruno-caruso-wildflowers"),
+            ("167", "44746", "calogero-jean-jean-calogero-journey-of-the-knowable-fish"),
+        ):
+            lot = source_lot(source="ArtLaRosa", auction_house="ArtLaRosa", lot_number=number, source_lot_id=item,
+                             event_at=datetime.fromisoformat("2027-01-08T16:00:00Z"),
+                             sale_url="https://www.artlarosa.com/uk/auction-0202/modern-art.asp?action=reset",
+                             lot_url=f"https://www.artlarosa.com/uk/auction-0202/{label}-{item}")
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
+                             ("1", int(number) - 1, 60))
+            lot.event_at += timedelta(days=1)
+            self.assertIsNone(sale_arrival_estimate(lot))
+
+    def test_hibid_absentee_subset_cannot_establish_the_live_order(self):
+        lot = source_lot(source="HiBid", auction_house="Direct Auction Galleries, Inc.",
+                         lot_number="403", source_lot_id="338048698",
+                         event_at=datetime.fromisoformat("2027-01-09T17:00:00Z"),
+                         sale_url="https://directauction.hibid.com/catalog/805706/"
+                                  "january-9th--2027-live-and-online-auction--high-end-and-more-",
+                         lot_url="https://directauction.hibid.com/lot/338048698/lot-of-antique-photographs-")
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.source_lot_id = "338048699"
+        self.assertIsNone(sale_arrival_estimate(lot))
+
+    def test_january_7_fuji_listings_each_have_their_own_clock(self):
+        for item, path, clock in (
+            ("1234028", "contemporary-japanese-prints/masao-ido", "18:36"),
+            ("1234040", "contemporary-japanese-prints/masao-ido", "18:48"),
+            ("1234114", "fine-woodblock-reprints/hiroshige", "20:02"),
+            ("1234130", "edo-era-japanese-prints/hiroshige", "20:18"),
+            ("1234146", "edo-era-japanese-prints/hiroshige", "20:34"),
+        ):
+            lot = source_lot(source="Fuji Arts", auction_house="Fuji Arts", lot_number=item, source_lot_id=item,
+                             sale_url="https://www.fujiarts.com/japanese-print-auctions",
+                             lot_url=f"https://www.fujiarts.com/{path}/{item}-print",
+                             event_at=datetime.fromisoformat(f"2027-01-07T{clock}:00Z"))
+            schedule = published_lot_arrival(lot)
+            self.assertEqual((schedule["kind"], schedule["at"]), ("published_closing", lot.event_at.isoformat()))
+            lot.event_at += timedelta(minutes=1)
+            self.assertIsNone(published_lot_arrival(lot))
+
+
 class JanuaryDrouotClosingTests(SimpleTestCase):
     def test_online_clocks_keep_the_individual_deadline_without_another_offset(self):
         for house, catalog, item, number, clock in (
@@ -634,12 +690,15 @@ class RunningOrderTests(SimpleTestCase):
              {"7201": 0, "7202": 1, "7222": 21, "7320": 119}),
             ("Kaminski Auctions", "B68EUL3YQ6", "2027-01-09T16:00Z", 85,
              {"1": 0, "10": None, "11": 9, "216": 163, "401": 330}),
+            ("Kaminski Auctions", "PBJQI96C4R", "2027-01-10T16:00Z", 85,
+             {"501": 0, "502": 1, "538": None, "596": 90, "847": 340, "883": 370}),
             ("Direct Auction Galleries, Inc.", "ZGE8S6C9H2", "2027-01-09T17:00Z", 60,
-             {"1": 0, "2": None, "4": 1, "234": 42, "553": 115}),
+             {"1": None, "4": None, "234": None, "553": None}),
             ("Amero Auctions", "X1LAQQ0MXE", "2027-01-10T16:00Z", 75,
              {"1": 0, "61A": 68, "149": 189, "150": None, "151": 190, "295": 360, "466": 536}),
             ("Lion and Unicorn", "D9VPNR01NX", "2027-01-03T17:00Z", 60, {"1": 0, "200": 199}),
-            ("Cottone Auctions", "Q3KWMJBYMF", "2027-01-13T17:00Z", 80, {"1": 0, "48": 47, "160": 159}),
+            ("Cottone Auctions", "Q3KWMJBYMF", "2027-01-13T17:00Z", 80,
+             {"1": 0, "48": 47, "77A": 77, "80A": 81, "81": 82, "149": 150, "160": 161, "379": 380}),
             ("Copake Auction Inc.", "XN2KONSLVV", "2027-02-12T15:00Z", 100,
              {"1": 0, "17A": 17, "498": 515, "680": 704}),
             ("Copake Auction Inc.", "U3NPFODR8L", "2027-02-13T15:00Z", 100,
@@ -724,7 +783,7 @@ class RunningOrderTests(SimpleTestCase):
             ("Roland Auctions NY", "0DKTM1M203", "2027-01-09T15:00Z",
              {"1": 0, "231": 108, "358": 189, "601": 268, "629": 292, "677": 339, "726": 377}),
             ("Hess Fine Art", "NK6S29TI69", "2027-01-28T23:00Z",
-             {"1000": 0, "1332": 72, "1396": 105, "1474": 131}),
+             {"1000": 0, "1306": 55, "1332": 81, "1396": 117, "1474": 143}),
             ("Rivich Auction", "0QK12PIF5X", "2027-01-10T17:00Z",
              {"101": 0, "118B": 19, "342": 243, "344": 244, "417": 317, "430": 330}),
             ("Austin Auction Gallery", "EIZ3ITD5K9", "2027-01-15T16:00Z",
@@ -1040,7 +1099,7 @@ class HessJubileeTests(TestCase):
         lot.refresh_from_db()
         card = _lot_json(lot, CALENDAR_ZONE)
         self.assertEqual(card["calendar_day"], "2027-01-28")
-        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 105)
+        self.assertEqual(card["arrival_estimate"]["preceding_lots"], 117)
         self.assertEqual(calendar_event_at(**fields), jubilee.RESCHEDULED)
         for changes in ({"source": "Drouot"}, {"lot_number": "1397"}, {"is_all_day": True},
                         {"lot_url": ""}, {"sale_url": jubilee.CATALOG + "0"},

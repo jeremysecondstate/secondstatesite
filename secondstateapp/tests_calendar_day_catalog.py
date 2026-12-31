@@ -228,6 +228,26 @@ class CalendarDayCatalogLinkTests(TestCase):
         self.assertFalse(by_credit[pair]["artist_artprice_visual_url"])
         self.assertEqual([card["artist_source"] for card in self.random_cards(day)], ["After Sophie Renoir"])
 
+    def test_ting_variants_resolve_only_for_the_two_verified_prints(self):
+        for source, identity, day, number, credit in (
+            ("Invaluable", "208372105", 9, "295", "Walesse Ting"),
+            ("Drouot", "36646038", 25, "865", "Wallace TING"),
+        ):
+            event = datetime(2027, 1, day, 8, tzinfo=CALENDAR_ZONE)
+            date = event.date().isoformat()
+            fields = dict(source=source, artist=credit, artist_watchlist_name="", event_at=event,
+                          lot_number=number, random_lot=True)
+            work = watch_lot(**fields, source_lot_id=identity, artprice_url="https://www.artprice.com/saved-example")
+            other = watch_lot(**fields, source_lot_id=identity + "0")
+            card, = self.client.get(reverse("auction_calendar_day_lots"), {"day": date}).json()["lots"]
+            self.assertEqual((card["id"], card["artist"], card["calendar_day"]), (work.pk, "Ting, Walasse", date))
+            self.assertEqual(card["artist_artprice_visual_url"],
+                             "https://www.artprice.com/visual-search/search?filter_idartists=28448&filter_idcategories=2")
+            self.assertEqual([row["id"] for row in self.random_cards(date)], [other.pk])
+            work.refresh_from_db()
+            self.assertEqual((work.artist, work.artist_watchlist_name, work.artprice_url),
+                             (credit, "", "https://www.artprice.com/saved-example"))
+
     def test_magna_calder_short_credit_is_specific_to_each_verified_listing(self):
         day = "2026-12-30"
         sale = dict(source="Drouot", auction_house="Magna Art Auctions",

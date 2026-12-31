@@ -12,6 +12,8 @@ UTC = timezone.utc
 
 _DURAN = "https://fernandoduran.com/es/auctions/current-upcoming-auctions/subasta-de-ocasion-127.html"
 _TIROCHE = "https://www.tiroche.co.il/auction/369-israeli-international-art-en/part/2"
+_ARTLAROSA_202 = "https://www.artlarosa.com/uk/auction-0202/modern-art.asp?action=reset"
+_DIRECT_805706 = "https://directauction.hibid.com/catalog/805706/january-9th--2027-live-and-online-auction--high-end-and-more-"
 # Session 1 in each compact catalog is consecutive. The proxy cutoff is
 # ten minutes before the live session, never the start for an estimate.
 # https://fineart.ha.com/c/catalog-print.zx?compact=1&saleNo=16247
@@ -29,15 +31,37 @@ _HERITAGE = {
 def direct_estimate(lot):
     """Only count through verified consecutive parts of these catalogs."""
     source = getattr(lot, "source", "")
-    if source not in {"Fernando Durán", "Tiroche Auction House", "Heritage"}:
+    if source not in {"Fernando Durán", "Tiroche Auction House", "Heritage", "ArtLaRosa", "HiBid"}:
         return None
     event = lot.event_at
     printed = str(lot.lot_number)
-    if not re.fullmatch(r"[1-9][0-9]{2,4}", printed):
+    if not re.fullmatch(r"[1-9][0-9]{0,4}", printed):
         return None
     number = int(printed)
     pace = 60
-    if source == "Fernando Durán":
+    if source == "HiBid":
+        # https://www.directauction.com/upcmg.html confirms 11 AM CST. The
+        # absentee catalog and live catalog list different subsets.
+        # https://www.auctionzip.com/auction-catalog/lot_ZGE8S6C9H2
+        if (lot.auction_house == "Direct Auction Galleries, Inc." and lot.sale_url == _DIRECT_805706
+                and event == datetime(2027, 1, 9, 17, tzinfo=UTC) and not lot.is_all_day
+                and {"206": "337662253", "403": "338048698"}.get(printed) == lot.source_lot_id
+                and lot.lot_url.startswith(f"https://directauction.hibid.com/lot/{lot.source_lot_id}/")):
+            return {"kind": "unavailable"}
+        return None
+    if source == "ArtLaRosa":
+        # Single live session at 17:00 CET. All five catalog pages run
+        # consecutively, ending at 167. The item page countdown is for bids.
+        # https://www.artlarosa.com/uk/auction-0202/modern-art.asp?pag=5
+        start = datetime(2027, 1, 8, 16, tzinfo=UTC)
+        if (lot.auction_house != source or lot.sale_url != _ARTLAROSA_202
+                or lot.is_all_day or event != start or number > 167):
+            return None
+        link = re.fullmatch(r"https://www\.artlarosa\.com/uk/auction-0202/[a-z0-9-]+-([0-9]+)", lot.lot_url)
+        if not link or link[1] != lot.source_lot_id:
+            return None
+        first, evidence = 1, _ARTLAROSA_202
+    elif source == "Fernando Durán":
         # Madrid, 11:00 CET. The first break in the numbered order is 2165.
         start = datetime(2026, 12, 23, 10, tzinfo=UTC)
         if (lot.auction_house != "Fernando Duran" or lot.sale_url != _DURAN
@@ -323,6 +347,17 @@ _FUJI_EDO_HIROSHIGE_CLOSES = {
            1233946, 1233947, 1233948, 1233949, 1233950, 1233951,
            1233953, 1233954, 1233955, 1233956, 1233957, 1233958,
        ), start=34)},
+    # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1234130-mishima
+    # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1234145-hiratsuka
+    **{str(item): datetime(2027, 1, 7, 20, minute, tzinfo=UTC)
+       for item, minute in ((1234127, 15), (1234128, 16), (1234129, 17), (1234130, 18),
+                            (1234145, 33), (1234146, 34))},
+}
+
+# https://www.fujiarts.com/fine-woodblock-reprints/hiroshige/1234114-benkei-moat-from-soto-sakurada-to-kojimachi
+_FUJI_HIROSHIGE_REPRINT_CLOSES = {
+    str(item): datetime(2027, 1, 7, 20, minute, tzinfo=UTC)
+    for minute, item in enumerate((1234114, 1234115, 1234116, 1234117), start=2)
 }
 
 # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige-and-kunisada/1233796-kuwana-ocean-whitebait-at-winters-end-1855
@@ -341,6 +376,10 @@ _FUJI_IDO_CLOSES = {
     "1233766": datetime(2027, 1, 5, 20, 36, tzinfo=UTC),
     "1233767": datetime(2027, 1, 5, 20, 37, tzinfo=UTC),
     "1233768": datetime(2027, 1, 5, 20, 38, tzinfo=UTC),
+    # https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1234028-miyama
+    # https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1234040-ine-no-funaya
+    **{str(item): datetime(2027, 1, 7, 18, minute, tzinfo=UTC)
+       for minute, item in enumerate(range(1234028, 1234041), start=36)},
 }
 
 # These Fuji Arts pages say “Item Closed” and confirm a purchase before
@@ -544,6 +583,8 @@ _BUKOWSKIS_CLOSES = {
         "1757548", "1758041", "1742861", "1744381", "1761023", "1763070",
         "1763073", "1763074", "1763150", "1765033", "1765040", "1765081", "1765404",
     },
+    # https://www.bukowskis.com/en/lots/1765738-kaj-stenvall-spanish-duke
+    "2027-01-07": {"1765738"},
 }
 
 # Neither listing remains in the January index. The Picasso page now
@@ -724,6 +765,9 @@ def _timed_kind(lot, event, link):
                 return "published_closing"
             if (_FUJI_EDO_HIROSHIGE_CLOSES.get(printed) == event
                     and link.path.startswith(f"/edo-era-japanese-prints/hiroshige/{printed}-")):
+                return "published_closing"
+            if (_FUJI_HIROSHIGE_REPRINT_CLOSES.get(printed) == event
+                    and link.path.startswith(f"/fine-woodblock-reprints/hiroshige/{printed}-")):
                 return "published_closing"
             if (_FUJI_HIROSHIGE_KUNISADA_CLOSES.get(printed) == event
                     and link.path.startswith(f"/edo-era-japanese-prints/hiroshige-and-kunisada/{printed}-")):

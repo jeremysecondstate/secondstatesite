@@ -8,6 +8,26 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("ArtLaRosa 202 uses the single January 8 session and HiBid keeps an unknown order", () => {
+  const sale = "https://www.artlarosa.com/uk/auction-0202/modern-art.asp?action=reset";
+  const start = "2027-01-08T16:00:00Z";
+  const zone = "America/Los_Angeles";
+  const cards = [["1", "8:00 AM"], ["134", "10:13 AM"], ["167", "10:46 AM"]].map(([number, label]) => {
+    const card = {source: "ArtLaRosa", auction_house: "ArtLaRosa", artist: number, sale_url: sale,
+      lot_number: number, event_at: start, arrival_estimate: {kind: "catalog_estimate", source_url: sale,
+        session_start_at: start, lot_number: number, first_lot: "1", preceding_lots: Number(number) - 1,
+        lots_per_hour: 60, basis: "One minute per lot from lot 1."}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-09T16:00:00Z"}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards.reverse()), "arrival_asc")),
+    ["1", "134", "167"]);
+  assert.equal(CalendarArtists.lotArrivalDetails({source: "HiBid", lot_number: "403",
+    event_at: "2027-01-09T17:00:00Z", arrival_estimate: {kind: "unavailable"}}), null);
+});
+
 test("Cuxhaven ended listings and January print closes never add the item ID", () => {
   const zone = "America/Los_Angeles";
   const house = "Auktionshalle Cuxhaven";
@@ -23,12 +43,18 @@ test("Cuxhaven ended listings and January print closes never add the item ID", (
       "https://www.bukowskis.com/en/lots/1757548-maps-3-pcs", "9:56 AM"],
     ["Bukowskis", "1758041", "2027-01-06T20:20Z",
       "https://www.bukowskis.com/en/lots/1758041-george-rodrigue-untitled", "12:20 PM"],
+    ["Bukowskis", "1765738", "2027-01-07T12:45Z",
+      "https://www.bukowskis.com/en/lots/1765738-kaj-stenvall-spanish-duke", "4:45 AM"],
     ["Fuji Arts", "1233697", "2027-01-05T19:31Z",
       "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp", "11:31 AM"],
     ["Fuji Arts", "1233763", "2027-01-05T20:33Z",
       "https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233763-hearth", "12:33 PM"],
     ["Fuji Arts", "1233768", "2027-01-05T20:38Z",
       "https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1233768-spring-sunshine-haru-no-hi", "12:38 PM"],
+    ["Fuji Arts", "1234028", "2027-01-07T18:36Z",
+      "https://www.fujiarts.com/contemporary-japanese-prints/masao-ido/1234028-miyama", "10:36 AM"],
+    ["Fuji Arts", "1234130", "2027-01-07T20:18Z",
+      "https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1234130-mishima", "12:18 PM"],
   ]) {
     const card = {source, auction_house: source, lot_number: number, event_at: at, artist: number, lot_url: url,
       arrival_schedule: {kind: source === house ? "house_call" : "published_closing",
@@ -111,6 +137,7 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_2GWOM27V0V", 2, 17, "3000", "3333", 333, 60, "2:33 PM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_D9VPNR01NX", 3, 17, "1", "200", 199, 60, "12:19 PM"],
     ["Invaluable", "https://www.invaluable.com/catalog/Q3KWMJBYMF", 13, 17, "1", "48", 47, 80, "9:35 AM"],
+    ["Invaluable", "https://www.invaluable.com/catalog/Q3KWMJBYMF", 13, 17, "1", "160", 161, 80, "11:01 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_LO0Z7E3QQ5", 16, 16, "2001", "2205", 204, 60, "11:24 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_J4OQJ99DYM", 17, 16, "3001", "3001", 0, 60, "8:00 AM"],
     ["Invaluable", "https://www.auctionzip.com/auction-catalog/lot_J4OQJ99DYM", 17, 16, "3001", "3079", 78, 60, "9:18 AM"],
@@ -620,22 +647,21 @@ test("Winter timed auctions and the May Gardner sale use their own Pacific deadl
   }
 });
 
-test("January 9 sessions use their own positions and Kaminski's published pace range", () => {
+test("Kaminski restarts at 501 on January 10 and uses the published pace range", () => {
   const zone = "America/Los_Angeles";
   const cards = [];
-  for (const [catalog, hour, number, position, label] of [
-    ["B68EUL3YQ6", "16", "1", 0, "8:00 AM"],
-    ["ZGE8S6C9H2", "17", "1", 0, "9:00 AM"],
-    ["ZGE8S6C9H2", "17", "234", 42, "9:42 AM"],
-    ["B68EUL3YQ6", "16", "216", 163, "9:38 AM–10:20 AM"],
+  for (const [catalog, day, first, number, position, label] of [
+    ["B68EUL3YQ6", "09", "1", "1", 0, "8:00 AM"],
+    ["B68EUL3YQ6", "09", "1", "216", 163, "9:38 AM–10:20 AM"],
+    ["PBJQI96C4R", "10", "501", "501", 0, "8:00 AM"],
+    ["PBJQI96C4R", "10", "501", "596", 90, "8:54 AM–9:17 AM"],
+    ["PBJQI96C4R", "10", "501", "847", 340, "11:24 AM–12:51 PM"],
   ]) {
-    const start = "2027-01-09T" + hour + ":00Z";
-    const pace = catalog === "B68EUL3YQ6"
-      ? {lots_per_hour: 85, min_lots_per_hour: 70, max_lots_per_hour: 100}
-      : {lots_per_hour: 60};
+    const start = "2027-01-" + day + "T16:00Z";
+    const pace = {lots_per_hour: 85, min_lots_per_hour: 70, max_lots_per_hour: 100};
     const card = {artist: catalog + number, source: "Invaluable", event_at: start, lot_number: number,
       arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
-        first_lot: "1", preceding_lots: position, ...pace, basis: "Full catalog order",
+        first_lot: first, preceding_lots: position, ...pace, basis: "Full catalog order",
         source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalog}};
     assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
     assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
@@ -643,6 +669,12 @@ test("January 9 sessions use their own positions and Kaminski's published pace r
   }
   assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize([...cards].reverse()), "arrival_asc")),
     cards.map(card => card.artist));
+});
+
+test("Direct Auction's partial provider order cannot establish arrival for lot 234", () => {
+  const card = {source: "Invaluable", event_at: "2027-01-09T17:00Z", lot_number: "234",
+    arrival_estimate: {kind: "unavailable"}};
+  assert.equal(CalendarArtists.lotArrivalDetails(card), null);
 });
 
 test("AuctionZip catalog revisions count inserted lots and skip removed numbers", () => {
@@ -745,10 +777,10 @@ test("direct and resumed sales use the verified session opening in Pacific time"
     ["Drouot", "2027-01-14T11:00Z", "2027-01-14T11:00Z", "1047", "1267", 220, "https://drouot.com/en/v/190439", "6:40 AM"],
     ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1000", 0,
       "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "3:00 PM"],
-    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1332", 72,
-      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:12 PM"],
-    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1396", 105,
-      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:45 PM"],
+    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1332", 81,
+      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:21 PM"],
+    ["Invaluable", "2027-01-28T23:00Z", "2027-01-28T23:00Z", "1000", "1396", 117,
+      "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69", "4:57 PM"],
   ]) {
     const card = {artist: number, source, event_at: event, lot_number: number, arrival_estimate: {
       kind: "catalog_estimate", first_lot: first, lot_number: number, preceding_lots: position,

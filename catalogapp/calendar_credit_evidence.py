@@ -6,6 +6,17 @@ individual source records. A missing or revised credit cannot match by ID alone.
 
 # Source lot IDs can be opened at https://drouot.com/en/l/<id>.
 SHORT_CREDITS = (
+    # Kaminski 295. Green Shirt, 187/200, 28 x 40 in. The photograph
+    # matches the lithograph and shows '85 despite the description's 1983.
+    # https://www.invaluable.com/auction-lot/walesse-ting-woman-with-green-shirt-295-c-90e63b1aaa
+    # https://image.invaluable.com/housePhotos/Kaminski/61/824861/H0109-LeCGYEI5TGt6GC.jpg
+    # https://www.myartbroker.com/artist-walasse-ting/artwork-green-shirt-signed-print
+    ("Invaluable", "Walesse Ting", "Walasse Ting", ("208372105",)),
+    # Rossini 865. The Art Unlimited offset poster reproduces Ting's
+    # 採花大盜 seal below the women and parrot, beneath the TING heading.
+    # https://drouot.com/en/l/36646038-wallace-ting-offset-print-60x40-cm-minor-scratches-and-scuffs
+    # https://www.tfam.museum/Exhibition/Exhibition_page.aspx?ddlLang=zh-tw&id=395
+    ("Drouot", "Wallace TING", "Walasse Ting", ("36646038",)),
     # Rhoswens 505, Job en prière (Mourlot 253), 543, Couple noir au musicien
     # (Mourlot 296), and 550, a collage including Création and Paradise II.
     # https://cdn.drouot.com/d/lot/ftall/3136/189179/2982b385980ecf2986a59b648d298c59

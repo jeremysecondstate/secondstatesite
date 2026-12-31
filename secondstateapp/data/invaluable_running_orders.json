@@ -334,8 +334,12 @@
     "house": "Direct Auction Galleries, Inc.",
     "start": "2027-01-09T17:00:00Z",
     "photo_prefix": "/housePhotos/DirectAuctionGalleries/10/824810/H22611",
-    "order": "1 4 8 10..14 32..33 182 187 192..194 199 201..205 207..209 211..213 215..221 224..228 230 232..235 237..240 247..248 301..308 310..311 313..315 321..323 326..327 329..339 345..364 371..372 374..378 382 410..411 525 528..529 531 533 543 553",
-    "url": "https://www.auctionzip.com/auction-catalog/lot_ZGE8S6C9H2"
+    "order": "",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_ZGE8S6C9H2",
+    "schedule_url": "https://www.directauction.com/upcmg.html",
+    "hibid_url": "https://chicago.hibid.com/catalog/805706/january-9th--2027-live-and-online-auction--high-end-and-more-",
+    "liveauctioneers_url": "https://www.liveauctioneers.com/catalog/443552_live-and-online-auction-high-end-and-more/",
+    "note": "The house lists one live session at 11 AM Central. The platforms show different subsets. HiBid includes lot 9 between 8 and 10, Invaluable omits 9 and LiveAuctioneers jumps from 8 to 182. The full running order is unconfirmed."
   },
   {
     "catalog": "OPJ5PXFUXA",
@@ -366,11 +370,22 @@
     "pace_url": "https://www.auctionzip.com/auction-catalog/lot_X1LAQQ0MXE"
   },
   {
+    "catalog": "PBJQI96C4R",
+    "house": "Kaminski Auctions",
+    "start": "2027-01-10T16:00:00Z",
+    "photo_prefix": "/housePhotos/Kaminski/62/824862/H0109",
+    "order": "501..537 539..543 546..548 550..554 556..722 724..868 872..873 875..876 878..879 881..883",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_PBJQI96C4R",
+    "pace": 85,
+    "pace_min": 70,
+    "pace_max": 100
+  },
+  {
     "catalog": "10O6P1DOKQ",
     "house": "White's Auctions",
     "start": "2027-01-10T16:00:00Z",
     "photo_prefix": "/housePhotos/WhitesAuctions/74/824174/H4354",
-    "order": "1..8 8A 9 9A 10..12 12A 13..18 18A 18B 19..20 20A 21..37 37A 37B 38..55 55A 56..57 57A 57B 58..61 61A 62..87 87A 87B 88 88A 89..90 90A 91..113 113A 114..116 116A 117..124 124A 125..128 128A 129..154 158..165 165A 166..172 172A 173..206 206A 207..265",
+    "order": "1..8 8A 9 9A 10..12 12A 13..18 18A 18B 19..20 20A 21..37 37A 37B 38..55 55A 56..57 57A 57B 58..61 61A 62..87 87A 87B 88 88A 89..90 90A 91..113 113A 114..116 116A 117..124 124A 125..128 128A 129..154 158..165 165A 166..172 172A 173..206 206A 207..288",
     "url": "https://www.auctionzip.com/auction-catalog/lot_10O6P1DOKQ"
   },
   {
@@ -484,7 +499,7 @@
     "house": "Cottone Auctions",
     "start": "2027-01-13T17:00:00Z",
     "photo_prefix": "/housePhotos/Cottone/41/824841/H0087",
-    "order": "1..378",
+    "order": "1..77 77A 78..80 80A 81..379",
     "url": "https://www.invaluable.com/catalog/Q3KWMJBYMF",
     "order_url": "https://www.cottoneauctions.com/auction/210/online-only-fine-art-jewelry-decorative-arts",
     "pace": 80,
@@ -730,7 +745,7 @@
     "house": "Hess Fine Art",
     "start": "2027-01-28T23:00:00Z",
     "photo_prefix": "/housePhotos/hessfineauctions/43/824343/H3857",
-    "order": "1000..1005 1007 1010..1013 1020 1100..1128 1201..1203 1300..1319 1321 1323..1325 1327..1328 1330..1335 1337..1346 1348..1349 1351..1352 1354..1355 1357 1360 1363 1366 1369 1372 1375 1378 1381 1384 1387 1390 1393 1396 1399 1402 1405 1408 1411 1414 1417 1420 1423 1426 1429 1432 1435 1438 1441 1444 1447 1450 1453 1456 1459 1462 1465 1468 1471 1474",
+    "order": "1000..1005 1007 1010..1013 1020 1100..1133 1201..1203 1300..1335 1337..1355 1357 1360 1363 1366 1369 1372 1375 1378 1381 1384 1387 1390 1393 1396 1399 1402 1405 1408 1411 1414 1417 1420 1423 1426 1429 1432 1435 1438 1441 1444 1447 1450 1453 1456 1459 1462 1465 1468 1471 1474",
     "url": "https://www.auctionzip.com/auction-catalog/lot_NK6S29TI69"
   },
   {
