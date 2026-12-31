@@ -134,6 +134,9 @@ _LISTING_ARTPRICE_BOOKMARKS = {
     # Rossini 50, Asymétrie, 1972. Preserve the auctioneer's after credit.
     # https://www.rossini.fr/lot/189757/36597892-calder-alexandre-dapres-asymetrie-1972-lithographie-originale
     ("Drouot", "36597892", "CALDER Alexandre, d'après"): "Alexander Calder",
+    # Rossini 75. Keep the after credit and resolve only the original artist.
+    # https://www.rossini.fr/lot/190492/36645248
+    ("Drouot", "36645248", "George Braque d'après"): "Georges Braque",
     # Templum 336, Cuerpos y flores. https://artikabooks.com/obras/cuerpos-y-flores/
     ("Invaluable", "208140665", "Antonio López"): "Antonio López García",
     # Mytika 167, Paul Poiret, Deauville, Trémois, 1931.

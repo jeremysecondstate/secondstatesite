@@ -12,6 +12,15 @@ from .tests_calendar import watch_lot
 
 
 class ArtistResearchRegistryTests(SimpleTestCase):
+    def test_rossini_after_braque_requires_the_complete_credit_and_listing(self):
+        resolve = ArtistResearchRegistry().qualified_artprice_url
+        credit = "George Braque d'après"
+        listing = {"source": "Drouot", "source_lot_id": "36645248"}
+        self.assertIn("/artist/3734/", resolve(credit, **listing))
+        self.assertFalse(resolve(credit, source="Drouot", source_lot_id="other"))
+        self.assertFalse(resolve(credit, source="Invaluable", source_lot_id="36645248"))
+        self.assertFalse(resolve(credit + " and others", **listing))
+
     def test_villeneuve_requires_more_than_a_surname_for_print_history(self):
         for curated in (True, False):
             self.assertEqual(artist_research_urls("VILLENEUVE", bookmarks_only=curated)[0], "")

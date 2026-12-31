@@ -27,6 +27,7 @@ class JanuaryDrouotClosingTests(SimpleTestCase):
         for house, catalog, item, number, clock in (
             ("Auction Partners", "190507", "36648602", "82", "2027-01-16T12:38:00Z"),
             ("Auction Partners", "190507", "36648681", "162", "2027-01-16T13:17:30Z"),
+            ("Art Classique Auction - Tongres", "190484", "36649957", "144", "2027-01-11T19:42:00Z"),
             ("Rossini", "190492", "36645245", "72", "2027-01-25T13:36:00Z"),
             ("Rossini", "190492", "36645909", "736", "2027-01-25T19:08:00Z"),
         ):
@@ -42,8 +43,71 @@ class JanuaryDrouotClosingTests(SimpleTestCase):
                 lot.event_at = lot.event_at.replace(day=18)
                 self.assertIsNone(published_lot_arrival(lot))
 
+    def test_missing_rossini_items_and_disputed_horta_positions_have_no_offset(self):
+        # Horta's schedule opens day two at 251. Its catalog also assigns
+        # 107, 155–157 and 183 to that day, so later positions are uncertain.
+        for catalog, day, item, number in (
+            ("189653", 25, "36452368", "158"), ("189653", 25, "36452375", "165"),
+            ("189653", 25, "36452442", "232"), ("189657", 26, "36452555", "343"),
+        ):
+            lot = source_lot(auction_house="Hôtel de Ventes Horta", source_lot_id=item, lot_number=number,
+                             event_at=datetime(2027, 1, day, 18, tzinfo=timezone.utc),
+                             sale_url=f"https://drouot.com/en/v/{catalog}", lot_url=f"https://drouot.com/en/l/{item}")
+            self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot = source_lot(auction_house="Rossini", source_lot_id="36645690", lot_number="517",
+                         event_at=datetime.fromisoformat("2027-01-25T17:18:30Z"),
+                         sale_url="https://drouot.com/en/v/190492", lot_url="https://drouot.com/en/l/36645690")
+        self.assertEqual(published_lot_arrival(lot), {"kind": "unavailable"})
+
 
 class WinterCatalogClockTests(SimpleTestCase):
+    def test_dorotheum_final_clocks_require_the_original_item_and_time(self):
+        for item, number, initial, closed in (("10469686", "26", 8, 10), ("10469836", "76", 25, 27),
+                                              ("10469902", "98", 32, 38)):
+            lot = source_lot(source="Dorotheum", auction_house="Dorotheum · online print auctions",
+                             sale_url="https://www.dorotheum.com/en/a/127669", source_lot_id=item, lot_number=number,
+                             lot_url=f"https://www.dorotheum.com/en/l/{item}",
+                             event_at=datetime(2026, 12, 30, 16, initial, tzinfo=timezone.utc))
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.replace(minute=closed).isoformat())
+            self.assertEqual(lot.event_at.minute, initial)
+            lot.source_lot_id = "other"
+            self.assertNotIn("final_close", published_lot_arrival(lot))
+            lot.source_lot_id = item
+            lot.event_at = lot.event_at.replace(minute=closed + 1)
+            self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
+
+    def test_january_six_and_seven_timed_lots_use_item_clocks(self):
+        buk = "https://www.bukowskis.com/en"
+        art = "https://artbid.pt/en"
+        fuji = "https://www.fujiarts.com"
+        for source, item, number, sale, link, at in (
+            ("ArtBid", "271967", "1", art + "/auction/5188/modern-contemporary-art",
+             art + "/lot/271967-manuel-cargaleiro-1927-2024", "06T22:00:00"),
+            ("ArtBid", "272029", "46", art + "/auction/5188/modern-contemporary-art",
+             art + "/lot/272029-franz-herbelot-sec-xx", "06T22:22:30"),
+            ("Bukowskis", "1763073", "1763073", buk + "/lots",
+             buk + "/lots/1763073-lennart-jirlow-restauranginterior", "06T14:12:00"),
+            ("Bukowskis", "1764268", "1764268", buk + "/auctions/online/F959/lots",
+             buk + "/auctions/F959/lots/1764268-doifel-videla-schulz-gallinita-ciega", "06T20:38:00"),
+            ("Bukowskis", "1742880", "1742880", buk + "/auctions/online/E1456/lots",
+             buk + "/auctions/E1456/lots/1742880-emile-gilioli-composition-ii", "07T17:24:00"),
+            ("Fuji Arts", "1233796", "1233796", fuji + "/japanese-print-auctions",
+             fuji + "/edo-era-japanese-prints/hiroshige-and-kunisada/1233796-kuwana-ocean-whitebait-at-winters-end-1855",
+             "06T18:19:00"),
+            ("Fuji Arts", "1233946", "1233946", fuji + "/japanese-print-auctions",
+             fuji + "/edo-era-japanese-prints/hiroshige/1233946-hakone", "06T20:34:00"),
+            ("Fuji Arts", "1233953", "1233953", fuji + "/japanese-print-auctions",
+             fuji + "/edo-era-japanese-prints/hiroshige/1233953-kaga", "06T20:40:00"),
+        ):
+            house = "Bukowskis · themed online auctions" if "/auctions/online/" in sale else source
+            lot = source_lot(source=source, auction_house=house, source_lot_id=item, lot_number=number,
+                             sale_url=sale, lot_url=link, event_at=datetime.fromisoformat(f"2027-01-{at}Z"))
+            self.assertEqual(published_lot_arrival(lot), {
+                "kind": "published_closing", "at": lot.event_at.isoformat(), "source_url": link, "lot_number": number,
+            })
+            lot.event_at += timedelta(days=1)
+            self.assertIsNone(published_lot_arrival(lot))
+
     def test_bukowskis_january_six_ids_are_individual_clocks(self):
         sale = "https://www.bukowskis.com/en/lots"
         for identity, slug, clock in (
@@ -245,12 +309,12 @@ class WinterCatalogClockTests(SimpleTestCase):
         lot.event_at = lot.event_at.replace(hour=17)
         self.assertIsNone(sale_arrival_estimate(lot))
 
-    def test_main_auction_galleries_five_inserts(self):
+    def test_main_auction_galleries_six_inserts_before_149(self):
         lot = source_lot(source="Invaluable", auction_house="Main Auction Galleries", lot_number="149",
                          source_lot_id="208317925", sale_url="https://www.invaluable.com/catalog/9I2U2P1GZY",
                          lot_url="https://www.invaluable.com/auction-lot/andy-warhol-149-c-af92df2194",
                          event_at=datetime(2027, 1, 17, 17, tzinfo=timezone.utc), image_url="")
-        self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], 153)
+        self.assertEqual(sale_arrival_estimate(lot)["preceding_lots"], 154)
 
     def test_ebth_new_year_item_clocks_respect_utc_date_and_refreshed_times(self):
         for sale, item, number, slot, seconds in (
@@ -419,6 +483,10 @@ class WinterCatalogClockTests(SimpleTestCase):
             (27, "89999-hobby-vault", "14691163", "ITMGT27005", "01:08:40", "01:27:28"),
             (27, "90129-timeless-charm", "14699571", "ITMGV78689", "02:22:20", "02:26:30"),
             (28, "90752-landmark-encore", "14688981", "ITMGV47543", "01:31:00", "01:31:12"),
+            (31, "90298-literary-grand-tour-signed-first-editions-with-global-accoutrements",
+             "14693972", "ITMGV18937", "02:31:00", "02:32:05"),
+            (31, "90298-literary-grand-tour-signed-first-editions-with-global-accoutrements",
+             "14693956", "ITMGV18935", "02:42:00", "02:42:37"),
             (30, "89791-fine-modern-art", "14704008", "ITMGV41672", "00:44:00", "00:44:32"),
         ):
             lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=number,
@@ -554,8 +622,10 @@ class RunningOrderTests(SimpleTestCase):
              {"844": 0, "1099": None, "1100": 253, "1123": 276}),
             ("EJ'S Auction & Appraisal", "2GWOM27V0V", "2027-01-02T17:00Z", 60,
              {"3000": 0, "3333": 333, "3413": 413, "3415": 415}),
+            ("Trillium Antique Prints & Rare Books", "B255IMPIIS", "2027-01-09T15:00Z", 60,
+             {"7201": 0, "7202": 1, "7222": 21, "7320": 119}),
             ("Amero Auctions", "X1LAQQ0MXE", "2027-01-10T16:00Z", 75,
-             {"1": 0, "61A": 67, "149": 188, "150": None, "151": 189, "466": 535}),
+             {"1": 0, "61A": 68, "149": 189, "150": None, "151": 190, "295": 360, "466": 536}),
             ("Lion and Unicorn", "D9VPNR01NX", "2027-01-03T17:00Z", 60, {"1": 0, "200": 199}),
             ("Cottone Auctions", "Q3KWMJBYMF", "2027-01-13T17:00Z", 80, {"1": 0, "48": 47, "160": 159}),
             ("Copake Auction Inc.", "XN2KONSLVV", "2027-02-12T15:00Z", 100,
@@ -627,7 +697,8 @@ class RunningOrderTests(SimpleTestCase):
             ("Ripley Auctions", "LL9RPOE8PO", "2026-12-30T20:00Z",
              {"1": 0, "89A": 89, "99": 99, "101": 100, "132": 131, "147A": 147, "212": 212}),
             ("Main Auction Galleries", "9I2U2P1GZY", "2027-01-17T17:00Z",
-             {"1": 0, "198": 202, "198A": 203, "208": 213, "279": 284, "280": 285, "287": 292, "292": 297}),
+             {"1": 0, "71": 72, "71A": 73, "72": 74, "198": 203, "198A": 204, "208": 214,
+              "279": 285, "280": 286, "287": 293, "292": 298}),
             ("Vero Beach Auction", "2XZXX3DMWN", "2027-01-09T16:00Z",
              {"1": 0, "218": 216, "219": 217, "220": 218, "299": 298, "370": 370}),
             ("Four Seasons Auction Gallery", "QWXGLQAM6A", "2027-01-10T18:00Z",

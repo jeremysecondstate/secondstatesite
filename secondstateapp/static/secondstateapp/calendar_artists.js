@@ -79,6 +79,7 @@
     ["89999-hobby-vault", 27], ["90129-timeless-charm", 27],
     ["90752-landmark-encore", 28], ["89790-pop-art-retro-chic", 29],
     ["89791-fine-modern-art", 30],
+    ["90298-literary-grand-tour-signed-first-editions-with-global-accoutrements", 31],
   ]);
 
   // December 2026 final clocks keyed to the original UTC slot and exact sale.
@@ -90,6 +91,10 @@
     ["1762393", ["E1420", 30, 11, 33, 3]], ["1758670", ["E1420", 30, 11, 57, 6]],
     ["1745626", ["E1420", 30, 16, 54, 21]], ["1750266", ["F925", 30, 19, 14, 3]],
     ["1678718", ["", 30, 10, 0, 3]],
+  ]);
+
+  const dorotheumCloses = new Map([
+    ["26", ["10469686", 8, 10]], ["76", ["10469836", 25, 27]], ["98", ["10469902", 32, 38]],
   ]);
 
   const scheduledArrival = (lot, printed, time, schedule) => {
@@ -115,6 +120,11 @@
       if (lot.source === "Invaluable") {
         const m = /^https:\/\/(?:www\.)?invaluable\.com\/auction-lot\/[^/]+-(\d+[a-z]*)-c-[a-f0-9]{10}\/?$/i.exec(sourceUrl);
         if (!m || m[1].toLowerCase() !== printed.toLowerCase() || Math.abs(at - time) >= 86400000) return null;
+      } else if (lot.source === "Dorotheum" && schedule.final_close === true) {
+        const slot = dorotheumCloses.get(printed);
+        if (!slot || kind !== "published_closing" || lot.sale_url !== "https://www.dorotheum.com/en/a/127669"
+          || sourceUrl.replace(/\/$/, "") !== "https://www.dorotheum.com/en/l/" + slot[0]
+          || time !== Date.UTC(2026, 11, 30, 16, slot[1]) || at !== Date.UTC(2026, 11, 30, 16, slot[2])) return null;
       } else if (lot.source === "Dorotheum" && kind === "published_closing" && time === Date.UTC(2027, 0, 5, 13) && at !== time) {
         const number = Number(printed);
         if (!Number.isInteger(number) || number < 15 || number > 133 || number === 121

@@ -374,6 +374,14 @@
     "order": "1..255"
   },
   {
+    "catalog": "190484",
+    "house": "Art Classique Auction - Tongres",
+    "start": "2027-01-11T18:30:00+00:00",
+    "url": "https://drouot.com/en/v/190484",
+    "schedule_url": "https://artclassique.auction/catalogue/190484-classical-art-and-antiques-online-auction",
+    "timed": true
+  },
+  {
     "catalog": "190158",
     "house": "The Red Finch Auctions",
     "start": "2027-01-12T15:00:00+00:00",
@@ -644,6 +652,10 @@
     "house": "Rossini",
     "start": "2027-01-25T13:00:00+00:00",
     "url": "https://drouot.com/en/v/190492",
+    "exclude_ids": [
+      "36645233", "36645266", "36645278", "36645294", "36645296", "36645458", "36645474",
+      "36645601", "36645690", "36645697", "36645701", "36645702", "36645958"
+    ],
     "schedule_url": "https://www.rossini.fr/catalogue/190492-vente-dhiver-lithographies-et-oeuvres-papier",
     "timed": true
   },
@@ -652,7 +664,9 @@
     "house": "Hôtel de Ventes Horta",
     "start": "2027-01-25T18:00:00+00:00",
     "url": "https://drouot.com/en/v/189653",
-    "exclude_ids": ["36452393"],
+    "schedule_url": "https://www.horta.be/Calendrier",
+    "catalog_url": "https://www.horta.be/default.asp?sCode=CATALOG-FR&sale=357&dayid=1036",
+    "exclude_ids": ["36452368", "36452375", "36452393", "36452442"],
     "order": "1..250"
   },
   {
@@ -660,6 +674,9 @@
     "house": "Hôtel de Ventes Horta",
     "start": "2027-01-26T18:00:00+00:00",
     "url": "https://drouot.com/en/v/189657",
+    "schedule_url": "https://www.horta.be/Calendrier",
+    "catalog_url": "https://www.horta.be/default.asp?sCode=CATALOG-FR&sale=357&dayid=1037",
+    "exclude_ids": ["36452555"],
     "order": "251..500"
   },
   {

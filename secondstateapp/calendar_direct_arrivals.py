@@ -315,6 +315,20 @@ _FUJI_EDO_HIROSHIGE_CLOSES = {
     "1233457": datetime(2027, 1, 4, 18, 21, tzinfo=UTC),
     # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233697-lobster-and-shrimp
     "1233697": datetime(2027, 1, 5, 19, 31, tzinfo=UTC),
+    # Individual Auction End clocks. Item 1233952 is not in this sequence.
+    # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233946-hakone
+    # https://www.fujiarts.com/edo-era-japanese-prints/hiroshige/1233953-kaga-province-the-eight-wonders-of-kanazawa-the-fishing-fires-on-lake-renko-1855
+    **{str(item): datetime(2027, 1, 6, 20, minute, tzinfo=UTC)
+       for minute, item in enumerate((
+           1233946, 1233947, 1233948, 1233949, 1233950, 1233951,
+           1233953, 1233954, 1233955, 1233956, 1233957, 1233958,
+       ), start=34)},
+}
+
+# https://www.fujiarts.com/edo-era-japanese-prints/hiroshige-and-kunisada/1233796-kuwana-ocean-whitebait-at-winters-end-1855
+_FUJI_HIROSHIGE_KUNISADA_CLOSES = {
+    "1233795": datetime(2027, 1, 6, 18, 18, tzinfo=UTC),
+    "1233796": datetime(2027, 1, 6, 18, 19, tzinfo=UTC),
 }
 
 # Each Masao Ido listing gives its own Auction End in EST.
@@ -486,6 +500,14 @@ _EBTH_FINAL_BY_DAY = {
         # https://www.ebth.com/items/14704008-joan-miro-color-lithograph-for-derriere-le-miroir-1965
         "14704008": ("89791-fine-modern-art", "ITMGV41672", "00:44:00", "00:44:32"),
     },
+    "2026-12-31": {
+        # https://www.ebth.com/items/14693972-after-rembrandt-heliogravure-self-portrait-with-plumed-cap-c-1883
+        # https://www.ebth.com/items/14693956-after-rembrandt-heliogravure-bust-of-an-old-man-wearing-a-fur-cap-c-1883
+        "14693972": ("90298-literary-grand-tour-signed-first-editions-with-global-accoutrements",
+                     "ITMGV18937", "02:31:00", "02:32:05"),
+        "14693956": ("90298-literary-grand-tour-signed-first-editions-with-global-accoutrements",
+                     "ITMGV18935", "02:42:00", "02:42:37"),
+    },
 }
 
 # Bukowskis publishes individual CET closes. The seven-digit item IDs are
@@ -516,7 +538,11 @@ _BUKOWSKIS_CLOSES = {
     "2027-01-05": {"1765476"},
     # https://www.bukowskis.com/en/lots/1757548-maps-3-pcs
     # https://www.bukowskis.com/en/lots/1758041-george-rodrigue-untitled
-    "2027-01-06": {"1757548", "1758041"},
+    # https://www.bukowskis.com/en/lots/1763073-lennart-jirlow-restauranginterior
+    "2027-01-06": {
+        "1757548", "1758041", "1742861", "1744381", "1761023", "1763070",
+        "1763073", "1763074", "1765033", "1765040", "1765081", "1765404",
+    },
 }
 
 # Neither listing remains in the January index. The Picasso page now
@@ -580,12 +606,25 @@ _BUKOWSKIS_FINAL = {
     ),
 }
 
+# Dorotheum reports final clocks in CET under Date on each completed lot.
+# https://www.dorotheum.com/en/l/10469686/
+# https://www.dorotheum.com/en/l/10469836/
+# https://www.dorotheum.com/en/l/10469902/
+_DOROTHEUM_127669_FINAL = {
+    # Item ID, printed number and original minute at 16:xx UTC on December 30.
+    ("10469686", "26", 8): 10,
+    ("10469836", "76", 25): 27,
+    ("10469902", "98", 32): 38,
+}
+
 # ArtBid lists a closing clock on each numbered item. Sale dates are UTC.
 # https://artbid.pt/en/auction/5185/books starts closing at 23:00 UTC on Jan 4.
 _ARTBID_DAYS = {
     5174: "2026-12-23", 5171: "2026-12-25", 5173: "2026-12-26", 5175: "2026-12-27",
     5176: "2026-12-28", 5177: "2026-12-29", 5178: "2026-12-29", 5180: "2027-01-01",
     5182: "2027-01-03", 5184: "2027-01-04", 5185: "2027-01-04",
+    # https://artbid.pt/en/auction/5188/modern-contemporary-art
+    5188: "2027-01-06",
 }
 
 # Use date_end_lot on each finished item. The sale preview can still show
@@ -625,13 +664,15 @@ def _timed_kind(lot, event, link):
                     and link.path.startswith(f"/en/lots/{lot.lot_number}-")):
                 return "published_closing"
         elif lot.auction_house == "Bukowskis · themed online auctions":
+            # Each item has its own clock in these online catalogs.
             # https://www.bukowskis.com/en/auctions/online/F914/lots
-            # The auction publishes a separate closing clock for each print.
-            if (sale == "https://www.bukowskis.com/en/auctions/online/F914/lots"
-                    and event.date().isoformat() == "2027-01-06"
+            # https://www.bukowskis.com/en/auctions/online/F959/lots
+            # https://www.bukowskis.com/en/auctions/E1456/lots/1742880-emile-gilioli-composition-ii
+            catalog = re.fullmatch(r"https://www\.bukowskis\.com/en/auctions/online/(F914|F959|E1456)/lots", sale)
+            if (catalog and event.date() == datetime(2027, 1, 7 if catalog[1] == "E1456" else 6).date()
                     and re.fullmatch(r"[0-9]{7}", str(lot.lot_number))
                     and str(lot.lot_number) == str(getattr(lot, "source_lot_id", ""))
-                    and link.path.startswith(f"/en/auctions/F914/lots/{lot.lot_number}-")):
+                    and link.path.startswith(f"/en/auctions/{catalog[1]}/lots/{lot.lot_number}-")):
                 return "published_closing"
             theme = re.fullmatch(r"https://www\.bukowskis\.com/en/auctions/online/(F947|E1420|F925)/lots", sale)
             if theme and event.date() == datetime(2026, 12, 29 if theme[1] == "F947" else 30).date():
@@ -680,6 +721,9 @@ def _timed_kind(lot, event, link):
                 return "published_closing"
             if (_FUJI_EDO_HIROSHIGE_CLOSES.get(printed) == event
                     and link.path.startswith(f"/edo-era-japanese-prints/hiroshige/{printed}-")):
+                return "published_closing"
+            if (_FUJI_HIROSHIGE_KUNISADA_CLOSES.get(printed) == event
+                    and link.path.startswith(f"/edo-era-japanese-prints/hiroshige-and-kunisada/{printed}-")):
                 return "published_closing"
             if (_FUJI_IDO_CLOSES.get(printed) == event
                     and link.path.startswith(f"/contemporary-japanese-prints/masao-ido/{printed}-")):
@@ -842,6 +886,13 @@ def direct_schedule(lot):
             # _timed_kind already checked the exact date for this catalog.
             if printed == number and event.time().isoformat() == original:
                 return {"kind": kind, "at": f"{event.date()}T{closed}+00:00", "final_close": True,
+                        "lot_number": printed, "source_url": lot.lot_url}
+        if lot.source == "Dorotheum" and lot.sale_url == "https://www.dorotheum.com/en/a/127669":
+            item = str(getattr(lot, "source_lot_id", ""))
+            minute = _DOROTHEUM_127669_FINAL.get((item, printed, event.minute))
+            if (minute is not None and event == datetime(2026, 12, 30, 16, event.minute, tzinfo=UTC)
+                    and lot.lot_url.rstrip("/") == f"https://www.dorotheum.com/en/l/{item}"):
+                return {"kind": kind, "at": event.replace(minute=minute).isoformat(), "final_close": True,
                         "lot_number": printed, "source_url": lot.lot_url}
         # The Linz print catalog lists staggered closes. Some observations
         # recorded the sale opening instead of the time on the item page.
