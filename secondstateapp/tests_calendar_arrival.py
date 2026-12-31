@@ -821,6 +821,19 @@ class RunningOrderTests(SimpleTestCase):
         self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["lots_per_hour"]),
                          ("100014", 696, 120))
 
+    def test_artflow_january_6_omits_42_before_the_dali_print(self):
+        lot = source_lot(auction_house="Artflow Enchères", sale_url="https://drouot.com/en/v/189287",
+                         source_lot_id="36349580", lot_url="https://drouot.com/en/l/36349580",
+                         event_at=datetime(2027, 1, 6, 14, tzinfo=timezone.utc))
+        for number, position in (("1", 0), ("34", 31), ("41", 38), ("43", 39), ("44", 40), ("171", 166)):
+            lot.lot_number = number
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
+        lot.lot_number = "42"
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.event_at += timedelta(days=1)
+        self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_metz_starts_at_one_and_skips_missing_numbers(self):
         lot = source_lot(auction_house="Martin et Associés (HDV Metz)", sale_url="https://drouot.com/en/v/190474",
                          source_lot_id="36635234", lot_url="https://drouot.com/en/l/36635234",

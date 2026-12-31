@@ -122,6 +122,8 @@ test("January sessions use the opening lot, inserted positions and Heritage pace
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "430494", 743, 60, "12:23 PM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "456486", 899, 60, "2:59 PM"],
     ["Drouot", "https://drouot.com/en/v/189809", 5, 8, "100188", "460092", 904, 60, "3:04 PM"],
+    ["Drouot", "https://drouot.com/en/v/189287", 6, 14, "1", "1", 0, 60, "6:00 AM"],
+    ["Drouot", "https://drouot.com/en/v/189287", 6, 14, "1", "44", 40, 60, "6:40 AM"],
     ["Drouot", "https://drouot.com/en/v/190191", 9, 8, "100014", "460414", 696, 120, "5:48 AM"],
     ["Drouot", "https://drouot.com/en/v/190095", 9, 13, "1", "16-a", 16, 60, "5:16 AM"],
     ["Drouot", "https://drouot.com/en/v/190160", 17, 13, "301", "319", 18, 60, "5:18 AM"],
