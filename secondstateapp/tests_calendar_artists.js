@@ -143,7 +143,8 @@ test("Saint Val counts inserted lots from the 5:10 AM Pacific opening", () => {
   const zone = "America/Los_Angeles";
   const start = "2027-01-01T13:10:00Z";
   for (const [number, position, label] of [
-    ["1", 0, "5:10 AM"], ["190-2", 189, "8:19 AM"], ["265", 266, "9:36 AM"], ["313", 314, "10:24 AM"],
+    ["1", 0, "5:10 AM"], ["88", 87, "6:37 AM"], ["190-2", 190, "8:20 AM"],
+    ["265", 267, "9:37 AM"], ["313", 315, "10:25 AM"],
   ]) {
     const card = {source: "Drouot", artist: "Example", event_at: start, lot_number: number, arrival_estimate: {
       kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: "1",
