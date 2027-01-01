@@ -106,7 +106,11 @@
     "house": "Saint Val enchères",
     "start": "2027-01-01T13:10:00+00:00",
     "url": "https://drouot.com/en/v/189459",
-    "order": "1..190 190-2 191..195 195-2 196..250 250-2 251..342"
+    "withdrawal_urls": [
+      "https://www.gazette-drouot.com/ventes-aux-encheres/189459-bijoux-montres-objets-d-art-et-d-ameublement-arts-de-la-table-objets-de-vitrine-tableaux-ancien?modeDiapo=false&page=2",
+      "https://www.gazette-drouot.com/ventes-aux-encheres/189459-bijoux-montres-objets-d-art-et-d-ameublement-arts-de-la-table-objets-de-vitrine-tableaux-ancien?modeDiapo=false&page=3"
+    ],
+    "order": "1..63 66..71 76..119 121..122 124..190 190-2 191..195 195-2 196..250 250-2 251..342"
   },
   {
     "catalog": "189784",

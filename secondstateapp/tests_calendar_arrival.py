@@ -783,13 +783,17 @@ class RunningOrderTests(SimpleTestCase):
         lot.event_at = lot.event_at.replace(day=2)
         self.assertIsNone(sale_arrival_estimate(lot))
 
-    def test_saint_val_counts_replacement_lot_88_and_three_insertions(self):
+    def test_saint_val_skips_eight_withdrawals_and_counts_replacement_88_and_three_insertions(self):
         # https://www.gazette-drouot.com/en/lots/36649734-art-deco-style-ring-in-white---
         lot = source_lot(auction_house="Saint Val enchères", sale_url="https://drouot.com/en/v/189459",
                          source_lot_id="36628674", lot_url="https://drouot.com/en/l/36628674",
                          event_at=datetime(2027, 1, 1, 13, 10, tzinfo=timezone.utc))
-        for number, position in (("1", 0), ("88", 87), ("89", 88), ("190-2", 190), ("195-2", 196),
-                                 ("250-2", 252), ("265", 267), ("313", 315), ("342", 344)):
+        for number in ("64", "65", "72", "73", "74", "75", "120", "123"):
+            lot.lot_number = number
+            self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        for number, position in (("1", 0), ("66", 63), ("76", 69), ("88", 81), ("89", 82),
+                                 ("121", 113), ("124", 115), ("190-2", 182), ("195-2", 188),
+                                 ("250-2", 244), ("265", 259), ("313", 307), ("342", 336)):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
