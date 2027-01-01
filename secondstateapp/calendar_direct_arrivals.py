@@ -757,6 +757,8 @@ def _timed_kind(lot, event, link):
              "https://artbid.pt/en/lot/271811-jose-de-guimaraes"),
             ("https://artbid.pt/en/auction/5186/books", "271719", "32", datetime(2027, 1, 5, 22, 15, 30, tzinfo=UTC),
              "https://artbid.pt/en/lot/271719-alvaro-cunhal-desenhos-da-prisao"),
+            ("https://artbid.pt/en/auction/5186/books", "271795", "94", datetime(2027, 1, 5, 22, 46, 30, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271795-album-dos-desenhos-das-antiguidades"),
             ("https://artbid.pt/en/auction/5187/art-decoration", "271918", "65", datetime(2027, 1, 5, 23, 32, tzinfo=UTC),
              "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica"),
             ("https://artbid.pt/en/auction/5187/art-decoration", "271943", "87", datetime(2027, 1, 5, 23, 43, tzinfo=UTC),
@@ -827,6 +829,12 @@ def _timed_kind(lot, event, link):
                 and datetime(2027, 1, 12, 12, tzinfo=UTC) <= event < datetime(2027, 1, 12, 18, tzinfo=UTC)):
             return "published_closing"
     elif source == "EBTH":
+        # Goldfish, January 7 at 7:46 PM EST. Preserve any later extension.
+        if (sale == "https://www.ebth.com/sales/91054-passport-to-rare-finds"
+                and str(lot.source_lot_id) == "14711698" and str(lot.lot_number) == "ITMGW21062"
+                and lot.lot_url == "https://www.ebth.com/items/14711698-after-henri-matisse-offset-lithograph-goldfish"
+                and event.date().isoformat() == "2027-01-08"):
+            return "published_closing"
         # Artisan Wonders, January 6 at 7:33 PM EST. Keep a refreshed item clock if bidding extends.
         # https://www.ebth.com/items/14706894-alexander-calder-color-lithograph-for-derriere-le-miroir-1973
         if (sale == "https://www.ebth.com/sales/91052-artisan-wonders"
@@ -871,10 +879,13 @@ def _timed_kind(lot, event, link):
         if (match and match[1] == "daily" and event == datetime(2026, 12, 30, 3, tzinfo=UTC)
                 and str(lot.lot_number) == item == "13735466" and link.path.startswith(f"/a{item}-")):
             return "scheduled_close"
-        # The Dec 31 Fine Art import also uses sale-qualified item IDs.
+        # Fine Art uses both plain and sale-qualified item IDs. The Thursday
+        # soft close is 8 PM MST (03:00 UTC Friday). Item IDs are not positions.
+        # https://pristineauction.zendesk.com/hc/en-us/articles/22411572304919-Auction-Types
         # https://www.pristineauction.com/a12427915-Still-Life-16x17-Custom-Framed-Lithograph-by-Marc-Chagall-Artova
-        if match and match[1] == "fine-art" and event == datetime(2027, 1, 1, 3, tzinfo=UTC):
-            item = item.removeprefix("fine-art-20261231/")
+        # https://www.pristineauction.com/a12257030-Nu-Bleu-I-LE-28x37-Custom-Framed-Lithograph-by-Henri-Matisse-Artova
+        if match and match[1] == "fine-art":
+            item = item.removeprefix(f"fine-art-{event - timedelta(days=1):%Y%m%d}/")
         # These auctions start their soft close at 8 PM MST on the prior local day.
         # https://www.pristineauction.com/auction/type/showcase
         if (match and (match[1], event) in {
@@ -883,6 +894,7 @@ def _timed_kind(lot, event, link):
                 # https://www.pristineauction.com/a13302875-George-Rodrigue-Signed-Blue-Dog-975x12-Lithograph-PSA
                 ("classic", datetime(2026, 12, 31, 3, tzinfo=UTC)),
                 ("fine-art", datetime(2027, 1, 1, 3, tzinfo=UTC)),
+                ("fine-art", datetime(2027, 1, 8, 3, tzinfo=UTC)),
                 ("pop-culture", datetime(2027, 1, 2, 3, tzinfo=UTC)),
                 ("showcase", datetime(2027, 1, 2, 3, tzinfo=UTC)),
                 # https://www.pristineauction.com/auction/type/classic

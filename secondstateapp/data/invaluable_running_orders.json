@@ -263,6 +263,14 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_TLOJ68QM9R"
   },
   {
+    "catalog": "IZAKE6RL9X",
+    "house": "Lion and Unicorn",
+    "start": "2027-01-07T19:00:00Z",
+    "photo_prefix": "/housePhotos/houseofwhitley/77/824877/H20767",
+    "order": "1..507",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_IZAKE6RL9X"
+  },
+  {
     "catalog": "F10DUMD9T1",
     "house": "Eldred's",
     "start": "2027-01-08T14:30:00Z",
@@ -350,6 +358,14 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_OPJ5PXFUXA"
   },
   {
+    "catalog": "VTIL219YJI",
+    "house": "Lion and Unicorn",
+    "start": "2027-01-09T17:00:00Z",
+    "photo_prefix": "/housePhotos/houseofwhitley/79/824879/H20767",
+    "order": "1..618",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_VTIL219YJI"
+  },
+  {
     "catalog": "G47T9VB45F",
     "house": "Gold Coast Auctions",
     "start": "2027-01-10T15:00:00Z",
@@ -405,6 +421,14 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_QWXGLQAM6A"
   },
   {
+    "catalog": "6MZO1V29X2",
+    "house": "Fine Estate Inc.",
+    "start": "2027-01-10T19:00:00Z",
+    "photo_prefix": "/housePhotos/finesf/83/824883/H22916",
+    "order": "1..320",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_6MZO1V29X2"
+  },
+  {
     "catalog": "Z31KF5NAH6",
     "house": "Sworders",
     "start": "2027-01-12T10:00:00Z",
@@ -437,6 +461,14 @@
     "url": "https://www.auctionzip.com/auction-catalog/lot_L67FTD4GMJ"
   },
   {
+    "catalog": "K3B5SSK8BZ",
+    "house": "Akiba Galleries",
+    "start": "2027-01-12T16:00:00Z",
+    "photo_prefix": "/housePhotos/akibagalleries/90/824890/H4928",
+    "order": "1..542",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_K3B5SSK8BZ"
+  },
+  {
     "catalog": "ZV8DSG7YCF",
     "house": "Wright",
     "start": "2027-01-12T17:00:00Z",
@@ -467,6 +499,22 @@
     "photo_prefix": "/housePhotos/johnmoran/96/822196/H0045",
     "order": "1..481",
     "url": "https://www.auctionzip.com/auction-catalog/lot_32WNA1BEBH"
+  },
+  {
+    "catalog": "P35A9NIPOS",
+    "house": "Meridian Auction Gallery",
+    "start": "2027-01-12T18:00:00Z",
+    "photo_prefix": "/housePhotos/meridianauctiongallery/88/824888/H23193",
+    "order": "1..175 177..303",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_P35A9NIPOS"
+  },
+  {
+    "catalog": "OYTN616EO8",
+    "house": "Bill Hood & Sons Arts & Antiques Auctions",
+    "start": "2027-01-12T18:00:00Z",
+    "photo_prefix": "/housePhotos/Hood/96/824896/H0105",
+    "order": "1..7 7A 8..23 23A 23B 24..61 61A 62..80 80A 81..99 99A 100..110 110A 110B 111..117 117A 117B 118..123 123A 124..126 126A 127..144 144A 145..161 161A 162..191 191A 191B 192..234 234A 235..251 251A 252..270 270A 270B 270C 271..281 281A 282..306 306A 307..317 317A 318..328 328A 328B 328C 328D 328E 328F 329..350 350A 350B 350C 350E 351..385 385A 385B 385C 386..390 390A 391..407 407A 407B 408..431 431A 431B 432 432A 432B 432C 432D 432E 432F 432G 432H 432I 432J 432K 433..441 441A 442..445 445A 446..453 453A 454..459 459A 460..466 466A 467..469 469A 470..488 488A 488B 489..512 512A 512B 512C 513..528 528A 529..542 542A 543..604 604A 605..625",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_OYTN616EO8"
   },
   {
     "catalog": "PI55DUFU8C",
@@ -504,6 +552,14 @@
     "order_url": "https://www.cottoneauctions.com/auction/210/online-only-fine-art-jewelry-decorative-arts",
     "pace": 80,
     "pace_url": "https://www.cottoneauctions.com/site/termsconditions"
+  },
+  {
+    "catalog": "EAGD7JZUX3",
+    "house": "Andrew Jones Auctions",
+    "start": "2027-01-13T18:00:00Z",
+    "photo_prefix": "/housePhotos/andrewjonesauctions/82/824882/H21356",
+    "order": "1..347",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_EAGD7JZUX3"
   },
   {
     "catalog": "T58G0IXHQ5",
@@ -634,6 +690,16 @@
     "order": "1..56 56A 56B 57..71 71A 72..89 89A 90 90A 91 91A 92..198 198A 199..292",
     "schedule_url": "https://www.mainauctiongalleries.com/auctions/upcoming-auctions/",
     "url": "https://www.auctionzip.com/auction-catalog/lot_9I2U2P1GZY"
+  },
+  {
+    "catalog": "PD350WI6DU",
+    "house": "Burchard Galleries Inc",
+    "start": "2027-01-17T17:00:00Z",
+    "photo_prefix": "/housePhotos/burchard/93/824893/H0038",
+    "order": "",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_PD350WI6DU",
+    "schedule_url": "https://www.burchardgalleries.com/fcalend.htm",
+    "note": "The house confirms noon Eastern but advertises additions through the sale. The early catalog lists only 226 lots between 1001 and 1485. Wait for the full order before estimating arrivals."
   },
   {
     "catalog": "1TWYWR9REK",

@@ -98,8 +98,22 @@ class JanuaryDirectTimingTests(SimpleTestCase):
 
 
 class JanuaryDrouotClosingTests(SimpleTestCase):
+    def test_maison_vergeau_positions_are_specific_to_the_live_session(self):
+        for number, offset in (("1", 0), ("9", 8), ("149", 148), ("152", 151)):
+            lot = source_lot(auction_house="Maison Vergeau", lot_number=number,
+                             source_lot_id="36654866", lot_url="https://drouot.com/en/l/36654866",
+                             sale_url="https://drouot.com/en/v/190527",
+                             event_at=datetime(2027, 1, 14, 13, tzinfo=timezone.utc))
+            estimate = sale_arrival_estimate(lot)
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", offset))
+            self.assertIsNone(published_lot_arrival(lot))
+            lot.sale_url = "https://drouot.com/en/v/190534"
+            self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_online_clocks_keep_the_individual_deadline_without_another_offset(self):
         for house, catalog, item, number, clock in (
+            ("Yellow Peacock", "190534", "36656679", "320", "2027-01-19T15:40:00Z"),
+            ("Yellow Peacock", "190534", "36656681", "322", "2027-01-19T15:41:00Z"),
             ("Auction Partners", "190507", "36648602", "82", "2027-01-16T12:38:00Z"),
             ("Auction Partners", "190507", "36648681", "162", "2027-01-16T13:17:30Z"),
             ("Art Classique Auction - Tongres", "190484", "36649957", "144", "2027-01-11T19:42:00Z"),
@@ -724,6 +738,17 @@ class RunningOrderTests(SimpleTestCase):
             ("Amero Auctions", "X1LAQQ0MXE", "2027-01-10T16:00Z", 75,
              {"1": 0, "61A": 68, "149": 189, "150": None, "151": 190, "295": 360, "466": 536}),
             ("Lion and Unicorn", "D9VPNR01NX", "2027-01-03T17:00Z", 60, {"1": 0, "200": 199}),
+            ("Lion and Unicorn", "IZAKE6RL9X", "2027-01-07T19:00Z", 60, {"1": 0, "93": 92, "508": None}),
+            ("Lion and Unicorn", "VTIL219YJI", "2027-01-09T17:00Z", 60, {"1": 0, "297": 296, "618": 617}),
+            ("Fine Estate Inc.", "6MZO1V29X2", "2027-01-10T19:00Z", 60, {"1": 0, "217": 216, "279": 278}),
+            ("Akiba Galleries", "K3B5SSK8BZ", "2027-01-12T16:00Z", 60, {"1": 0, "15": 14, "542": 541}),
+            ("Meridian Auction Gallery", "P35A9NIPOS", "2027-01-12T18:00Z", 60,
+             {"1": 0, "176": None, "177": 175, "220": 218, "303": 301}),
+            ("Bill Hood & Sons Arts & Antiques Auctions", "OYTN616EO8", "2027-01-12T18:00Z", 60,
+             {"1": 0, "7A": 7, "172": 185, "524": 587, "625": 691}),
+            ("Andrew Jones Auctions", "EAGD7JZUX3", "2027-01-13T18:00Z", 60, {"1": 0, "77": 76, "347": 346}),
+            ("Burchard Galleries Inc", "PD350WI6DU", "2027-01-17T17:00Z", 60,
+             {"1001": None, "1080": None, "1095": None, "1096": None}),
             ("Cottone Auctions", "Q3KWMJBYMF", "2027-01-13T17:00Z", 80,
              {"1": 0, "48": 47, "77A": 77, "80A": 81, "81": 82, "149": 150, "160": 161, "379": 380}),
             ("Williamson Auction Gallery", "7Y6B4B0LKD", "2027-01-14T15:30Z", 60,

@@ -55,6 +55,12 @@ class DirectArrivalTests(TestCase):
             ("ArtBid", "271811", "6", "2027-01-05T22:02:30",
              "https://artbid.pt/en/auction/5186/books", "https://artbid.pt/en/lot/271811-jose-de-guimaraes",
              "published_closing"),
+            ("ArtBid", "271795", "94", "2027-01-05T22:46:30",
+             "https://artbid.pt/en/auction/5186/books",
+             "https://artbid.pt/en/lot/271795-album-dos-desenhos-das-antiguidades", "published_closing"),
+            ("EBTH", "14711698", "ITMGW21062", "2027-01-08T00:46",
+             "https://www.ebth.com/sales/91054-passport-to-rare-finds",
+             "https://www.ebth.com/items/14711698-after-henri-matisse-offset-lithograph-goldfish", "published_closing"),
             ("ArtBid", "271918", "65", "2027-01-05T23:32",
              "https://artbid.pt/en/auction/5187/art-decoration",
              "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica", "published_closing"),
@@ -69,6 +75,19 @@ class DirectArrivalTests(TestCase):
             })
             for change in (dict(source_lot_id="0"), dict(lot_number="1"), dict(sale_url=sale + "-other"),
                            dict(lot_url=url.replace(item, "0")), dict(event_at=row.event_at + timedelta(days=1))):
+                self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))
+
+    def test_january_7_fine_art_uses_the_soft_close_for_both_id_formats(self):
+        for number, prefix in (("12257030", "fine-art-20270107/"), ("12772864", "")):
+            row = lot("Pristine Auction", "2027-01-08T03:00", number,
+                      "https://www.pristineauction.com/auction/type/fine-art",
+                      f"https://www.pristineauction.com/a{number}-print")
+            row.source_lot_id = prefix + number
+            schedule = direct_schedule(row)
+            self.assertEqual((schedule["kind"], schedule["at"]), ("scheduled_close", row.event_at.isoformat()))
+            for change in (dict(source_lot_id="fine-art-20261231/" + number), dict(lot_number="1"),
+                           dict(event_at=row.event_at + timedelta(days=7)),
+                           dict(sale_url="https://www.pristineauction.com/auction/type/classic")):
                 self.assertIsNone(direct_schedule(SimpleNamespace(**(vars(row) | change))))
 
     def test_pristine_fine_art_sale_qualified_ids_keep_the_december_31_mst_close(self):

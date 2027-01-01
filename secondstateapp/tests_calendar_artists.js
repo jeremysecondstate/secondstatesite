@@ -28,6 +28,52 @@ test("December 31 Pacific EBTH extensions cross the UTC year boundary", () => {
     ["14664605", "14664602"]);
 });
 
+test("January timed lots keep their individual Pacific clocks and shared soft close", () => {
+  const zone = "America/Los_Angeles";
+  const examples = [
+    ["ArtBid", "94", "artbid.pt/en/lot/271795-album-dos-desenhos-das-antiguidades", "05T22:46:30", "2:46:30 PM"],
+    ["Yellow Peacock", "320", "drouot.com/en/l/36656679-picasso", "19T15:40:00", "7:40 AM"],
+    ["EBTH", "ITMGW21062", "www.ebth.com/items/14711698-after-henri-matisse-offset-lithograph-goldfish",
+      "08T00:46:00", "4:46 PM"],
+    ["Pristine Auction", "12257030", "www.pristineauction.com/a12257030-print", "08T03:00:00", "7:00 PM"],
+  ];
+  for (const [house, number, path, clock, label] of examples) {
+    const url = "https://" + path;
+    const event = "2027-01-" + clock + "Z";
+    const kind = house === "Pristine Auction" ? "scheduled_close" : "published_closing";
+    const card = {source: house === "Yellow Peacock" ? "Drouot" : house, auction_house: house, artist: "Artist",
+      lot_number: number, event_at: event, lot_url: url,
+      arrival_schedule: {kind, at: event, lot_number: number, source_url: url}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, lot_number: "1"}), null);
+  }
+});
+
+test("January 12 simultaneous sessions count their own insertions and omissions", () => {
+  const start = "2027-01-12T18:00:00Z";
+  const zone = "America/Los_Angeles";
+  const cards = [
+    ["OYTN616EO8", "524", 587, "7:47 PM"],
+    ["P35A9NIPOS", "220", 218, "1:38 PM"],
+    ["OYTN616EO8", "172", 185, "1:05 PM"],
+    ["P35A9NIPOS", "1", 0, "10:00 AM"],
+  ].map(([catalog, number, position, label]) => {
+    const card = {source: "Invaluable", artist: number, lot_number: number, event_at: start,
+      arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: "1",
+        preceding_lots: position, lots_per_hour: 60, basis: "Catalog order",
+        source_url: "https://www.auctionzip.com/auction-catalog/lot_" + catalog}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-13T18:00:00Z"}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")),
+    ["1", "172", "220", "524"]);
+  assert.equal(CalendarArtists.lotArrivalDetails({source: "Invaluable", lot_number: "1095",
+    event_at: "2027-01-17T17:00:00Z", arrival_estimate: {kind: "unavailable"}}), null);
+});
+
 test("Williamson counts catalog positions from 7:30 AM Pacific and skips absent numbers", () => {
   const start = "2027-01-14T15:30:00Z";
   for (const [number, position, label] of [["1", 0, "7:30 AM"], ["491", 490, "3:40 PM"], ["646", 642, "6:12 PM"]]) {
