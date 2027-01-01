@@ -99,7 +99,11 @@
     "url": "https://drouot.com/en/v/188742",
     "insert_url": "https://www.mytika.com/lot/188742/36655982-bague-marquise-en-or-750-milliemes-ornee-dun-saphir-taille",
     "order_url": "https://www.mytika.com/catalogue/188742?lang=fr&search=&offset=150&max=50",
-    "order": "1..117 117-1 118..146 148..170 172..201 203..226 228..276 278..335 338 340 342 345..346"
+    "order_pages": [
+      "https://www.mytika.com/catalogue/188742?lang=fr&search=&offset=50&max=50",
+      "https://www.mytika.com/catalogue/188742?lang=fr&search=&offset=300&max=50"
+    ],
+    "order": "1..95 97..117 117-1 118..146 148..170 172..201 203..226 228..276 278..331 333..335 338 340 342 345"
   },
   {
     "catalog": "189459",

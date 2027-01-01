@@ -775,8 +775,12 @@ class RunningOrderTests(SimpleTestCase):
         lot = source_lot(auction_house="Mytika", sale_url="https://drouot.com/en/v/188742",
                          source_lot_id="36466880", lot_url="https://drouot.com/en/l/36466880",
                          event_at=datetime(2027, 1, 1, 13, tzinfo=timezone.utc))
-        for number, position in (("1", 0), ("113", 112), ("174", 172), ("175", 173), ("176", 174),
-                                 ("255", 251), ("258", 254), ("298", 293)):
+        for number in ("96", "332", "346"):
+            lot.lot_number = number
+            self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        for number, position in (("1", 0), ("97", 95), ("113", 111), ("117-1", 116),
+                                 ("174", 171), ("175", 172), ("176", 173), ("255", 250),
+                                 ("258", 253), ("298", 292), ("333", 326), ("345", 332)):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("1", position))
