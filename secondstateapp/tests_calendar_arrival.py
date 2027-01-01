@@ -23,6 +23,24 @@ def source_lot(**changes):
 
 
 class JanuaryDirectTimingTests(SimpleTestCase):
+    def test_vergeau_patrimonia_begins_with_lot_one_in_nice(self):
+        sale = "https://maison-vergeau.com/ventes/patrimonia-2"
+        for number in ("1", "7", "34", "153", "154"):
+            lot = source_lot(source="Maison Vergeau", auction_house="Maison Vergeau", lot_number=number,
+                             sale_url=sale, source_lot_id=f"patrimonia-2:{number}", lot_url=f"{sale}/lots/{number}",
+                             event_at=datetime.fromisoformat("2027-01-14T13:00:00Z"))
+            estimate = sale_arrival_estimate(lot)
+            if number == "154":
+                self.assertIsNone(estimate)
+                continue
+            self.assertEqual((estimate["first_lot"], estimate["preceding_lots"], estimate["source_url"]),
+                             ("1", int(number) - 1, sale))
+            lot.event_at += timedelta(days=1)
+            self.assertIsNone(sale_arrival_estimate(lot))
+            lot.event_at -= timedelta(days=1)
+            lot.source_lot_id = f"patrimonia-3:{number}"
+            self.assertIsNone(sale_arrival_estimate(lot))
+
     def test_december_31_pacific_ebth_extensions_use_the_january_1_utc_slot(self):
         for catalog, item, code, original, final in (
             ("87928-killer-mod", "14664602", "ITMGV56936", "01:21", "01:25:47"),
@@ -1083,15 +1101,15 @@ class RunningOrderTests(SimpleTestCase):
         lot.lot_url = f"https://drouot.com/en/l/{lot.source_lot_id}"
         for number, position in (
             ("100", 0), ("154", 54), ("170", 69), ("274", 173), ("276", 174),
-            ("284", 182), ("286", 183), ("301", 198), ("460", 281), ("473", 294),
-            ("474", 295), ("487", 308), ("488", 309), ("494", 315), ("500", 316),
-            ("536", 341), ("550", 355),
+            ("284", 182), ("286", 183), ("301", 198), ("460", 281), ("464", 285), ("466", 286),
+            ("473", 293), ("474", 294), ("487", 307), ("488", 308), ("494", 314), ("500", 315),
+            ("536", 340), ("550", 354),
         ):
             lot.lot_number = number
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("100", position))
             self.assertTrue(estimate["source_url"].endswith("the-winter-fine-art-rugs-auction-26016"))
-        for number in ("275", "285", "533"):
+        for number in ("275", "285", "465", "533"):
             lot.lot_number = number
             self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
         lot.lot_number = "550"

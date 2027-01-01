@@ -38,6 +38,10 @@
     const match = /^(\d+)(?:[a-z]+|-[a-z0-9]+)?$/i.exec(printed);
     const trusted = /^https:\/\/(?:www\.auctionzip\.com|www\.liveauctioneers\.com|drouot\.com|fineart\.ha\.com|fernandoduran\.com)\//;
     const directCatalog = (lot.source === "Doyle" && sourceUrl === "https://doyle.com/auction/search/?au=9281")
+      || (lot.source === "Maison Vergeau" && lot.auction_house === lot.source && sourceUrl === lot.sale_url
+        && sourceUrl === "https://maison-vergeau.com/ventes/patrimonia-2" && lot.lot_url === sourceUrl + "/lots/" + printed
+        && start === Date.UTC(2027, 0, 14, 13) && time === start && first === "1" && pace === 60
+        && position < 153 && printed === String(position + 1))
       || (lot.source === "ArtLaRosa" && lot.auction_house === lot.source && sourceUrl === lot.sale_url
         && sourceUrl === "https://www.artlarosa.com/uk/auction-0202/modern-art.asp?action=reset"
         && start === Date.UTC(2027, 0, 8, 16) && time === start && first === "1" && pace === 60
@@ -45,7 +49,7 @@
       || (lot.source === "Drouot" && lot.auction_house === "Rhoswens"
         && sourceUrl === "https://www.bidsquare.com/auctions/rhoswens/the-winter-fine-art-rugs-auction-26016"
         && start === Date.UTC(2027, 0, 17, 18) && time === start && first === "100"
-          && pace === 60 && position < 356 && Number(printed) >= 100 && Number(printed) <= 550)
+        && pace === 60 && position < 355 && Number(printed) >= 100 && Number(printed) <= 550 && printed !== "465")
       || (lot.source === "Heritage" && sourceUrl === "https://movieposters.ha.com/c/auction-home.zx?saleNo=42196"
         && start === Date.UTC(2027, 0, 16, 18) && first === "8001" && pace === 94 && position <= 182
         && Number(printed) === 8001 + position)

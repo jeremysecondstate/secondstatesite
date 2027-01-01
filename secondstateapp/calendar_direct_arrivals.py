@@ -13,6 +13,7 @@ UTC = timezone.utc
 _DURAN = "https://fernandoduran.com/es/auctions/current-upcoming-auctions/subasta-de-ocasion-127.html"
 _TIROCHE = "https://www.tiroche.co.il/auction/369-israeli-international-art-en/part/2"
 _ARTLAROSA_202 = "https://www.artlarosa.com/uk/auction-0202/modern-art.asp?action=reset"
+_PATRIMONIA = "https://maison-vergeau.com/ventes/patrimonia-2"
 _DIRECT_805706 = "https://directauction.hibid.com/catalog/805706/january-9th--2027-live-and-online-auction--high-end-and-more-"
 # Session 1 in each compact catalog is consecutive. The proxy cutoff is
 # ten minutes before the live session, never the start for an estimate.
@@ -31,7 +32,7 @@ _HERITAGE = {
 def direct_estimate(lot):
     """Only count through verified consecutive parts of these catalogs."""
     source = getattr(lot, "source", "")
-    if source not in {"Fernando Durán", "Tiroche Auction House", "Heritage", "ArtLaRosa", "HiBid"}:
+    if source not in {"Fernando Durán", "Tiroche Auction House", "Heritage", "ArtLaRosa", "HiBid", "Maison Vergeau"}:
         return None
     event = lot.event_at
     printed = str(lot.lot_number)
@@ -49,7 +50,17 @@ def direct_estimate(lot):
                 and lot.lot_url.startswith(f"https://directauction.hibid.com/lot/{lot.source_lot_id}/")):
             return {"kind": "unavailable"}
         return None
-    if source == "ArtLaRosa":
+    if source == "Maison Vergeau":
+        # PATRIMONIA I, Nice at 14:00 CET. The last page includes the
+        # complete consecutive order: https://maison-vergeau.com/ventes/patrimonia-2?page=7
+        start = datetime(2027, 1, 14, 13, tzinfo=UTC)
+        if (lot.auction_house != source or lot.sale_url != _PATRIMONIA
+                or lot.is_all_day or event != start or number > 153
+                or lot.source_lot_id != f"patrimonia-2:{printed}"
+                or lot.lot_url != f"{_PATRIMONIA}/lots/{printed}"):
+            return None
+        first, evidence = 1, _PATRIMONIA
+    elif source == "ArtLaRosa":
         # Single live session at 17:00 CET. All five catalog pages run
         # consecutively, ending at 167. The item page countdown is for bids.
         # https://www.artlarosa.com/uk/auction-0202/modern-art.asp?pag=5

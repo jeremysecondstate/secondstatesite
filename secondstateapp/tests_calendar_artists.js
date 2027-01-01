@@ -8,6 +8,22 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("Maison Vergeau PATRIMONIA I starts with lot one at 5 AM Pacific", () => {
+  const zone = "America/Los_Angeles";
+  const sale = "https://maison-vergeau.com/ventes/patrimonia-2";
+  const start = "2027-01-14T13:00:00Z";
+  for (const [number, clock] of [["1", "5:00 AM"], ["7", "5:06 AM"], ["34", "5:33 AM"], ["153", "7:32 AM"]]) {
+    const card = {source: "Maison Vergeau", auction_house: "Maison Vergeau", artist: "Example", lot_number: number,
+      sale_url: sale, lot_url: sale + "/lots/" + number, event_at: start,
+      arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: "1",
+        preceding_lots: Number(number) - 1, lots_per_hour: 60, source_url: sale, basis: "Sale order"}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-15T13:00:00Z"}), null);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, sale_url: sale + "-other"}), null);
+  }
+});
+
 test("December 31 Pacific EBTH extensions cross the UTC year boundary", () => {
   const zone = "America/Los_Angeles";
   const cards = [
@@ -337,8 +353,9 @@ test("Rhoswens uses the house catalog order only for its January 17 session", ()
   for (const [number, position, clock] of [
     ["100", 0, "10:00 AM"], ["154", 54, "10:54 AM"], ["162", 62, "11:02 AM"],
     ["284", 182, "1:02 PM"], ["286", 183, "1:03 PM"], ["301", 198, "1:18 PM"],
-    ["487", 308, "3:08 PM"], ["488", 309, "3:09 PM"], ["494", 315, "3:15 PM"],
-    ["500", 316, "3:16 PM"], ["536", 341, "3:41 PM"], ["550", 355, "3:55 PM"],
+    ["464", 285, "2:45 PM"], ["466", 286, "2:46 PM"],
+    ["487", 307, "3:07 PM"], ["488", 308, "3:08 PM"], ["494", 314, "3:14 PM"],
+    ["500", 315, "3:15 PM"], ["536", 340, "3:40 PM"], ["550", 354, "3:54 PM"],
   ]) {
     const card = {source: "Drouot", auction_house: "Rhoswens", artist: "Example", lot_number: number,
       event_at: start, arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
