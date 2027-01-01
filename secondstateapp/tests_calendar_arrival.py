@@ -23,6 +23,22 @@ def source_lot(**changes):
 
 
 class JanuaryDirectTimingTests(SimpleTestCase):
+    def test_december_31_pacific_ebth_extensions_use_the_january_1_utc_slot(self):
+        for catalog, item, code, original, final in (
+            ("87928-killer-mod", "14664602", "ITMGV56936", "01:21", "01:25:47"),
+            ("89793-pop-portraits-big-sparkle", "14706877", "ITMGV41699", "00:48", "00:53:45"),
+            ("90770-this-week-s-sensational-finds", "14706892", "ITMGV41703", "01:21", "01:23:21"),
+        ):
+            lot = source_lot(source="EBTH", auction_house="EBTH", source_lot_id=item, lot_number=code,
+                             sale_url=f"https://www.ebth.com/sales/{catalog}",
+                             lot_url=f"https://www.ebth.com/items/{item}-print",
+                             event_at=datetime.fromisoformat(f"2027-01-01T{original}Z"))
+            clock = published_lot_arrival(lot)
+            self.assertTrue(clock["final_close"])
+            self.assertEqual(clock["at"], f"2027-01-01T{final}+00:00")
+            lot.event_at += timedelta(minutes=1)
+            self.assertNotIn("final_close", published_lot_arrival(lot))
+
     def test_bukowskis_spanish_duke_closes_at_1345_cet(self):
         lot = source_lot(source="Bukowskis", auction_house="Bukowskis", lot_number="1765738",
                          source_lot_id="1765738", event_at=datetime.fromisoformat("2027-01-07T12:45:00Z"),
@@ -59,6 +75,9 @@ class JanuaryDirectTimingTests(SimpleTestCase):
         self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
         lot.source_lot_id = "338048699"
         self.assertIsNone(sale_arrival_estimate(lot))
+        lot.lot_number, lot.source_lot_id = "231", "338140839"
+        lot.lot_url = "https://directauction.hibid.com/lot/338140839/ellen-lanyon--hand-colored-print--strange-games-"
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
 
     def test_january_7_fuji_listings_each_have_their_own_clock(self):
         for item, path, clock in (
@@ -132,11 +151,19 @@ class WinterCatalogClockTests(SimpleTestCase):
             lot.event_at = lot.event_at.replace(minute=closed + 1)
             self.assertEqual(published_lot_arrival(lot)["at"], lot.event_at.isoformat())
 
-    def test_january_six_and_seven_timed_lots_use_item_clocks(self):
+    def test_early_january_timed_lots_use_item_clocks(self):
         buk = "https://www.bukowskis.com/en"
         art = "https://artbid.pt/en"
         fuji = "https://www.fujiarts.com"
         for source, item, number, sale, link, at in (
+            ("ArtBid", "271581", "143", art + "/auction/5185/books",
+             art + "/lot/271581-guerreiro-e-monge-romance-historico", "05T00:11:00"),
+            ("ArtBid", "271719", "32", art + "/auction/5186/books",
+             art + "/lot/271719-alvaro-cunhal-desenhos-da-prisao", "05T22:15:30"),
+            ("ArtBid", "272104", "1", art + "/auction/5190/modern-contemporary-art",
+             art + "/lot/272104-vhils-1987-joana-vasconcelos-1971", "07T22:00:00"),
+            ("ArtBid", "272133", "48", art + "/auction/5190/modern-contemporary-art",
+             art + "/lot/272133-silva-palmeira-1934", "07T22:23:30"),
             ("ArtBid", "271967", "1", art + "/auction/5188/modern-contemporary-art",
              art + "/lot/271967-manuel-cargaleiro-1927-2024", "06T22:00:00"),
             ("ArtBid", "272029", "46", art + "/auction/5188/modern-contemporary-art",
@@ -699,6 +726,8 @@ class RunningOrderTests(SimpleTestCase):
             ("Lion and Unicorn", "D9VPNR01NX", "2027-01-03T17:00Z", 60, {"1": 0, "200": 199}),
             ("Cottone Auctions", "Q3KWMJBYMF", "2027-01-13T17:00Z", 80,
              {"1": 0, "48": 47, "77A": 77, "80A": 81, "81": 82, "149": 150, "160": 161, "379": 380}),
+            ("Williamson Auction Gallery", "7Y6B4B0LKD", "2027-01-14T15:30Z", 60,
+             {"1": 0, "181": 180, "491": 490, "580": None, "581": 579, "644": None, "646": 642, "700": 696}),
             ("Copake Auction Inc.", "XN2KONSLVV", "2027-02-12T15:00Z", 100,
              {"1": 0, "17A": 17, "498": 515, "680": 704}),
             ("Copake Auction Inc.", "U3NPFODR8L", "2027-02-13T15:00Z", 100,
@@ -961,7 +990,9 @@ class RunningOrderTests(SimpleTestCase):
             estimate = sale_arrival_estimate(lot)
             self.assertEqual((estimate["first_lot"], estimate["preceding_lots"]), ("7001", index))
         for day, catalog, number, first, index in (
-            (4, "190139", "950", "1", 951), (5, "190142", "1000", "1000", 0),
+            (4, "190139", "1", "1", 0), (4, "190139", "149", "1", 149),
+            (4, "190139", "151", "1", 150), (4, "190139", "950", "1", 950),
+            (5, "190142", "1000", "1000", 0),
             (5, "190142", "1030", "1000", 30), (5, "190142", "1919", "1000", 920),
         ):
             lot = source_lot(auction_house="Hannam's Auctioneers", lot_number=number,

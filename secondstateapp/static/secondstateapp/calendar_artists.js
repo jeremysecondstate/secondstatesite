@@ -78,12 +78,15 @@
   };
 
   const ebthFinalDays = new Map([
-    ["89788-the-modern-mix", 26], ["90062-eclectic-atelier", 26], ["90128-stately-living", 26],
-    ["89789-modern-estate", 27], ["89853-earthy-elegance", 27], ["89935-curated-world-masterpieces", 27],
-    ["89999-hobby-vault", 27], ["90129-timeless-charm", 27],
-    ["90752-landmark-encore", 28], ["89790-pop-art-retro-chic", 29],
-    ["89791-fine-modern-art", 30],
-    ["90298-literary-grand-tour-signed-first-editions-with-global-accoutrements", 31],
+    ["89788-the-modern-mix", "2026-12-26"], ["90062-eclectic-atelier", "2026-12-26"],
+    ["90128-stately-living", "2026-12-26"], ["89789-modern-estate", "2026-12-27"],
+    ["89853-earthy-elegance", "2026-12-27"], ["89935-curated-world-masterpieces", "2026-12-27"],
+    ["89999-hobby-vault", "2026-12-27"], ["90129-timeless-charm", "2026-12-27"],
+    ["90752-landmark-encore", "2026-12-28"], ["89790-pop-art-retro-chic", "2026-12-29"],
+    ["89791-fine-modern-art", "2026-12-30"],
+    ["90298-literary-grand-tour-signed-first-editions-with-global-accoutrements", "2026-12-31"],
+    ["87928-killer-mod", "2027-01-01"], ["89793-pop-portraits-big-sparkle", "2027-01-01"],
+    ["90770-this-week-s-sensational-finds", "2027-01-01"],
   ]);
 
   // December 2026 final clocks keyed to the original UTC slot and exact sale.
@@ -163,8 +166,9 @@
         // A verified final item clock can supersede the original 20-second grid.
         const sale = /^https:\/\/www\.ebth\.com\/sales\/([a-z0-9-]+)$/.exec(lot.sale_url);
         const day = sale && ebthFinalDays.get(sale[1]);
+        const midnight = day && Date.parse(day + "T00:00:00Z");
         if (kind !== "published_closing" || !/^https:\/\/www\.ebth\.com\/items\/\d+-/.test(sourceUrl)
-          || !day || time < Date.UTC(2026, 11, day) || at <= time || at >= Date.UTC(2026, 11, day, 3)) return null;
+          || !Number.isFinite(midnight) || time < midnight || at <= time || at >= midnight + 3 * 3600000) return null;
       } else if (lot.source === "EBTH" && kind === "published_closing" && time % 60000 === 0
         && /^https:\/\/www\.ebth\.com\/items\/\d+-/.test(sourceUrl)) {
         if (![0, 20000, 40000].includes(at - time)) return null;

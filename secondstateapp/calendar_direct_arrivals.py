@@ -45,7 +45,7 @@ def direct_estimate(lot):
         # https://www.auctionzip.com/auction-catalog/lot_ZGE8S6C9H2
         if (lot.auction_house == "Direct Auction Galleries, Inc." and lot.sale_url == _DIRECT_805706
                 and event == datetime(2027, 1, 9, 17, tzinfo=UTC) and not lot.is_all_day
-                and {"206": "337662253", "403": "338048698"}.get(printed) == lot.source_lot_id
+                and {"206": "337662253", "231": "338140839", "403": "338048698"}.get(printed) == lot.source_lot_id
                 and lot.lot_url.startswith(f"https://directauction.hibid.com/lot/{lot.source_lot_id}/")):
             return {"kind": "unavailable"}
         return None
@@ -547,6 +547,23 @@ _EBTH_FINAL_BY_DAY = {
         "14693956": ("90298-literary-grand-tour-signed-first-editions-with-global-accoutrements",
                      "ITMGV18935", "02:42:00", "02:42:37"),
     },
+    "2027-01-01": {
+        # Final saleEndsAt clocks on December 31 Pacific.
+        # https://www.ebth.com/items/14664602-alexander-calder-lithograph-poker-players-from-derriere-le-miroir
+        # https://www.ebth.com/items/14706877-joan-miro-color-lithograph-cover-for-derriere-le-miroir-1971
+        # https://www.ebth.com/items/14706892-alexander-calder-color-lithograph-for-derriere-le-miroir-1973
+        "14664602": ("87928-killer-mod", "ITMGV56936", "01:21:00", "01:25:47"),
+        "14664605": ("87928-killer-mod", "ITMGV56945", "01:22:00", "01:23:53"),
+        "14602868": ("87928-killer-mod", "ITMGU74357", "01:45:00", "01:50:37"),
+        "14677203": ("87928-killer-mod", "ITMGV85910", "01:52:00", "01:55:53"),
+        "14697225": ("87928-killer-mod", "ITMGV41069", "01:54:00", "01:55:54"),
+        "14697230": ("87928-killer-mod", "ITMGV41070", "01:54:00", "01:56:49"),
+        "14688855": ("87928-killer-mod", "ITMGV41039", "01:57:00", "02:01:36"),
+        "14685100": ("87928-killer-mod", "ITMGV79881", "02:00:00", "02:04:07"),
+        "14693953": ("87928-killer-mod", "ITMGV40663", "02:03:00", "02:10:39"),
+        "14706877": ("89793-pop-portraits-big-sparkle", "ITMGV41699", "00:48:00", "00:53:45"),
+        "14706892": ("90770-this-week-s-sensational-finds", "ITMGV41703", "01:21:00", "01:23:21"),
+    },
 }
 
 # Bukowskis publishes individual CET closes. The seven-digit item IDs are
@@ -667,6 +684,8 @@ _ARTBID_DAYS = {
     5182: "2027-01-03", 5184: "2027-01-04", 5185: "2027-01-04",
     # https://artbid.pt/en/auction/5188/modern-contemporary-art
     5188: "2027-01-06",
+    # https://artbid.pt/en/auction/5190/modern-contemporary-art
+    5190: "2027-01-07",
 }
 
 # Use date_end_lot on each finished item. The sale preview can still show
@@ -729,11 +748,15 @@ def _timed_kind(lot, event, link):
     elif lot.auction_house != source:
         return None
     elif source == "ArtBid":
-        # January 5–6 Books and Art & Decoration. Each item's date_end_lot
-        # already includes its position in the timed sale.
+        # The January 4 Books sale crosses midnight UTC. Each item's
+        # date_end_lot already includes its position in the timed sale.
         if (sale, str(lot.source_lot_id), str(lot.lot_number), event, lot.lot_url) in {
+            ("https://artbid.pt/en/auction/5185/books", "271581", "143", datetime(2027, 1, 5, 0, 11, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271581-guerreiro-e-monge-romance-historico"),
             ("https://artbid.pt/en/auction/5186/books", "271811", "6", datetime(2027, 1, 5, 22, 2, 30, tzinfo=UTC),
              "https://artbid.pt/en/lot/271811-jose-de-guimaraes"),
+            ("https://artbid.pt/en/auction/5186/books", "271719", "32", datetime(2027, 1, 5, 22, 15, 30, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271719-alvaro-cunhal-desenhos-da-prisao"),
             ("https://artbid.pt/en/auction/5187/art-decoration", "271918", "65", datetime(2027, 1, 5, 23, 32, tzinfo=UTC),
              "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica"),
             ("https://artbid.pt/en/auction/5187/art-decoration", "271943", "87", datetime(2027, 1, 5, 23, 43, tzinfo=UTC),

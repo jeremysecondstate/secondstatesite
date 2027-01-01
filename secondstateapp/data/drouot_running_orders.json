@@ -141,7 +141,8 @@
     "house": "Hannam's Auctioneers",
     "start": "2027-01-04T09:30:00+00:00",
     "url": "https://drouot.com/en/v/190139",
-    "order": "1..74 74-A 75..899 899-A 900..999"
+    "withdrawal_url": "https://drouot.com/en/l/36586975-withdrawn",
+    "order": "1..74 74-A 75..149 151..899 899-A 900..999"
   },
   {
     "catalog": "189569",

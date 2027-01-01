@@ -8,6 +8,39 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("December 31 Pacific EBTH extensions cross the UTC year boundary", () => {
+  const zone = "America/Los_Angeles";
+  const cards = [
+    ["14664602", "ITMGV56936", "01:21", "01:25:47", "5:25:47 PM"],
+    ["14664605", "ITMGV56945", "01:22", "01:23:53", "5:23:53 PM"],
+  ].map(([id, number, initial, final, label]) => {
+    const url = "https://www.ebth.com/items/" + id + "-print";
+    const card = {source: "EBTH", artist: id, lot_number: number, lot_url: url, event_at: "2027-01-01T" + initial + "Z",
+      sale_url: "https://www.ebth.com/sales/87928-killer-mod",
+      arrival_schedule: {kind: "published_closing", final_close: true, lot_number: number, source_url: url,
+        at: "2027-01-01T" + final + "Z"}};
+    assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2026-12-31T01:21Z"}), null);
+    return card;
+  });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards), "arrival_asc")),
+    ["14664605", "14664602"]);
+});
+
+test("Williamson counts catalog positions from 7:30 AM Pacific and skips absent numbers", () => {
+  const start = "2027-01-14T15:30:00Z";
+  for (const [number, position, label] of [["1", 0, "7:30 AM"], ["491", 490, "3:40 PM"], ["646", 642, "6:12 PM"]]) {
+    const card = {source: "Invaluable", artist: "Example", lot_number: number, event_at: start,
+      arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number, first_lot: "1",
+        preceding_lots: position, lots_per_hour: 60, basis: "Catalog order",
+        source_url: "https://www.auctionzip.com/auction-catalog/lot_7Y6B4B0LKD"}};
+    assert.equal(CalendarArtists.formatLotArrival(card, "America/Los_Angeles"), label);
+    assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], "America/Los_Angeles"), label);
+    assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-15T15:30:00Z"}), null);
+  }
+});
+
 test("ArtLaRosa 202 uses the single January 8 session and HiBid keeps an unknown order", () => {
   const sale = "https://www.artlarosa.com/uk/auction-0202/modern-art.asp?action=reset";
   const start = "2027-01-08T16:00:00Z";
@@ -37,6 +70,9 @@ test("Cuxhaven ended listings and January print closes never add the item ID", (
   assert.equal(CalendarArtists.lotArrivalDetails(unknown), null);
   for (const [source, number, at, url, label] of [
     [house, "15511", "2026-12-29T16:24:43Z", sale, "8:24 AM"],
+    ["ArtBid", "143", "2027-01-05T00:11Z",
+      "https://artbid.pt/en/lot/271581-guerreiro-e-monge-romance-historico", "4:11 PM"],
+    ["ArtBid", "48", "2027-01-07T22:23:30Z", "https://artbid.pt/en/lot/272133-silva-palmeira-1934", "2:23:30 PM"],
     ["Bukowskis", "1765476", "2027-01-05T16:28Z",
       "https://www.bukowskis.com/en/lots/1765476-antoni-tapies-pointilles", "8:28 AM"],
     ["Bukowskis", "1757548", "2027-01-06T17:56Z",
@@ -727,6 +763,9 @@ test("Trillium starts at 7001 and Hannam's second session resets the offset", ()
     ["7001", "7001", 0, "2027-01-02T15:00Z", "www.auctionzip.com/auction-catalog/lot_E93O6GXXQQ", "7:00 AM"],
     ["7001", "7024", 23, "2027-01-02T15:00Z", "www.auctionzip.com/auction-catalog/lot_E93O6GXXQQ", "7:23 AM"],
     ["1", "677", 339, "2027-01-09T15:00Z", "www.liveauctioneers.com/catalog/442406_january-9-estate-auction/", "12:39 PM"],
+    ["1", "1", 0, "2027-01-04T09:30Z", "drouot.com/en/v/190139", "1:30 AM"],
+    ["1", "162", 161, "2027-01-04T09:30Z", "drouot.com/en/v/190139", "4:11 AM"],
+    ["1", "950", 950, "2027-01-04T09:30Z", "drouot.com/en/v/190139", "5:20 PM"],
     ["1000", "1030", 30, "2027-01-05T09:30Z", "drouot.com/en/v/190142", "2:00 AM"],
   ]) {
     const card = {event_at: start, lot_number: lot, arrival_estimate: {

@@ -339,7 +339,7 @@
     "schedule_url": "https://www.directauction.com/upcmg.html",
     "hibid_url": "https://chicago.hibid.com/catalog/805706/january-9th--2027-live-and-online-auction--high-end-and-more-",
     "liveauctioneers_url": "https://www.liveauctioneers.com/catalog/443552_live-and-online-auction-high-end-and-more/",
-    "note": "The house lists one live session at 11 AM Central. The platforms show different subsets. HiBid includes lot 9 between 8 and 10, Invaluable omits 9 and LiveAuctioneers jumps from 8 to 182. The full running order is unconfirmed."
+    "note": "The house lists one live session at 11 AM Central. AuctionZip and LiveAuctioneers jump from 14 to 32. The HiBid absentee catalog also lists 15 through 20. The full running order is unconfirmed."
   },
   {
     "catalog": "OPJ5PXFUXA",
@@ -520,6 +520,15 @@
     "photo_prefix": "/housePhotos/aandoauctions/11/824711/H5512",
     "order": "1..301 305..306",
     "url": "https://www.auctionzip.com/auction-catalog/lot_98ZSGGDBO1"
+  },
+  {
+    "catalog": "7Y6B4B0LKD",
+    "house": "Williamson Auction Gallery",
+    "start": "2027-01-14T15:30:00Z",
+    "photo_prefix": "/housePhotos/williamsonauctiongallery/74/824874/H23170",
+    "order": "1..579 581..643 646..700",
+    "order_url": "https://bid.williamsonauctiongallery.com/auctions/williamson-auction/out-with-the-old-bid-on-the-new-26147/catalog",
+    "url": "https://www.auctionzip.com/auction-catalog/lot_7Y6B4B0LKD"
   },
   {
     "catalog": "FCAAFYB373",
