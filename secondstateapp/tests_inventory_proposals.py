@@ -41,7 +41,7 @@ class InventoryProposalTests(SimpleTestCase):
         self.first = dict(id="SS-1", artist="León, María", title="Coast", year="1970", medium="Etching",
                           cost=87654, low=91234, high=99876, vendor="Private vendor",
                           edition="Supplier Lot 411", location="Vault A", review="Check invoice")
-        self.second = {**self.first, "id": "SS-2"}
+        self.second = {**self.first, "id": "SS-2", "low": 125.50, "high": 320}
         self.third = dict(id="SS-3", artist="Yu, Lee", title="Beacon", medium="Woodcut")
         self.write_books([self.third, self.second, self.first])
         stream = BytesIO()
@@ -66,7 +66,7 @@ class InventoryProposalTests(SimpleTestCase):
     def assert_recipient_safe(self, text):
         text = text.replace(",", "")
         for private in ("Private vendor", "Supplier Lot 411", "Vault A", "Check invoice", "87654",
-                        "91234", "99876", "Estimate:", "Total:", "Excluded work"):
+                        "Excluded work"):
             self.assertNotIn(private, text)
 
     def render_pdf(self, pages, **params):
@@ -192,6 +192,41 @@ class InventoryProposalTests(SimpleTestCase):
         self.assertIn("First impression.", text)
         self.assertIn("Second impression.", text)
         self.assertIn("Beacon", text)
+
+    def test_appraisal_ranges_come_from_each_live_book_row(self):
+        summary = "Subtotal (2 of 3 works): $91,359.50–$100,196"
+        page = self.client.get(self.workspace)
+        self.assertContains(page, "1 estimate pending")
+        self.assertContains(page, 'data-low="12550" data-high="32000"')
+        self.assertContains(page, summary)
+        self.assertContains(page, "Estimate: $91,234–$99,876")
+        _, text = self.render_pdf(3)
+        self.assertEqual(text.count("Estimate: "), 3)
+        self.assertIn("First impression.\nEstimate: $91,234–$99,876", text)
+        self.assertIn("Second impression.\nEstimate: $125.50–$320", text)
+        self.assertTrue(text.endswith("Estimate: Pending\n" + summary))
+        self.write_books([{**self.first, "low": 200, "high": 400}])
+        _, text = self.render_pdf(1)
+        self.assertTrue(text.endswith("Estimate: $200–$400"))
+        self.assertNotIn("91,234", text)
+
+    def test_selection_totals_exclude_unselected_and_pending_works(self):
+        _, text = self.render_pdf(2, work=["SS-1", "SS-2", "SS-2"])
+        self.assertTrue(text.endswith("Total: $91,359.50–$100,196"))
+        _, text = self.render_pdf(2, work=["SS-2", "SS-3"])
+        self.assertTrue(text.endswith("Subtotal (1 of 2 works): $125.50–$320"))
+        self.assertNotIn("91,234", text)
+        _, text = self.render_pdf(1, work="SS-3")
+        self.assertTrue(text.endswith("Estimate: Pending"))
+        self.assertNotIn("$", text)
+
+    def test_invalid_or_incomplete_ranges_never_generate_a_total(self):
+        for low, high in [(1, None), (0, 10), (3, 2), ("Pending", 50), ("NaN", 5), (20, "Infinity")]:
+            with self.subTest(low=low, high=high):
+                self.write_books([{**self.first, "low": low, "high": high}, self.third])
+                _, text = self.render_pdf(2)
+                self.assertEqual(text.count("Estimate: Pending"), 2)
+                self.assertNotIn("$", text)
 
     def test_single_and_repeated_selection_export_each_requested_id_once(self):
         data, text = self.render_pdf(1, work="SS-2")

@@ -224,7 +224,7 @@ def _build_pdf(context):
     from reportlab.lib.enums import TA_CENTER
     from reportlab.lib.pagesizes import letter
     from reportlab.lib.styles import ParagraphStyle
-    from reportlab.platypus import HRFlowable, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer
+    from reportlab.platypus import HRFlowable, KeepInFrame, KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer
 
     output = BytesIO()
     doc = SimpleDocTemplate(output, pagesize=letter, leftMargin=66, rightMargin=66, topMargin=65,
@@ -247,23 +247,28 @@ def _build_pdf(context):
         if inventory:
             heading.catalog_bookmark = (f"print-{i}", f"{entry.artist} — {entry.title}")
         story.append(heading)
+        content = []
         if entry.photo_url:
-            story += [_photo(entry, inventory=inventory), Spacer(1, 17)]
+            content += [_photo(entry, inventory=inventory), Spacer(1, 17)]
         title = f"<b>{plain(entry.title)}</b>" + (f", {plain(entry.year_text)}" if entry.year_text else "")
         facts = [title] + [plain(value) for value in (entry.medium, entry.dimensions, entry.edition) if value]
-        story.append(Paragraph("<br/>".join(facts), body))
+        content.append(Paragraph("<br/>".join(facts), body))
         for label, value in (("", entry.object_notes), ("Condition", entry.condition),
                              ("Provenance", entry.provenance), ("Literature", entry.literature),
                              ("", entry.description)):
             if value:
-                story.append(Paragraph((f"{label}: " if label else "") + plain(value), body))
-        if inventory:
-            continue
+                content.append(Paragraph((f"{label}: " if label else "") + plain(value), body))
         closing = [Paragraph(f"Estimate: {entry.estimate}", body)]
-        if i == len(context["entries"]) - 1:
+        summary = context["estimate_summary"] if inventory else f"Total: {context['total']}"
+        if summary and i == len(context["entries"]) - 1:
             closing += [HRFlowable(width="100%", thickness=.4, color=colors.lightgrey, spaceAfter=8),
-                        Paragraph(f"Total: {context['total']}", total)]
-        story.append(KeepTogether(closing))
+                        Paragraph(summary, total)]
+        if inventory:
+            # Keep every print on one page, even when a long entry ends a selection.
+            story.append(KeepInFrame(0, 0, content + closing, mode="shrink"))
+        else:
+            story.extend(content)
+            story.append(KeepTogether(closing))
     if inventory:
         def add_bookmark(flowable):
             if hasattr(flowable, "catalog_bookmark"):

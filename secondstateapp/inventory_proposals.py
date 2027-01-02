@@ -1,5 +1,6 @@
 """Staff inventory proposals. The books own membership, never recipient copy."""
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from io import BytesIO
 import json
 import re
@@ -14,7 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 from . import capital_snapshot
-from .consignment_proposals import ProposalPhotoError, _build_pdf
+from .consignment_proposals import ProposalPhotoError, _build_pdf, _range
 
 SHEET = "Fall Inventory"
 TEMPLATE = "calendar/inventory_proposals.html"
@@ -28,6 +29,7 @@ class Print:
     year_text: str
     medium: str
     page_url: str
+    estimate_cents: tuple[int, int] | None = None
     dimensions: str = ""
     edition: str = ""
     object_notes: str = ""
@@ -37,6 +39,27 @@ class Print:
     description: str = ""
     photo_url: str = ""
     photo_data: bytes = b""
+
+    @property
+    def estimate(self):
+        return _usd_range(*self.estimate_cents) if self.estimate_cents else "Pending"
+
+
+def _usd_range(low, high):
+    return _range(Decimal(low) / 100, Decimal(high) / 100)
+
+
+def _estimate_cents(row):
+    # Only the synced Fall Inventory appraisal columns (K and L) are recipient-facing.
+    try:
+        low, high = (Decimal(str(row.get(key))) for key in ("low", "high"))
+        if low.is_finite() and high.is_finite() and 0 < low <= high:
+            cents = (low * 100, high * 100)
+            if all(value == value.to_integral_value() for value in cents):
+                return tuple(map(int, cents))
+    except InvalidOperation:
+        pass
+    return None
 
 
 def catalog_path():
@@ -79,6 +102,7 @@ def _entries(rows, package, *, export=False):
         copy = _reviewed(row, reviewed)
         entry = Print(
             pk=key, artist=copy.get("artist") or _artist(row["artist"]),
+            estimate_cents=_estimate_cents(row),
             title=copy.get("title") or row["title"], year_text=copy.get("year_text") or row.get("year", ""),
             medium=copy.get("medium") or row.get("medium", ""),
             page_url=reverse("inventory_proposals") + "?" + urlencode({"work": key}),
@@ -96,7 +120,15 @@ def _entries(rows, package, *, export=False):
 
 
 def pdf_context(entries):
-    return dict(inventory=True, house_name="SecondState", season_label="Inventory Proposal Catalog", entries=entries)
+    # Sum only the works in this packet, after selection and deduplication.
+    priced = [entry.estimate_cents for entry in entries if entry.estimate_cents]
+    summary = ""
+    if len(entries) > 1 and priced:
+        low, high = zip(*priced)
+        label = "Total" if len(priced) == len(entries) else f"Subtotal ({len(priced)} of {len(entries)} works)"
+        summary = f"{label}: {_usd_range(sum(low), sum(high))}"
+    return dict(inventory=True, house_name="SecondState", season_label="Inventory Proposal Catalog",
+                entries=entries, estimate_summary=summary)
 
 
 def _context(request, *, export=False):
@@ -124,6 +156,7 @@ def _context(request, *, export=False):
     return dict(**pdf_context(entries), entry=entries[index], position=index + 1,
                 previous=entries[index - 1] if index else None,
                 following=entries[index + 1] if index + 1 < len(entries) else None,
+                unpriced=[entry for entry in entries if not entry.estimate_cents],
                 missing=[entry for entry in entries if not entry.photo_url])
 
 

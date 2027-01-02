@@ -14,9 +14,27 @@
   const list = find(".proposal-list");
   const active = () => rows.find(row => row.link.hasAttribute("aria-current"));
 
+  function estimateSummary(selected) {
+    if (!selected.length) return "";
+    const priced = selected.filter(row => row.check.dataset.low);
+    if (!priced.length) return "Estimate pending";
+    const sum = key => {
+      const cents = priced.reduce((total, row) => total + Number(row.check.dataset[key]), 0);
+      return (cents / 100).toLocaleString("en-US", {
+        style: "currency", currency: "USD", minimumFractionDigits: cents % 100 ? 2 : 0,
+      });
+    };
+    const label = priced.length === selected.length
+      ? (selected.length === 1 ? "Estimate" : "Total")
+      : `Subtotal (${priced.length} of ${selected.length} works)`;
+    return `${label}: ${sum("low")}–${sum("high")}`;
+  }
+
   function selection() {
-    const count = rows.filter(row => row.check.checked).length;
+    const selected = rows.filter(row => row.check.checked);
+    const count = selected.length;
     find("#selected-count").textContent = count + " selected";
+    find("#selection-estimate").textContent = estimateSummary(selected);
     form.querySelector("[type=submit]").disabled = clear.disabled = !count;
     select.disabled = rows.every(row => row.li.hidden || row.check.checked);
   }

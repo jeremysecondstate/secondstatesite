@@ -10,8 +10,10 @@
   {% if entry.provenance %}<p>Provenance: {{ entry.provenance|linebreaksbr }}</p>{% endif %}
   {% if entry.literature %}<p>Literature: {{ entry.literature|linebreaksbr }}</p>{% endif %}
   {% if entry.description %}<p>{{ entry.description|linebreaksbr }}</p>{% endif %}
-  {% if not inventory %}
   <p>Estimate: {{ entry.estimate|default:"Pending" }}</p>
+  {% if inventory %}
+    {% if estimate_summary and entry == entries|last %}<p class="proposal-sheet-total">{{ estimate_summary }}</p>{% endif %}
+  {% else %}
   {% if not following %}<p class="proposal-sheet-total">Total: {{ total|default:"Pending" }}</p>{% endif %}
   {% endif %}
 </article>

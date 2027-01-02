@@ -16,7 +16,8 @@
     <div>
       <span class="proposal-label">SecondState / Consignment</span>
       <h1 id="page-title">Inventory Proposal Catalog</h1>
-      <p>Fall Inventory{% if entries %} · {{ entries|length }} work{{ entries|pluralize }} · No prices or internal notes in the PDF{% endif %}</p>
+      <p>Fall Inventory{% if entries %} · {{ entries|length }} work{{ entries|pluralize }} · Estimates in USD{% endif %}</p>
+      {% if estimate_summary %}<p>{{ estimate_summary }}</p>{% endif %}
     </div>
     {% if entries %}<a class="proposal-download" href="{% url 'inventory_proposal_pdf' %}">Download full PDF ↓</a>{% endif %}
   </header>
@@ -25,6 +26,10 @@
     {% if missing %}<details class="proposal-warning">
       <summary>{{ missing|length }} work{{ missing|pluralize }} will export without a photograph</summary>
       <ul>{% for item in missing %}<li><a href="{{ item.page_url }}" data-preview>{{ item.artist }} · {{ item.title }}</a></li>{% endfor %}</ul>
+    </details>{% endif %}
+    {% if unpriced %}<details class="proposal-warning">
+      <summary>{{ unpriced|length }} estimate{{ unpriced|pluralize }} pending · Excluded from totals</summary>
+      <ul>{% for item in unpriced %}<li><a href="{{ item.page_url }}" data-preview>{{ item.artist }} · {{ item.title }}</a></li>{% endfor %}</ul>
     </details>{% endif %}
     <div class="proposal-grid">
       <form class="proposal-roster" action="{% url 'inventory_proposal_pdf' %}" method="get">
@@ -41,7 +46,8 @@
         <ol class="proposal-list">
           {% for item in entries %}
             <li>
-              <input type="checkbox" name="work" value="{{ item.pk }}" aria-label="Include {{ item.title }} by {{ item.artist }}">
+              <input type="checkbox" name="work" value="{{ item.pk }}" aria-label="Include {{ item.title }} by {{ item.artist }}"
+                     {% if item.estimate_cents %}data-low="{{ item.estimate_cents.0|stringformat:'d' }}" data-high="{{ item.estimate_cents.1|stringformat:'d' }}"{% endif %}>
               <a href="{{ item.page_url }}" data-preview {% if item.pk == entry.pk %}aria-current="page"{% endif %}>
                 {% if item.photo_url %}<img src="{{ item.photo_url }}" alt="" loading="lazy">{% else %}<span></span>{% endif %}
                 <span><strong>{{ item.title }}</strong><small>{{ item.artist }}</small></span>
@@ -54,6 +60,7 @@
         <div class="inventory-export">
           <button type="submit" class="proposal-download">Download selected PDF ↓</button>
           <span id="selected-count" aria-live="polite"></span>
+          <span id="selection-estimate" aria-live="polite"></span>
         </div>
       </form>
       <section class="proposal-stage" aria-label="Recipient preview">
