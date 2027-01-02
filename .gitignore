@@ -12,6 +12,10 @@ __pycache__/
 staticfiles/
 media/
 private_data/
+# Staff inventory exports may include unpublished photographs.
+/output/pdf/SecondState Inventory Catalog.html
+/output/pdf/SecondState Inventory Proposal Catalog.pdf
+/output/pdf/SecondState Individual Proposals.zip
 # Coordinate staff references and local proof contain private receiving details.
 docs/cardboardsandwich.md
 docs/coordinate-playbook.md

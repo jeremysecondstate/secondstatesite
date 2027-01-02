@@ -1,0 +1,40 @@
+.inventory, .inventory * { box-sizing: border-box; }
+.inventory .proposal-roster { min-width: 0; }
+.inventory button:enabled { cursor: pointer; }
+.inventory :focus-visible { outline: 2px solid #806038; outline-offset: 2px; }
+.inventory .proposal-list [hidden], .inventory [hidden] { display: none; }
+.inventory-search input {
+  width: 100%; padding: 10px 12px; margin: 6px 0; background: #fffcf6; color: inherit;
+  font: inherit; border: 1px solid #aba391; border-radius: 2px;
+}
+.inventory-tools, .inventory-export {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; padding: 6px 0;
+}
+.inventory-tools span { margin-right: auto; }
+.inventory-tools button { background: none; color: #694c28; border: 0; padding: 3px; text-decoration: underline; text-underline-offset: .2em; }
+.inventory .proposal-list { margin: 0; max-height: clamp(245px, 100vh - 540px, 630px); overflow-y: auto; overscroll-behavior: contain; }
+.inventory .proposal-list li:not([hidden]) { display: grid; grid-template-columns: 26px 1fr; align-items: center; }
+.inventory .proposal-list li:hover { background: #ebe7dc; }
+.inventory .proposal-list input { width: 16px; height: 16px; margin-left: 4px; accent-color: #4c503e; cursor: pointer; }
+.inventory .proposal-list a { font-size: 14px; line-height: 1.35; }
+.inventory .proposal-list small { margin-top: 3px; }
+.inventory .proposal-list a:focus-visible { outline-offset: -2px; }
+.inventory .proposal-download { border: 0; border-radius: 2px; font-weight: 600; }
+.inventory .proposal-download:hover { background: #363a2b; }
+.inventory .proposal-download:disabled { opacity: .56; cursor: default; }
+.inventory-export { padding-top: 14px; border-top: 1px solid #bcb6a6; }
+.inventory .proposal-sheet { container-type: inline-size; padding: clamp(26px, 4.6vw, 68px); }
+.inventory .proposal-object { max-width: 90%; max-height: 65cqw; }
+.inventory .proposal-stage > a { display: block; margin: 14px auto 0; width: fit-content; font-size: 13px; }
+@media (max-width: 900px) {
+  .inventory .proposal-grid { grid-template-columns: minmax(235px, .8fr) minmax(0, 1.35fr); gap: 16px; }
+  .inventory .proposal-sheet { padding: 24px; }
+}
+@media (max-width: 700px) {
+  header.nav { position: static; flex-wrap: wrap; gap: 8px; }
+  header.nav nav { gap: 4px 10px; }
+  header.nav nav a { padding: 5px 0; font-size: 14px; }
+  .inventory .proposal-grid { grid-template-columns: minmax(0, 1fr); }
+  .inventory .proposal-list { max-height: 225px; }
+  .inventory .proposal-stage { scroll-margin-top: 12px; }
+}

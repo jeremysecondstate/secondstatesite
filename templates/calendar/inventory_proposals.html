@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Inventory Proposal Catalog · SecondState{% endblock %}
+{% block extra_css %}
+  <link rel="stylesheet" href="{% static 'secondstateapp/consignment_proposals.css' %}">
+  <link rel="stylesheet" href="{% static 'secondstateapp/inventory_proposals.css' %}">
+{% endblock %}
+{% block main_class %}proposal-shell{% endblock %}
+{% block content %}
+<section class="proposals inventory" aria-labelledby="page-title">
+  <nav class="proposal-back" aria-label="Catalog navigation">
+    <a href="{% url 'auction_calendar' %}">← Auction Calendar</a>
+    <a href="{% url 'calendar_consignment_proposals' %}">House proposals →</a>
+  </nav>
+  <header class="proposal-heading">
+    <div>
+      <span class="proposal-label">SecondState / Consignment</span>
+      <h1 id="page-title">Inventory Proposal Catalog</h1>
+      <p>Fall Inventory{% if entries %} · {{ entries|length }} work{{ entries|pluralize }} · No prices or internal notes in the PDF{% endif %}</p>
+    </div>
+    {% if entries %}<a class="proposal-download" href="{% url 'inventory_proposal_pdf' %}">Download full PDF ↓</a>{% endif %}
+  </header>
+  {% if error %}<p class="proposal-warning" role="alert">{{ error }}</p>{% endif %}
+  {% if entries %}
+    {% if missing %}<details class="proposal-warning">
+      <summary>{{ missing|length }} work{{ missing|pluralize }} will export without a photograph</summary>
+      <ul>{% for item in missing %}<li><a href="{{ item.page_url }}" data-preview>{{ item.artist }} · {{ item.title }}</a></li>{% endfor %}</ul>
+    </details>{% endif %}
+    <div class="proposal-grid">
+      <form class="proposal-roster" action="{% url 'inventory_proposal_pdf' %}" method="get">
+        <input type="hidden" name="scope" value="selection">
+        <div class="inventory-search" hidden>
+          <label class="proposal-label" for="find-work">Find a work</label>
+          <input type="search" id="find-work" placeholder="Artist or title" autocomplete="off">
+        </div>
+        <div class="inventory-tools">
+          <span class="proposal-label" aria-live="polite" id="inventory-count">{{ entries|length }} works</span>
+          <button type="button" id="select-visible" hidden>Select all</button>
+          <button type="reset" id="clear-selection" hidden>Clear</button>
+        </div>
+        <ol class="proposal-list">
+          {% for item in entries %}
+            <li>
+              <input type="checkbox" name="work" value="{{ item.pk }}" aria-label="Include {{ item.title }} by {{ item.artist }}">
+              <a href="{{ item.page_url }}" data-preview {% if item.pk == entry.pk %}aria-current="page"{% endif %}>
+                {% if item.photo_url %}<img src="{{ item.photo_url }}" alt="" loading="lazy">{% else %}<span></span>{% endif %}
+                <span><strong>{{ item.title }}</strong><small>{{ item.artist }}</small></span>
+              </a>
+              <template>{% include "calendar/_proposal_sheet.html" with entry=item %}</template>
+            </li>
+          {% endfor %}
+        </ol>
+        <p id="no-results" hidden>No matching works. Try another artist or title.</p>
+        <div class="inventory-export">
+          <button type="submit" class="proposal-download">Download selected PDF ↓</button>
+          <span id="selected-count" aria-live="polite"></span>
+        </div>
+      </form>
+      <section class="proposal-stage" aria-label="Recipient preview">
+        <div class="proposal-page-controls">
+          <span>Recipient preview · US Letter</span>
+          <nav aria-label="Browse works">
+            <a data-preview id="previous-work" {% if previous %}href="{{ previous.page_url }}"{% else %}hidden{% endif %} aria-label="Previous work">←</a>
+            <span aria-live="polite">Work <span id="work-number">{{ position }}</span> of {{ entries|length }}</span>
+            <a data-preview id="next-work" {% if following %}href="{{ following.page_url }}"{% else %}hidden{% endif %} aria-label="Next work">→</a>
+          </nav>
+        </div>
+        {% include "calendar/_proposal_sheet.html" %}
+        <a id="single-work" href="{% url 'inventory_proposal_pdf' %}?work={{ entry.pk|urlencode }}">Download this work ↓</a>
+      </section>
+    </div>
+  {% elif not error %}
+    <div class="proposal-empty"><h2>No works in Fall Inventory</h2></div>
+  {% endif %}
+</section>
+{% endblock %}
+{% block extra_js %}<script defer src="{% static 'secondstateapp/inventory_proposals.js' %}"></script>{% endblock %}

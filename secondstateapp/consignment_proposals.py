@@ -160,14 +160,23 @@ def _photo_bytes(url):
     return read_auction_photo(remote)
 
 
-def _photo(entry):
+def _photo(entry, *, inventory=False):
     from reportlab.platypus import Image
 
     try:
-        with PILImage.open(BytesIO(_photo_bytes(entry.photo_url))) as original:
+        content = entry.photo_data if inventory else _photo_bytes(entry.photo_url)
+        with PILImage.open(BytesIO(content)) as original:
             if (original.format not in {"JPEG", "PNG", "WEBP"} or original.width * original.height > 20_000_000
                     or min(original.size) < 9 or getattr(original, "is_animated", False)):
                 raise ProposalPhotoError("Unsupported photograph.")
+            if inventory:
+                # The private catalog compiler already strips metadata and normalizes orientation.
+                if original.format != "JPEG":
+                    raise ProposalPhotoError("Unsupported catalog photograph.")
+                original.load()
+                scale = min(420 / original.width, 306 / original.height, 1)
+                return Image(BytesIO(content), width=original.width * scale, height=original.height * scale,
+                             hAlign="LEFT")
             oriented = ImageOps.exif_transpose(original)
             oriented.thumbnail((1400, 1400))
             pixels = oriented.convert("RGBA")
@@ -229,11 +238,17 @@ def _build_pdf(context):
     def plain(value):
         return "<br/>".join(escape(line) for line in value.splitlines())
 
+    inventory = context.get("inventory", False)
     story = []
     for i, entry in enumerate(context["entries"]):
         if i:
             story.append(PageBreak())
-        story += [Paragraph(plain(entry.artist), name), _photo(entry), Spacer(1, 17)]
+        heading = Paragraph(plain(entry.artist), name)
+        if inventory:
+            heading.catalog_bookmark = (f"print-{i}", f"{entry.artist} — {entry.title}")
+        story.append(heading)
+        if entry.photo_url:
+            story += [_photo(entry, inventory=inventory), Spacer(1, 17)]
         title = f"<b>{plain(entry.title)}</b>" + (f", {plain(entry.year_text)}" if entry.year_text else "")
         facts = [title] + [plain(value) for value in (entry.medium, entry.dimensions, entry.edition) if value]
         story.append(Paragraph("<br/>".join(facts), body))
@@ -242,12 +257,32 @@ def _build_pdf(context):
                              ("", entry.description)):
             if value:
                 story.append(Paragraph((f"{label}: " if label else "") + plain(value), body))
+        if inventory:
+            continue
         closing = [Paragraph(f"Estimate: {entry.estimate}", body)]
         if i == len(context["entries"]) - 1:
             closing += [HRFlowable(width="100%", thickness=.4, color=colors.lightgrey, spaceAfter=8),
                         Paragraph(f"Total: {context['total']}", total)]
         story.append(KeepTogether(closing))
-    doc.build(story)
+    if inventory:
+        def add_bookmark(flowable):
+            if hasattr(flowable, "catalog_bookmark"):
+                key, label = flowable.catalog_bookmark
+                doc.canv.bookmarkPage(key)
+                doc.canv.addOutlineEntry(label, key)
+
+        def footer(canvas, document):
+            canvas.saveState()
+            canvas.setFillColor(colors.HexColor("#59574f"))
+            canvas.setFont(serif, 10)
+            canvas.drawString(72, 40, "SecondState   /   Fine Art Prints")
+            canvas.drawRightString(letter[0] - 72, 40, str(document.page))
+            canvas.restoreState()
+
+        doc.afterFlowable = add_bookmark
+        doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    else:
+        doc.build(story)
     output.seek(0)
     return output
 

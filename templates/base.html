@@ -29,6 +29,7 @@
         {% if user.is_staff %}
           <a href="{% url 'capital_dashboard' %}">Capital Dashboard</a>
           <a href="{% url 'auction_calendar' %}">Auction Calendar</a>
+          <a href="{% url 'inventory_proposals' %}"{% if request.resolver_match.url_name == 'inventory_proposals' %} aria-current="page"{% endif %}>Inventory Catalog</a>
         {% endif %}
         <a href="{% url 'account_profile' %}">My Profile</a>
         <a href="{% url 'public_profile' user.username %}">Public Page</a>

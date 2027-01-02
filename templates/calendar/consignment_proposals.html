@@ -54,21 +54,7 @@
           <span>Work {{ position }} of {{ entries|length }}</span>
           {% if following %}<a href="{{ following.page_url }}" aria-label="Next work">→</a>{% endif %}
         </nav></div>
-        <article class="proposal-sheet" aria-label="Proposal entry for {{ entry.artist }}">
-          <h2>{{ entry.artist }}</h2>
-          {% if entry.photo_url %}<img class="proposal-object" src="{{ entry.photo_url }}" alt="{{ entry.title }} by {{ entry.artist }}" referrerpolicy="no-referrer">{% endif %}
-          <p><b>{{ entry.title }}</b>{% if entry.year_text %}, {{ entry.year_text }}{% endif %}
-            {% if entry.medium %}<br>{{ entry.medium }}{% endif %}
-            {% if entry.dimensions %}<br>{{ entry.dimensions }}{% endif %}
-            {% if entry.edition %}<br>{{ entry.edition }}{% endif %}</p>
-          {% if entry.object_notes %}<p>{{ entry.object_notes|linebreaksbr }}</p>{% endif %}
-          {% if entry.condition %}<p>Condition: {{ entry.condition|linebreaksbr }}</p>{% endif %}
-          {% if entry.provenance %}<p>Provenance: {{ entry.provenance|linebreaksbr }}</p>{% endif %}
-          {% if entry.literature %}<p>Literature: {{ entry.literature|linebreaksbr }}</p>{% endif %}
-          {% if entry.description %}<p>{{ entry.description|linebreaksbr }}</p>{% endif %}
-          <p>Estimate: {{ entry.estimate|default:"Pending" }}</p>
-          {% if not following %}<p class="proposal-sheet-total">Total: {{ total|default:"Pending" }}</p>{% endif %}
-        </article>
+        {% include "calendar/_proposal_sheet.html" %}
       </section>
     </div>
   {% else %}
