@@ -96,6 +96,11 @@ class JanuaryDirectTimingTests(SimpleTestCase):
         lot.lot_number, lot.source_lot_id = "231", "338140839"
         lot.lot_url = "https://directauction.hibid.com/lot/338140839/ellen-lanyon--hand-colored-print--strange-games-"
         self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.lot_number, lot.source_lot_id = "446", "338260108"
+        lot.lot_url = "https://directauction.hibid.com/lot/338260108/-the-dream-city--worlds-columbian-exposition-book"
+        self.assertEqual(sale_arrival_estimate(lot), {"kind": "unavailable"})
+        lot.event_at += timedelta(days=1)
+        self.assertIsNone(sale_arrival_estimate(lot))
 
     def test_january_7_fuji_listings_each_have_their_own_clock(self):
         for item, path, clock in (
@@ -132,6 +137,10 @@ class JanuaryDrouotClosingTests(SimpleTestCase):
         for house, catalog, item, number, clock in (
             ("Yellow Peacock", "190534", "36656679", "320", "2027-01-19T15:40:00Z"),
             ("Yellow Peacock", "190534", "36656681", "322", "2027-01-19T15:41:00Z"),
+            ("Éric Caudron", "190541", "36658677", "2", "2027-01-14T13:01:00Z"),
+            ("Éric Caudron", "190541", "36658866", "191", "2027-01-14T14:35:00Z"),
+            ("Auction Partners", "190543", "36659235", "2651", "2027-01-17T14:14:00Z"),
+            ("Auction Partners", "190543", "36659743", "3209", "2027-01-17T18:28:00Z"),
             ("Auction Partners", "190507", "36648602", "82", "2027-01-16T12:38:00Z"),
             ("Auction Partners", "190507", "36648681", "162", "2027-01-16T13:17:30Z"),
             ("Art Classique Auction - Tongres", "190484", "36649957", "144", "2027-01-11T19:42:00Z"),
@@ -190,6 +199,10 @@ class WinterCatalogClockTests(SimpleTestCase):
         for source, item, number, sale, link, at in (
             ("ArtBid", "271581", "143", art + "/auction/5185/books",
              art + "/lot/271581-guerreiro-e-monge-romance-historico", "05T00:11:00"),
+            ("ArtBid", "271775", "1", art + "/auction/5186/books",
+             art + "/lot/271775-mundo-portugues-imagens-de-uma-exposicao-historica-1940", "05T22:00:00"),
+            ("ArtBid", "271721", "111", art + "/auction/5186/books",
+             art + "/lot/271721-portas-ornamentadas", "05T22:55:00"),
             ("ArtBid", "271719", "32", art + "/auction/5186/books",
              art + "/lot/271719-alvaro-cunhal-desenhos-da-prisao", "05T22:15:30"),
             ("ArtBid", "272104", "1", art + "/auction/5190/modern-contemporary-art",
@@ -200,6 +213,11 @@ class WinterCatalogClockTests(SimpleTestCase):
              art + "/lot/271967-manuel-cargaleiro-1927-2024", "06T22:00:00"),
             ("ArtBid", "272029", "46", art + "/auction/5188/modern-contemporary-art",
              art + "/lot/272029-franz-herbelot-sec-xx", "06T22:22:30"),
+            ("Bukowskis", "1743659", "1743659", buk + "/lots",
+             buk + "/lots/1743659-carl-johan-de-geer-marie-louise-i-paris-1967", "08T14:55:00"),
+            ("Bukowskis", "1765490", "1765490", buk + "/lots",
+             buk + "/lots/1765490-per-bjurstrom-tekniker-inom-bildkonsten-1956-with-original-graphic-prints-by-among-others-olle-baertling",
+             "09T19:52:00"),
             ("Bukowskis", "1763073", "1763073", buk + "/lots",
              buk + "/lots/1763073-lennart-jirlow-restauranginterior", "06T14:12:00"),
             ("Bukowskis", "1764268", "1764268", buk + "/auctions/online/F959/lots",
@@ -760,6 +778,8 @@ class RunningOrderTests(SimpleTestCase):
             ("Lion and Unicorn", "VTIL219YJI", "2027-01-09T17:00Z", 60, {"1": 0, "297": 296, "618": 617}),
             ("Fine Estate Inc.", "6MZO1V29X2", "2027-01-10T19:00Z", 60, {"1": 0, "217": 216, "279": 278}),
             ("Akiba Galleries", "K3B5SSK8BZ", "2027-01-12T16:00Z", 60, {"1": 0, "15": 14, "542": 541}),
+            ("Ararity Auctions", "S727S6WXCW", "2027-01-12T18:00Z", 60,
+             {"1A": 0, "1E": 4, "2": 5, "4": None, "1440": 193, "1446A": 200, "5034": 268}),
             ("Meridian Auction Gallery", "P35A9NIPOS", "2027-01-12T18:00Z", 60,
              {"1": 0, "176": None, "177": 175, "220": 218, "303": 301}),
             ("Bill Hood & Sons Arts & Antiques Auctions", "OYTN616EO8", "2027-01-12T18:00Z", 60,

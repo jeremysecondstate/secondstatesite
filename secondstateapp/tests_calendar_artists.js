@@ -8,6 +8,24 @@ const CalendarArtists = require("./static/secondstateapp/calendar_artists.js");
 
 const names = (artists) => artists.map((artist) => artist.name);
 
+test("Ararity counts the lettered opening lots and gaps before Chagall 1440", () => {
+  const zone = "America/Los_Angeles";
+  const start = "2027-01-12T18:00:00Z";
+  const cards = [["1A", 0, "10:00 AM"], ["2", 5, "10:05 AM"], ["1440", 193, "1:13 PM"]]
+    .map(([number, position, clock]) => {
+      const card = {source: "Invaluable", artist: number, lot_number: number, event_at: start,
+        arrival_estimate: {kind: "catalog_estimate", session_start_at: start, lot_number: number,
+          first_lot: "1A", preceding_lots: position, lots_per_hour: 60, basis: "Session order",
+          source_url: "https://www.auctionzip.com/auction-catalog/lot_S727S6WXCW"}};
+      assert.equal(CalendarArtists.formatLotArrival(card, zone), clock);
+      assert.equal(CalendarArtists.formatArrival(CalendarArtists.summarize([card])[0], zone), clock);
+      assert.equal(CalendarArtists.lotArrivalDetails({...card, event_at: "2027-01-13T18:00:00Z"}), null);
+      return card;
+    });
+  assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards.reverse()), "arrival_asc")),
+    ["1A", "2", "1440"]);
+});
+
 test("Maison Vergeau PATRIMONIA I starts with lot one at 5 AM Pacific", () => {
   const zone = "America/Los_Angeles";
   const sale = "https://maison-vergeau.com/ventes/patrimonia-2";
@@ -47,6 +65,11 @@ test("December 31 Pacific EBTH extensions cross the UTC year boundary", () => {
 test("January timed lots keep their individual Pacific clocks and shared soft close", () => {
   const zone = "America/Los_Angeles";
   const examples = [
+    ["ArtBid", "111", "artbid.pt/en/lot/271721-portas-ornamentadas", "05T22:55:00", "2:55 PM"],
+    ["Bukowskis", "1743659", "www.bukowskis.com/en/lots/1743659-carl-johan-de-geer-marie-louise-i-paris-1967",
+      "08T14:55:00", "6:55 AM"],
+    ["Éric Caudron", "191", "drouot.com/en/l/36658866", "14T14:35:00", "6:35 AM"],
+    ["Auction Partners", "2651", "drouot.com/en/l/36659235", "17T14:14:00", "6:14 AM"],
     ["ArtBid", "94", "artbid.pt/en/lot/271795-album-dos-desenhos-das-antiguidades", "05T22:46:30", "2:46:30 PM"],
     ["Yellow Peacock", "320", "drouot.com/en/l/36656679-picasso", "19T15:40:00", "7:40 AM"],
     ["EBTH", "ITMGW21062", "www.ebth.com/items/14711698-after-henri-matisse-offset-lithograph-goldfish",
@@ -57,7 +80,7 @@ test("January timed lots keep their individual Pacific clocks and shared soft cl
     const url = "https://" + path;
     const event = "2027-01-" + clock + "Z";
     const kind = house === "Pristine Auction" ? "scheduled_close" : "published_closing";
-    const card = {source: house === "Yellow Peacock" ? "Drouot" : house, auction_house: house, artist: "Artist",
+    const card = {source: path.startsWith("drouot.com/") ? "Drouot" : house, auction_house: house, artist: "Artist",
       lot_number: number, event_at: event, lot_url: url,
       arrival_schedule: {kind, at: event, lot_number: number, source_url: url}};
     assert.equal(CalendarArtists.formatLotArrival(card, zone), label);
@@ -119,8 +142,10 @@ test("ArtLaRosa 202 uses the single January 8 session and HiBid keeps an unknown
   });
   assert.deepEqual(names(CalendarArtists.sorted(CalendarArtists.summarize(cards.reverse()), "arrival_asc")),
     ["1", "134", "167"]);
-  assert.equal(CalendarArtists.lotArrivalDetails({source: "HiBid", lot_number: "403",
-    event_at: "2027-01-09T17:00:00Z", arrival_estimate: {kind: "unavailable"}}), null);
+  for (const lot_number of ["403", "446"]) {
+    assert.equal(CalendarArtists.lotArrivalDetails({source: "HiBid", lot_number,
+      event_at: "2027-01-09T17:00:00Z", arrival_estimate: {kind: "unavailable"}}), null);
+  }
 });
 
 test("Cuxhaven ended listings and January print closes never add the item ID", () => {

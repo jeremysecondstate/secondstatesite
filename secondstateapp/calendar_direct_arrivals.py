@@ -46,7 +46,8 @@ def direct_estimate(lot):
         # https://www.auctionzip.com/auction-catalog/lot_ZGE8S6C9H2
         if (lot.auction_house == "Direct Auction Galleries, Inc." and lot.sale_url == _DIRECT_805706
                 and event == datetime(2027, 1, 9, 17, tzinfo=UTC) and not lot.is_all_day
-                and {"206": "337662253", "231": "338140839", "403": "338048698"}.get(printed) == lot.source_lot_id
+                and {"206": "337662253", "231": "338140839", "403": "338048698",
+                     "446": "338260108"}.get(printed) == lot.source_lot_id
                 and lot.lot_url.startswith(f"https://directauction.hibid.com/lot/{lot.source_lot_id}/")):
             return {"kind": "unavailable"}
         return None
@@ -613,6 +614,15 @@ _BUKOWSKIS_CLOSES = {
     },
     # https://www.bukowskis.com/en/lots/1765738-kaj-stenvall-spanish-duke
     "2027-01-07": {"1765738"},
+    # https://www.bukowskis.com/en/lots/1743659-carl-johan-de-geer-marie-louise-i-paris-1967
+    # https://www.bukowskis.com/en/lots/1759541-marino-marini-acrobata-con-due-cavalli-1951
+    # https://www.bukowskis.com/en/lots/1765077-oyvind-fahlstrom-minneslista-till-dr-schweitzers-sista-uppdrag
+    "2027-01-08": {
+        "1743659", "1739616", "1716213", "1759541", "1765258",
+        "1764962", "1764963", "1765034", "1765082", "1765077",
+    },
+    # https://www.bukowskis.com/en/lots/1765490-per-bjurstrom-tekniker-inom-bildkonsten-1956-with-original-graphic-prints-by-among-others-olle-baertling
+    "2027-01-09": {"1765490"},
 }
 
 # Neither listing remains in the January index. The Picasso page now
@@ -764,12 +774,16 @@ def _timed_kind(lot, event, link):
         if (sale, str(lot.source_lot_id), str(lot.lot_number), event, lot.lot_url) in {
             ("https://artbid.pt/en/auction/5185/books", "271581", "143", datetime(2027, 1, 5, 0, 11, tzinfo=UTC),
              "https://artbid.pt/en/lot/271581-guerreiro-e-monge-romance-historico"),
+            ("https://artbid.pt/en/auction/5186/books", "271775", "1", datetime(2027, 1, 5, 22, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271775-mundo-portugues-imagens-de-uma-exposicao-historica-1940"),
             ("https://artbid.pt/en/auction/5186/books", "271811", "6", datetime(2027, 1, 5, 22, 2, 30, tzinfo=UTC),
              "https://artbid.pt/en/lot/271811-jose-de-guimaraes"),
             ("https://artbid.pt/en/auction/5186/books", "271719", "32", datetime(2027, 1, 5, 22, 15, 30, tzinfo=UTC),
              "https://artbid.pt/en/lot/271719-alvaro-cunhal-desenhos-da-prisao"),
             ("https://artbid.pt/en/auction/5186/books", "271795", "94", datetime(2027, 1, 5, 22, 46, 30, tzinfo=UTC),
              "https://artbid.pt/en/lot/271795-album-dos-desenhos-das-antiguidades"),
+            ("https://artbid.pt/en/auction/5186/books", "271721", "111", datetime(2027, 1, 5, 22, 55, tzinfo=UTC),
+             "https://artbid.pt/en/lot/271721-portas-ornamentadas"),
             ("https://artbid.pt/en/auction/5187/art-decoration", "271918", "65", datetime(2027, 1, 5, 23, 32, tzinfo=UTC),
              "https://artbid.pt/en/lot/271918-mapa-antigo-da-peninsula-iberica"),
             ("https://artbid.pt/en/auction/5187/art-decoration", "271943", "87", datetime(2027, 1, 5, 23, 43, tzinfo=UTC),
